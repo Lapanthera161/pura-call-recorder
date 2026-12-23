@@ -2,7 +2,7 @@
 
 **[Скачать APK для Android](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/Pura-1.5.0.apk)** · **[Скачать Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/PuraStart-1.5.0-Windows-x64.zip)**
 
-[Тестовый релиз 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.5.0) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/SHA256SUMS.txt) · [Исходники 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.5.0) · [Все версии](VERSIONS.md) · [Проверки](TEST.md)
+[Релиз 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.5.0) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/SHA256SUMS.txt) · [Исходники 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.5.0) · [Все версии](VERSIONS.md) · [Проверки](TEST.md)
 
 Pura записывает разговоры по SIM через штатную кнопку Huawei. В «Моих записях» можно найти разговор по номеру или дате, прослушать его, переименовать и поделиться файлом.
 
