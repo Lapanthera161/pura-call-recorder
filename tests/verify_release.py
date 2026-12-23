@@ -36,3 +36,16 @@ for obsolete in ('Прежние образцы','Samples.source','getFilesDir()
     assert obsolete not in home,obsolete
 assert not (p/'src/Samples.java').exists()
 print("PASS: release identity, diagnostic boot check and companion policy")
+
+# // TEST: keep the setup guide and the compatibility evidence in the public tree.
+guide=(p/'README.md').read_text(encoding='utf-8')
+checks=(p/'TEST.md').read_text(encoding='utf-8')
+for item in ('Внутренняя память → Sounds → CallRecord', 'Диспетчер запуска',
+             'Настроить доступ', 'CAPTURE_AUDIO_OUTPUT', 'android.uid.phone',
+             'sharedUserId', 'Только зарядка', 'Последняя запись'):
+    assert item in guide, 'missing setup or compatibility note: '+item
+for build in ('16.0.0.141 (C185', '16.0.0.153 (C636', '16.0.0.139 (C636'):
+    assert build in checks, 'missing firmware evidence: '+build
+assert '[Результаты проверки прошивок](TEST.md#проверка-прошивок)' in guide
+assert '## Проверка прошивок' in checks
+print("PASS: installation, playback and firmware documentation")
