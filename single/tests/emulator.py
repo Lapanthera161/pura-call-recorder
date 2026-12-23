@@ -1,0 +1,66 @@
+# // TEST: run exclusively on the disposable PuraSingle emulator after installing this APK.
+import pathlib,subprocess,re,time,xml.etree.ElementTree as ET
+def adb(*args):
+    return subprocess.check_output(['adb','-s','emulator-5582',*args],timeout=18).decode('utf-8','replace')
+def shell(cmd):return adb('shell',cmd)
+def click(label):
+    xml=adb('exec-out','uiautomator','dump','/dev/tty')
+    ui=ET.fromstring(xml[:xml.index('</hierarchy>')+12])
+    node=next((x for x in ui.iter('node') if x.get('text','').casefold()==label.casefold()),None)
+    assert node is not None,label
+    x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+    shell('input tap %s %s'%((x+r)//2,(y+b)//2))
+def verify(enabled,live):
+    wanted='PuraSingle enabled=%s live=%s recording=false'%(str(enabled).lower(),str(live).lower())
+    for i in range(24):
+        if wanted in shell('dumpsys activity top'):
+            print('PASS',wanted,flush=True)
+            return
+        time.sleep(.4)
+    raise AssertionError(wanted)
+def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
+assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
+assert not shell('pm list packages moe.shizuku.privileged.api').strip()
+assert 'versionName=1.2.0-alpha1' in shell('dumpsys package com.huawei.phone.recorder')
+src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
+cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
+def server():return shell('pidof pura_single || true').strip()
+launch()
+verify(False,False)
+shell(cmd)
+time.sleep(1)
+assert not server()
+click('Разрешить подключение')
+click('Разрешить')
+verify(True,False)
+shell(cmd)
+verify(True,True)
+pid=server()
+assert pid.isdigit()
+shell(cmd)
+time.sleep(1)
+assert server()==pid
+print('PASS: one process only')
+shell('am force-stop com.huawei.phone.recorder')
+time.sleep(3)
+assert not shell('pidof com.huawei.phone.recorder || true').strip()
+launch()
+verify(True,True)
+assert server()==pid
+click('Мои записи')
+assert 'local.pura.Player' in shell('dumpsys activity top')
+shell('input keyevent BACK')
+verify(True,True)
+click('Отключить службу')
+verify(False,False)
+time.sleep(2)
+assert not server()
+shell(cmd)
+time.sleep(1)
+assert not server()
+print('PASS: player, reconnection, stopped service and rejected relaunch')
+click('Разрешить подключение')
+click('Разрешить')
+shell(cmd)
+verify(True,True)
+print('Ready for manual emulator reboot test')

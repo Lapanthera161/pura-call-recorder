@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1200" android:versionName="1.2.0-alpha1">
+ <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+ <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <provider android:name="local.pura.Bridge" android:authorities="com.huawei.phone.recorder.single" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+  <activity android:name="local.pura.Home" android:exported="true">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+  <activity android:name="local.pura.Player" android:exported="false"/>
+  <service android:name="com.android.phone.recorder.RecorderServer" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE"/>
+ </application>
+</manifest>

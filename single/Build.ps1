@@ -1,0 +1,52 @@
+# Windows, JDK 17, Android SDK 35. Output is unsigned unless -Keystore is supplied.
+param([string]$Sdk=$env:ANDROID_SDK_ROOT,[string]$Keystore,[string]$PasswordVariable)
+$ErrorActionPreference='Stop'
+if(!$Sdk){$Sdk=$env:ANDROID_HOME}
+if($Keystore){$Keystore=(Resolve-Path -LiteralPath $Keystore).Path}
+$bin=Join-Path $Sdk 'build-tools\35.0.0'
+$jar=Join-Path $Sdk 'platforms\android-35\android.jar'
+function Assert-SingleStep([string]$step){if($LASTEXITCODE){throw $step}}
+Push-Location (Split-Path $PSScriptRoot)
+try {
+python GetDependencies.py
+Assert-SingleStep 'dependencies'
+$d='work\single-'+[guid]::NewGuid().ToString('N').Substring(0,8)
+New-Item -ItemType Directory -Path "$d\out" | Out-Null
+$java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
+$java+=@('Logic','Tracks','DeleteRequest','Player','AudioWorker','RecorderServer') | ForEach-Object {"src\$_.java"}
+javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar" -d "$d\out" $java
+Assert-SingleStep 'compile'
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java
+Assert-SingleStep 'compile tests'
+java -cp "$d;$d\out" local.pura.SessionTest
+Assert-SingleStep 'session'
+$files=@(Get-ChildItem -LiteralPath "$d\out" -Recurse -Filter '*.class').FullName
+& "$bin\d8.bat" --min-api 33 --lib $jar --output $d $files lib\aidl.jar
+Assert-SingleStep 'dex'
+& "$bin\aapt2.exe" compile --dir res -o "$d\res.zip"
+Assert-SingleStep 'resources'
+& "$bin\aapt2.exe" link -I $jar --manifest single\AndroidManifest.xml -o "$d\unsigned.apk" "$d\res.zip"
+Assert-SingleStep 'link'
+Copy-Item 'notices\Shizuku-API-MIT.txt' $d
+Push-Location $d
+try{& "$bin\aapt.exe" add unsigned.apk classes.dex Shizuku-API-MIT.txt;Assert-SingleStep 'add'}finally{Pop-Location}
+& "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
+Assert-SingleStep 'align'
+$apk='work\Pura-1.2.0-alpha1.apk'
+if($Keystore){
+    $opt=@()
+    if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
+    & "$bin\apksigner.bat" sign --ks $Keystore @opt --out $apk "$d\aligned.apk"
+    Assert-SingleStep 'sign'
+    & "$bin\apksigner.bat" verify $apk
+    Assert-SingleStep 'signature'
+}else{
+    $apk='work\Pura-1.2.0-alpha1-unsigned.apk'
+    Copy-Item "$d\aligned.apk" $apk
+}
+& "$bin\zipalign.exe" -c 4 $apk
+Assert-SingleStep 'alignment'
+python single\tests\check.py $apk "$bin\aapt.exe"
+Assert-SingleStep 'APK'
+Get-FileHash -LiteralPath $apk
+}finally{Pop-Location}
