@@ -10,6 +10,7 @@ import java.util.concurrent.*;
 import static local.pura.RecordingRules.*;
 public final class App extends Application {
     public static App self;
+    public static final boolean CATALOG=true; // FIX: standalone library only.
     // FIX: counts for the last dialer connection, no numbers, names, paths or audio.
     public volatile String diagnostic="";
     public volatile IBinder engine;

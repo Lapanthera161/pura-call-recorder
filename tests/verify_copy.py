@@ -11,7 +11,15 @@ assert 'onStopTrackingTouch' in src('Player') and 'jump(s.getProgress())' in src
 assert 'getPersistedUriPermissions()' in src('App') and 'releasePersistableUriPermission(old,' in src('App')
 assert 'old.equals(grant.getUri())' in src('App') and 'primary:Sounds"' in src('App')
 assert 'takePersistableUriPermission' not in src('App')
-assert 'takePersistableUriPermission(u,READ)' in src('Player')
+# // TEST: read-only stays read-only even when the provider offers both grants.
+player=src('Player')
+assert 'boolean wantWrite=App.CATALOG && request==WRITE_TREE;' in player
+assert 'i.getFlags() & (wantWrite ? READ|WRITE : READ)' in player
+assert 'if((flags&READ)==0)' in player
+assert 'takePersistableUriPermission(u,flags)' in player
+assert 'releasePersistableUriPermission(folder,WRITE)' in player
+assert 'CATALOG=false' in src('App').replace(' ','')
+assert 'Tracks.validFolder(' in player and 'primary:Sounds/CallRecord' in src('Tracks')
 assert 'Sounds/CallRecord' in src('AudioWorker') and 'MediaScannerConnection.scanFile' in src('RecorderServer')
 assert 'local.pura.OPEN_LATEST' in src('Home') and 'select(rows.get(0),0)' in src('Player')
-print('PASS: one original, no copies, old grant release, read-only library, tap to seek')
+print('PASS: one original, no copies, old grant release, optional scoped write, tap to seek')

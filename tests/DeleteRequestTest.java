@@ -13,6 +13,12 @@ public final class DeleteRequestTest {
         check(!DeleteRequest.matches(List.of(),List.of(),true));
         for(String bad:List.of(a+".part",a.replace("/unknown","/../unknown"),a.replace("CallRecord","other"),a.replace("0228","0230")))
             check(!DeleteRequest.matches(List.of(bad),List.of(bad),true));
+        // TEST: a returned folder can grant deletion only for the precise local CallRecord tree.
+        check(DeleteRequest.folderGrant(Tracks.AUTH,Tracks.DIR,true,true));
+        check(!DeleteRequest.folderGrant(Tracks.AUTH,Tracks.DIR,true,false));
+        check(!DeleteRequest.folderGrant(Tracks.AUTH,Tracks.DIR,false,true));
+        check(!DeleteRequest.folderGrant(Tracks.AUTH,"primary:Sounds",true,true));
+        check(!DeleteRequest.folderGrant("other",Tracks.DIR,true,true));
         System.out.println("PASS: explicit delete set, permission, scope, duplicates, partial selections");
     }
 }

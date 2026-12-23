@@ -12,6 +12,8 @@ import android.provider.DocumentsContract.Document;
 import android.view.*;
 import android.widget.*;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Collections;
 import java.util.concurrent.*;
 import java.io.*;
@@ -19,6 +21,7 @@ import java.io.*;
 // FIX: a private local player, separate from the dialer service and recording worker.
 public final class Player extends Activity {
     private static final int PICK=61, INK=0xff191919, SUB=0xff666666, GREEN=0xff0a59f7, LIGHT=0xffe7edfa;
+    private static final int WRITE_TREE=101, WRITE=Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -44,7 +47,13 @@ public final class Player extends Activity {
         final Tracks track;
         final Uri uri;
         String length="…";
-        Row(Tracks t,Uri u){track=t;uri=u;}
+        final String original,file,key,hash;
+        Row(Uri tree,String original,String file,String hash){
+            this.original=original;this.file=file;this.hash=hash;track=Tracks.parse(original);
+            uri=CatalogStore.uri(tree,file);
+            // FIX: titles saved by older versions were keyed by the original tree URI.
+            key=CatalogStore.uri(tree,original).toString();
+        }
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private LinearLayout box(boolean horizontal){
@@ -159,7 +168,7 @@ public final class Player extends Activity {
                 phone.setTypeface(Typeface.DEFAULT);phone.setText(r.track.number);phone.setTextColor(selected?GREEN:INK);
                 ((TextView)col.getChildAt(1)).setText(r.track.caption);
                 TextView alias=(TextView)col.getChildAt(2);
-                String name=titles.getString(r.uri.toString(),"");alias.setText(name);
+                String name=titles.getString(r.key,"");alias.setText(name);
                 alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
                 ((TextView)summary.getChildAt(1)).setText(selected?"":r.length);
                 ImageButton control=(ImageButton)summary.getChildAt(2);
@@ -214,10 +223,36 @@ public final class Player extends Activity {
     // FIX: no separate destination or write grant.
     private void access(){
         pause();
-        new AlertDialog.Builder(this).setTitle("Доступ к CallRecord")
+        if(App.CATALOG){
+            boolean write=writable();
+            String[] options={write?"Оставить только чтение":"Разрешить удаление","Отключить доступ","Сбросить каталог"};
+            new AlertDialog.Builder(this).setTitle(write?"CallRecord · чтение и удаление":"CallRecord · только чтение")
+                .setItems(options,(dialog,i)->{
+                    if(i==0){
+                        if(write){
+                            try{getContentResolver().releasePersistableUriPermission(folder,WRITE);}
+                            catch(RuntimeException e){App.self.notice("Не удалось изменить доступ");}
+                            load();
+                        }else requestWrite(null);
+                    }else if(i==1)disconnect();
+                    else resetCatalog();
+                }).setNegativeButton("Отмена",null).show();
+            return;
+        }
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Доступ к CallRecord")
             .setMessage("Pura перестанет показывать записи до повторного выбора папки. Все файлы останутся на месте.")
             .setNegativeButton("Отмена",null)
-            .setPositiveButton("Отключить",(d,w)->disconnect()).show();
+            .setPositiveButton("Отключить",(d,w)->disconnect());
+        dialog.show();
+    }
+    private void resetCatalog(){
+        new AlertDialog.Builder(this).setTitle("Сбросить каталог Pura?")
+            .setMessage("Локальные названия и связи будут удалены. Аудиофайлы останутся. Для повторного поиска потребуется выбрать папку. Файлы с изменёнными именами могут не распознаться.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{
+                generation++;
+                disconnect();
+                io.execute(()->CatalogStore.clear(getApplicationContext()));
+            }).show();
     }
     // FIX: CallRecord retains its original read-only grant.
     private boolean valid(Uri u){
@@ -231,31 +266,58 @@ public final class Player extends Activity {
             if(p.isReadPermission()&&valid(p.getUri()))return p.getUri();
         return null;
     }
+    private boolean writable(){
+        for(UriPermission p:getContentResolver().getPersistedUriPermissions())
+            if(valid(p.getUri()) && DeleteRequest.folderGrant(p.getUri().getAuthority(),
+                DocumentsContract.getTreeDocumentId(p.getUri()),p.isReadPermission(),p.isWritePermission()))return true;
+        return false;
+    }
     private void choose(){
+        if(App.CATALOG)requestWrite(null);
+        else pickFolder(false);
+    }
+    private void requestWrite(Map<String,Row> selection){
+        pause();
+        AlertDialog.Builder prompt=new AlertDialog.Builder(this).setTitle("Доступ к папке CallRecord")
+            .setMessage("Выбери папку Sounds → CallRecord один раз. Android предоставит доступ к изменению файлов в этой папке. Pura удаляет только выбранные записи после твоего подтверждения.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Выбрать папку",(d,w)->{pendingDelete=selection;pickFolder(true);});
+        if(folder==null)prompt.setNeutralButton("Только чтение",(d,w)->pickFolder(false));
+        prompt.show();
+    }
+    private void pickFolder(boolean write){
         pause();
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(Tracks.AUTH,Tracks.DIR))
-            .addFlags(READ|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        try{startActivityForResult(i,PICK);}catch(RuntimeException e){message.setText("Не удалось открыть выбор папки.");}
+            .addFlags(READ|(write?WRITE:0)|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try{startActivityForResult(i,write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText("Не удалось открыть выбор папки.");}
     }
     @Override protected void onActivityResult(int request,int result,Intent i){
         super.onActivityResult(request,result,i);
         if(request==REMOVE){confirmDelete(result,i);return;}
-        if(request!=PICK||result!=RESULT_OK||i==null)return;
+        boolean wantWrite=App.CATALOG && request==WRITE_TREE;
+        if(!wantWrite && request!=PICK)return;
+        Map<String,Row> selected=pendingDelete;pendingDelete=null;
+        if(result!=RESULT_OK||i==null)return;
         Uri u=i.getData();
         if(!valid(u)){App.self.notice("Нужна именно внутренняя память → Sounds → CallRecord");return;}
         try{
-            getContentResolver().takePersistableUriPermission(u,READ);
-        }catch(RuntimeException e){if(saved()==null)App.self.notice("Не удалось запомнить папку");}
+            int flags=i.getFlags() & (wantWrite ? READ|WRITE : READ);
+            if((flags&READ)==0)throw new SecurityException();
+            getContentResolver().takePersistableUriPermission(u,flags);
+            if(wantWrite && !writable()){App.self.notice("Доступ только для чтения. Файлы не удалены.");return;}
+            if(wantWrite && selected!=null)confirmCatalogDelete(selected);
+        }catch(RuntimeException e){App.self.notice("Не удалось запомнить доступ. Файлы не удалены.");}
     }
     private void disconnect(){
         pause();
-        try{if(folder!=null)getContentResolver().releasePersistableUriPermission(folder,READ);}
+        try{if(folder!=null)getContentResolver().releasePersistableUriPermission(folder,writable()?READ|WRITE:READ);}
         catch(RuntimeException e){App.self.notice("Проверь доступ к папке в настройках");}
         closeTrack();load();
     }
     private void load(){
         final int g=++generation;
+        catalogHint="";
         release();
         folder=saved();
         pick.setVisibility(folder==null?View.VISIBLE:View.GONE);
@@ -265,27 +327,49 @@ public final class Player extends Activity {
         search.setVisibility(folder==null?View.GONE:View.VISIBLE);
         if(folder==null){
             current=null;position=0;
-            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит доступ для чтения. Файлы останутся на месте.");return;
+            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте."+(App.CATALOG?" Номер, время и контрольная сумма сохраняются только в Pura.":""));return;
         }
         message.setText("Читаю список…");
         final Uri tree=folder;
         io.execute(()->{
             ArrayList<Row> found=new ArrayList<>();
+            Map<String,String> files=new HashMap<>();
+            int unreadable=0;
             Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,Tracks.DIR);
             String[] cols={Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_SIZE};
             try(Cursor c=getContentResolver().query(children,cols,null,null,null)){
                 if(c==null)throw new IOException();
                 while(g==generation&&c.moveToNext()){
                     String name=c.getString(1);Tracks t=Tracks.parse(name);
-                    if(t==null||!(Tracks.DIR+"/"+name).equals(c.getString(0))||(!c.isNull(2)&&c.getLong(2)<=0))continue;
-                    found.add(new Row(t,DocumentsContract.buildDocumentUriUsingTree(tree,c.getString(0))));
+                    if(!Catalog.safe(name)||!(Tracks.DIR+"/"+name).equals(c.getString(0))||(!c.isNull(2)&&c.getLong(2)<=0))continue;
+                    if(!App.CATALOG){
+                        if(t!=null)found.add(new Row(tree,name,name,null));
+                        continue;
+                    }
+                    try{
+                        Uri uri=CatalogStore.uri(tree,name);
+                        files.put(name,CatalogStore.fingerprint(this,uri,c.getLong(2)));
+                    }catch(IOException|RuntimeException e){unreadable++;}
+                    int n=files.size()+unreadable;
+                    if(n%20==0)ui.post(()->{if(g==generation)message.setText("Проверяю файлы · "+n);});
                 }
             }catch(Exception e){ui.post(()->{if(g==generation){message.setText("Папка недоступна. Выбери её ещё раз.");pick.setVisibility(View.VISIBLE);}});return;}
             if(g!=generation)return;
+            String hint="";
+            if(App.CATALOG){
+                Catalog.Match match=CatalogStore.reconcile(this,files);
+                for(Map.Entry<String,String> entry:match.byFile.entrySet())
+                    found.add(new Row(tree,entry.getValue(),entry.getKey(),files.get(entry.getKey())));
+                if(match.restored>0)hint+="   ·   Связано по содержимому "+match.restored;
+                if(match.missing>0)hint+="   ·   Не найдено "+match.missing;
+                if(match.conflicts>0)hint+="   ·   Неоднозначных "+match.conflicts;
+                if(unreadable>0)hint+="   ·   Не прочитано "+unreadable;
+            }
+            final String summary=hint;
             Collections.sort(found,(a,b)->a.track.compareTo(b.track));
             ui.post(()->{
                 if(g!=generation)return;
-                all.addAll(found);filter();
+                catalogHint=summary;all.addAll(found);filter();
                 if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
                 if(current!=null){
                     for(Row r:rows)if(r.uri.equals(current)){select(r,position);return;}
@@ -429,16 +513,18 @@ public final class Player extends Activity {
     private final ArrayList<Row> all=new ArrayList<>(),marked=new ArrayList<>();
     private LinearLayout tools,bottom;
     private Button exit,refresh,rename,allButton;
+    private String catalogHint="";
     private TextView heading;
     private EditText search;
     private SharedPreferences titles;
-    private ArrayList<String> pendingDelete;
+    private Map<String,Row> pendingDelete;
     private static final int REMOVE=100;
     private void filter(){
         rows.clear();
         String q=search.getText().toString();
-        for(Row r:all)if(r.track.matches(q,titles.getString(r.uri.toString(),"")))rows.add(r);
-        message.setText(rows.isEmpty()?(all.isEmpty()?"В CallRecord пока нет записей Pura.":"Ничего не найдено"):"Записей — "+rows.size()+"   ·   Сначала новые");
+        for(Row r:all)if(r.track.matches(q,titles.getString(r.key,""))||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
+        message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
+            "Записей — "+rows.size()+"   ·   Сначала новые")+(q.isEmpty()?catalogHint:""));
         adapter.notifyDataSetChanged();
     }
     private android.graphics.drawable.Drawable icon(String name){
@@ -479,7 +565,7 @@ public final class Player extends Activity {
     }
     private void rename(){
         if(marked.size()!=1)return;
-        Row row=marked.get(0);String key=row.uri.toString();
+        Row row=marked.get(0);String key=row.key;
         EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Название");
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(70)});
         name.setText(titles.getString(key,""));name.selectAll();
@@ -496,6 +582,7 @@ public final class Player extends Activity {
             String value="Выбрано — "+marked.size();
             if(marked.size()==1){
                 Row r=marked.get(0);value=r.track.number+"\n"+r.track.caption+"\nДлительность  "+r.length;
+                if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
             }
             new AlertDialog.Builder(this).setTitle("Сведения").setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null).show();
 
@@ -517,11 +604,29 @@ public final class Player extends Activity {
                 catch(RuntimeException e){App.self.notice("Не удалось открыть список приложений");}
             }).show();
     }
-    // FIX: request temporary grants only for the documents explicitly selected in Android.
+    // FIX: reuse the scoped folder grant. Keep the explicit snapshot while the picker is open.
+    private void confirmCatalogDelete(Map<String,Row> selected){
+        if(!App.CATALOG || !writable() || selected.isEmpty())return;
+        ArrayList<Uri> files=new ArrayList<>();
+        ArrayList<String> ids=new ArrayList<>();
+        for(Row r:selected.values()){
+            String id=DocumentsContract.getDocumentId(r.uri);
+            if(!validTreeItem(r.uri,id) || selected.get(id)!=r || r.hash==null)return;
+            ids.add(id);files.add(r.uri);
+        }
+        if(DeleteRequest.matches(new ArrayList<>(selected.keySet()),ids,true,selected.keySet()))
+            confirmFiles(selected,files);
+    }
+    private boolean validTreeItem(Uri file,String id){
+        Uri tree=DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR);
+        return file.equals(DocumentsContract.buildDocumentUriUsingTree(tree,id));
+    }
     private void askDelete(){
         if(marked.isEmpty()||inCall())return;
-        ArrayList<String> ids=new ArrayList<>();
-        for(Row r:marked)ids.add(DocumentsContract.getDocumentId(r.uri));
+        Map<String,Row> ids=new HashMap<>();
+        for(Row r:marked)ids.put(DocumentsContract.getDocumentId(r.uri),r);
+        if(App.CATALOG && writable()){confirmCatalogDelete(ids);return;}
+        if(App.CATALOG){requestWrite(ids);return;}
         new AlertDialog.Builder(this).setTitle("Доступ для удаления")
             .setMessage("Отметь те же файлы в системном окне. Затем Pura попросит подтвердить удаление. Выбрано — "+ids.size()+".")
             .setNegativeButton("Отмена",null).setPositiveButton("Выбрать файлы",(d,w)->{
@@ -534,7 +639,7 @@ public final class Player extends Activity {
             }).show();
     }
     private void confirmDelete(int result,Intent i){
-        ArrayList<String> expected=pendingDelete;pendingDelete=null;
+        Map<String,Row> expected=pendingDelete;pendingDelete=null;
         if(expected==null||result!=RESULT_OK||i==null)return;
         ArrayList<Uri> files=new ArrayList<>();ArrayList<String> ids=new ArrayList<>();
         boolean write=(i.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0;
@@ -546,20 +651,30 @@ public final class Player extends Activity {
                 if(!DocumentsContract.buildDocumentUri(Tracks.AUTH,id).equals(uri))throw new SecurityException();
                 ids.add(id);
             }
-            if(!DeleteRequest.matches(expected,ids,write))throw new SecurityException();
+            if(!DeleteRequest.matches(new ArrayList<>(expected.keySet()),ids,write,expected.keySet()))throw new SecurityException();
         }catch(RuntimeException e){App.self.notice("Файлы не совпали или нет доступа. Ничего не удалено.");return;}
+        confirmFiles(expected,files);
+    }
+    private void confirmFiles(Map<String,Row> expected,ArrayList<Uri> files){
         new AlertDialog.Builder(this).setTitle("Удалить оригиналы?")
             .setMessage("Файлов — "+files.size()+". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя.")
             .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{
-                if(!foreground||inCall()){App.self.notice("Сейчас удаление недоступно");return;}
+                if(!foreground||inCall()||(App.CATALOG&&!writable())){App.self.notice("Сейчас удаление недоступно");return;}
                 closeTrack();
                 io.execute(()->{
                     int removed=0;
                     for(Uri uri:files)try{
+                        Row row=expected.get(DocumentsContract.getDocumentId(uri));
+                        if(row==null)continue;
+                        // FIX: never delete a different file that took the selected file's name.
+                        if(App.CATALOG){
+                            long size=Long.parseLong(row.hash.substring(0,row.hash.indexOf(':')));
+                            if(!row.hash.equals(CatalogStore.fingerprint(this,uri,size)))continue;
+                        }
                         if(DocumentsContract.deleteDocument(getContentResolver(),uri)){
                             removed++;
-                            Uri old=DocumentsContract.buildDocumentUriUsingTree(DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR),DocumentsContract.getDocumentId(uri));
-                            titles.edit().remove(old.toString()).apply();
+                            if(App.CATALOG)CatalogStore.forget(this,row.original);
+                            titles.edit().remove(row.key).apply();
                         }
                     }catch(Exception ignored){}
                     final int count=removed;

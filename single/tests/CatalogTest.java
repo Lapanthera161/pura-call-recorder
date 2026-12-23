@@ -1,0 +1,38 @@
+package local.pura;
+import java.io.*;
+import java.util.*;
+
+public final class CatalogTest {
+    static void check(boolean yes){if(!yes)throw new AssertionError();}
+    public static void main(String[] args)throws Exception{
+        // TEST: keep the original caller, time and title key after an external rename.
+        String first="111_20261222133000.m4a",second="222_20261223143000.m4a",renamed="Разговор.m4a";
+        String a=Catalog.digest(new ByteArrayInputStream(new byte[]{1,2,3}),3);
+        String b=Catalog.digest(new ByteArrayInputStream(new byte[]{1,3,2}),3);
+        check(!a.equals(b));
+        check(Tracks.parse(renamed)==null);
+        Catalog.Match m=Catalog.match(Map.of(first,a),Map.of(renamed,a));
+        check(first.equals(m.byFile.get(renamed))&&m.missing==0&&m.restored==1);
+        check(Tracks.parse(m.byFile.get(renamed)).number.equals("111"));
+        // TEST: duplicates or equal sizes alone are insufficient evidence.
+        check(Catalog.match(Map.of(first,a),Map.of(renamed,b)).byFile.isEmpty());
+        check(Catalog.match(Map.of(first,a),Map.of(renamed,a,"copy.m4a",a)).byFile.isEmpty());
+        check(Catalog.match(Map.of(first,a,second,a),Map.of(renamed,a)).byFile.isEmpty());
+        m=Catalog.match(Map.of(first,a),Map.of(first,a,renamed,a));
+        check(m.byFile.size()==1&&first.equals(m.byFile.get(first)));
+        // TEST: retain missing associations, reject unrelated replacements and conflicting numbers.
+        check(Catalog.match(Map.of(first,a),Map.of()).missing==1);
+        check(Catalog.match(Map.of(first,a),Map.of(first,b)).byFile.isEmpty());
+        check(Catalog.match(Map.of(first,a),Map.of(second,a)).byFile.isEmpty());
+        check(Catalog.match(Map.of(),Map.of(first,a)).byFile.get(first).equals(first));
+        for(String bad:List.of("../evil.m4a","x/voice.m4a","a\\b.m4a",".pura-1.part","x.ogg",".hidden.m4a","x\ny.m4a")){
+            check(!Catalog.safe(bad));
+            check(Catalog.match(Map.of(first,a),Map.of(bad,a)).byFile.isEmpty());
+        }
+        try{Catalog.digest(new ByteArrayInputStream(new byte[]{1}),2);throw new AssertionError();}
+        catch(IOException expected){}
+        check(DeleteRequest.matches(List.of(Tracks.DIR+"/"+renamed),List.of(Tracks.DIR+"/"+renamed),true,Set.of(Tracks.DIR+"/"+renamed)));
+        check(!DeleteRequest.matches(List.of(Tracks.DIR+"/"+renamed),List.of(Tracks.DIR+"/"+renamed),true));
+        System.out.println("PASS: restore, copies, conflicts, truncation, missing originals and deletion scope");
+    }
+}

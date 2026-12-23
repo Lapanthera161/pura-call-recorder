@@ -3,15 +3,22 @@ import pathlib,subprocess,re,time,xml.etree.ElementTree as ET
 def adb(*args):
     return subprocess.check_output(['adb','-s','emulator-5582',*args],timeout=18).decode('utf-8','replace')
 def shell(cmd):return adb('shell',cmd)
+# // TEST: the emulator may return an empty tree during a window transition.
+def layout():
+    for _ in range(4):
+        xml=adb('exec-out','uiautomator','dump','/dev/tty')
+        if '</hierarchy>' in xml:return xml
+        time.sleep(.5)
+    raise AssertionError('No complete UI tree')
 def click(label):
-    xml=adb('exec-out','uiautomator','dump','/dev/tty')
+    xml=layout()
     ui=ET.fromstring(xml[:xml.index('</hierarchy>')+12])
     node=next((x for x in ui.iter('node') if x.get('text','').casefold()==label.casefold()
                and (label!='Все звонки' or x.get('checkable')=='true')),None)
     if node is None and label=="Отключить службу":
         shell('input swipe 520 1630 520 480 380')
         time.sleep(.6)
-        xml=adb('exec-out','uiautomator','dump','/dev/tty')
+        xml=layout()
         ui=ET.fromstring(xml[:xml.index('</hierarchy>')+12])
         node=next((x for x in ui.iter('node') if x.get('text','').casefold()==label.casefold()),None)
     assert node is not None,label
@@ -28,7 +35,7 @@ def verify(enabled,live):
 def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert not shell('pm list packages moe.shizuku.privileged.api').strip()
-assert 'versionName=1.3.1' in shell('dumpsys package com.huawei.phone.recorder')
+assert 'versionName=1.4.0' in shell('dumpsys package com.huawei.phone.recorder')
 src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
 cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
 def server():return shell('pidof pura_single || true').strip()
@@ -93,7 +100,7 @@ mode(True)
 assert 'mode=SELECTED' in shell('dumpsys activity top')
 assert 'android.permission.READ_CONTACTS: granted=true' not in shell('dumpsys package com.huawei.phone.recorder')
 click('Настройки записи')
-assert '+79990001234' in adb('exec-out','uiautomator','dump','/dev/tty')
+assert '+79990001234' in layout()
 shell('input keyevent BACK')
 time.sleep(.5)
 # // TEST: test-only permission on a disposable emulator, never on a physical phone.

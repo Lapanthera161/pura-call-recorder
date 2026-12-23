@@ -83,7 +83,7 @@ public class Home extends Activity {
         TextView title=line(header,"Pura Запись",25,0xff142e33);title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(dp(12),dp(10),0,dp(10));title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
 
-        line(header,"1.3.1",14,0xff46606b);
+        line(header,"1.4.0",14,0xff46606b);
         LinearLayout status=panel(l,0xff005c51);
         state=line(status,"Проверка службы",22,Color.WHITE);state.setTypeface(Typeface.DEFAULT_BOLD);
         subtitle=line(status,"",14,0xffa8e7d5);

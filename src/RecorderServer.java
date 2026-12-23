@@ -115,6 +115,8 @@ public final class RecorderServer extends Service {
                         scan=u==null?"not-indexed":"indexed";app.last="Файл M4A сохранён"+(u==null?" · нет в медиатеке":" · добавлен в медиатеку");
                         app.getSharedPreferences("test",0).edit().putString("scan",scan).apply();
                     });
+                    // FIX: after successful save only. No indexing on the binder or capture thread.
+                    if(App.CATALOG)android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->CatalogStore.register(app,file));
                     app.notice("Запись сохранена в Sounds/CallRecord");
                 }
             }else if(!stopping&&"active".equals(stage)&&start>0){

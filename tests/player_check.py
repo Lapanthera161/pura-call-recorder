@@ -25,11 +25,16 @@ assert 'active?"pause":"play"' in t and 'paintControl' in t
 assert t.count('select(r,0,true)')==1 and 'select(r,offset,false)' in t
 assert 'if(p!=media||!foreground)return;' in t
 assert 'if(playWhenReady)' in t and 'playWhenReady=false;' in t.split('private void pause()')[1].split('private void release()')[0]
-# // TEST: no persistent write grant, no delete without a second file selection and confirmation.
+# // TEST: only standalone requests a scoped write grant. The old manager keeps the file picker.
+assert 'if(App.CATALOG)' in t and 'confirmCatalogDelete(' in t
+assert 'request==WRITE_TREE' in t and 'valid(u)' in t and 'writable()' in t
+assert 'CatalogStore.fingerprint(this,uri,size)' in t
+assert 'if(App.CATALOG && writable())' in t
+assert 'if(!valid(u))' in t and 'releasePersistableUriPermission(folder,' in t
 assert 'setOnLongClickListener' in t and 'ACTION_SEND_MULTIPLE' in t
 assert 'ACTION_OPEN_DOCUMENT)' in t and 'DeleteRequest.matches(' in t
 assert t.count('DocumentsContract.deleteDocument(')==1
-assert t.count('takePersistableUriPermission(')==1 and 'takePersistableUriPermission(u,READ)' in t
+assert t.count('takePersistableUriPermission(')==1 and 'takePersistableUriPermission(u,flags)' in t
 assert 'setPositiveButton("Удалить"' in t and 'getSharedPreferences("titles"' in t
 assert 'r.track.matches(' in t and 'search.addTextChangedListener' in t
 # // TEST: thin vector tools, independent selected states, direct details.
@@ -41,4 +46,4 @@ for name in ('share','rename','delete','all','details','empty','marked','play','
     assert all(float(path.get(a+'strokeWidth'))<=2 for path in icon.findall('path'))
     if name=='marked':assert len(icon.findall('path'))==2
 assert 'setBackground(null)' in t and 'setCompoundDrawables' in t
-print('PASS: private player, read-only chosen folder, explicit sharing, unchanged recording components')
+print('PASS: private player, scoped optional deletion, explicit sharing, unchanged recording components')
