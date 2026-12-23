@@ -1,0 +1,51 @@
+package local.pura;
+import android.app.Activity;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.ContactsContract.*;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
+import java.io.*;
+import java.util.*;
+
+// TEST: disposable AVD only. This class is never compiled into Pura.
+public final class LookupTest extends Activity {
+    private volatile String result="RUNNING";
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        if(!"local.pura.lookup.test".equals(getPackageName())||!Build.HARDWARE.startsWith("ranchu"))
+            throw new IllegalStateException("Test emulator only");
+        new Thread(this::test).start();
+    }
+    void test(){
+        ContentResolver cr=getContentResolver();
+        Uri row=null;
+        try{
+            App app=App.self;
+            app.allow(true);
+            app.engine=new Binder();
+            if(!app.save(RecordingRules.Mode.OUTSIDE,Collections.emptyMap()))throw new AssertionError("mode");
+            app.attached=true;
+            ContentValues contact=new ContentValues();
+            contact.putNull(RawContacts.ACCOUNT_TYPE);contact.putNull(RawContacts.ACCOUNT_NAME);
+            row=cr.insert(RawContacts.CONTENT_URI,contact);
+            ContentValues phone=new ContentValues();
+            phone.put(Data.RAW_CONTACT_ID,ContentUris.parseId(row));
+            phone.put(Data.MIMETYPE,Phone.CONTENT_ITEM_TYPE);
+            phone.put(Phone.TYPE,Phone.TYPE_MOBILE);
+            phone.put(Phone.NUMBER,"+7 999 000-12-34");
+            if(cr.insert(Data.CONTENT_URI,phone)==null)throw new AssertionError("insert");
+            SystemClock.sleep(650);
+            if(app.autoRecord(true,false,"89990001234"))throw new AssertionError("saved");
+            if(app.autoRecord(true,false,"+79990001234"))throw new AssertionError("international");
+            if(!app.autoRecord(true,false,"+79990005678"))throw new AssertionError("absent");
+            if(app.autoRecord(true,false,"unknown"))throw new AssertionError("hidden");
+            if(app.autoRecord(true,false,""))throw new AssertionError("empty");
+            result="PASS";
+        }catch(Exception|AssertionError e){result="FAIL "+e;}
+        finally{if(row!=null)cr.delete(row,null,null);}
+    }
+    @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
+        pw.println("PuraLookupTest "+result);
+    }
+}

@@ -1,11 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1300" android:versionName="1.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1301" android:versionName="1.3.1">
  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+ <uses-permission android:name="android.permission.READ_CONTACTS"/>
  <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <provider android:name="local.pura.Bridge" android:authorities="com.huawei.phone.recorder.single" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
   <activity android:name="local.pura.Home" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
   <activity android:name="local.pura.Player" android:exported="false"/>
-  <service android:name="com.android.phone.recorder.RecorderServer" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE"/>
+  <activity android:name="local.pura.RecordingSettings" android:exported="false" android:label="Настройки записи"/>
+  <!-- FIX: the phone app explicitly launches this alias. Only privileged telephony may use it. -->
+  <activity-alias android:name="com.android.phone.recorder.autorecord.AutoRecordCall"
+     android:targetActivity="local.pura.RecordingSettings" android:exported="true"
+     android:permission="android.permission.MODIFY_PHONE_STATE"/>
+  <service android:name="com.android.phone.recorder.RecorderServer" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE">
+   <intent-filter><action android:name="com.android.phone.action.voiceRecoderService"/></intent-filter>
+  </service>
  </application>
 </manifest>

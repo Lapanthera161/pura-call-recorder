@@ -72,7 +72,7 @@ public final class SingleServer {
         if(owner<10000||owner>=100000||info.getLongVersionCode()!=Session.VERSION
             ||!apk.getCanonicalPath().equals(System.getenv("CLASSPATH")))throw new SecurityException("Wrong APK");
         socket=new LocalServerSocket(Session.socket(owner));
-        worker=new AudioWorker(shell);
+        worker=new AudioWorker(shell,true); // FIX: show the timer from the first audio buffer.
         if(!offer()){socket.close();System.err.println("Pura: open setup and enable access first");System.exit(1);return;}
         System.out.println("Pura: connected");
         handler=new Handler(Looper.getMainLooper());

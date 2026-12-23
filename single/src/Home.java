@@ -11,25 +11,13 @@ public class Home extends Activity {
         TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(3,1.08f);t.setPadding(0,20,0,20);view.addView(t);return t;
     }
     TextView stepText,subtitle,modeHint;
-    Switch all;
-    // FIX: require an explicit choice on this phone before the first automatic recording.
+    Button settings;
+    // FIX: Pura and the protected Huawei alias open the same screen.
     void mode(LinearLayout parent){
         LinearLayout row=panel(parent,Color.WHITE);
-        all=new Switch(this);
-        all.setText("Все звонки");all.setTextSize(19);all.setTextColor(0xff172832);
-        all.setTypeface(Typeface.DEFAULT_BOLD);all.setMinHeight(dp(48));
-        all.setSwitchPadding(dp(12));all.setSaveEnabled(false);
-        row.addView(all,new LinearLayout.LayoutParams(-1,-2));
+        settings=button(row,"Настройки записи",false,v->
+            startActivity(new android.content.Intent(this,RecordingSettings.class)));
         modeHint=line(row,"",15,0xff46606b);
-        all.setOnClickListener(v->{
-            App a=App.self;
-            if(!all.isChecked()){a.setAll(false);update();return;}
-            all.setChecked(false);
-            new android.app.AlertDialog.Builder(this).setTitle("Записывать все звонки?")
-                .setMessage("После ответа запись входящих и исходящих звонков по SIM будет начинаться автоматически. Собеседник не получит уведомление. Получи согласие заранее. Кнопка «Запись» в звонилке остановит текущую запись.")
-                .setNegativeButton("Отмена",null)
-                .setPositiveButton("Включить",(d,w)->{a.setAll(true);update();}).show();
-        });
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private Button button(LinearLayout view,String label,boolean primary,android.view.View.OnClickListener listener){
@@ -95,7 +83,7 @@ public class Home extends Activity {
         TextView title=line(header,"Pura Запись",25,0xff142e33);title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(dp(12),dp(10),0,dp(10));title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
 
-        line(header,"1.3.0",14,0xff46606b);
+        line(header,"1.3.1",14,0xff46606b);
         LinearLayout status=panel(l,0xff005c51);
         state=line(status,"Проверка службы",22,Color.WHITE);state.setTypeface(Typeface.DEFAULT_BOLD);
         subtitle=line(status,"",14,0xffa8e7d5);
@@ -142,24 +130,23 @@ public class Home extends Activity {
     void update(){
         App a=App.self;boolean live=a.permission();
         state.setText(live?"Готово к записи":a.enabled()?"Нужен запуск службы":"Настройка записи");
-        boolean auto=a.all();
-        all.setChecked(auto);
-        modeHint.setText(auto?"Автозапись входящих и исходящих по SIM. Получи согласие собеседника заранее.":"Ручная запись. Включи для автоматического старта после ответа.");
-        subtitle.setText((auto?"Автозапись включена":"Ручная запись")+(a.attached?" · Звонилка подключена":""));
-        stepText.setText(live?(auto?"После ответа проверь таймер. Для остановки нажми «Запись».":"С согласия собеседника нажми «Запись» после ответа. Для остановки нажми ещё раз."):a.enabled()?
+        boolean auto=a.mode()!=RecordingRules.Mode.MANUAL&&!a.paused();
+        modeHint.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
+        subtitle.setText((a.paused()?"Автозапись приостановлена":auto?"Автозапись включена":"Ручная запись")+(a.attached?" · Звонилка подключена":""));
+        stepText.setText(live&&a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":live?(auto?"После ответа проверь таймер. Для остановки нажми «Запись».":"С согласия собеседника нажми «Запись» после ответа. Для остановки нажми ещё раз."):a.enabled()?
             "Запусти службу по USB. Pura сама проверит связь.":"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(a.enabled()?"Как запустить":"Разрешить подключение");
         command.setVisibility(live?android.view.View.VISIBLE:android.view.View.GONE);
         off.setVisibility(a.enabled()?android.view.View.VISIBLE:android.view.View.GONE);
         boolean idle=!a.busy&&!a.attached&&!a.call();
-        all.setEnabled(idle && a.enabled());
+        settings.setEnabled(idle);
         off.setEnabled(idle);connect.setEnabled(idle);
     }
     private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};
     @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();}
     @Override protected void onPause(){state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
-        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+App.self.all()+" "+App.self.diagnostic);
+        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic);
     }
 }

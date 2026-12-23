@@ -5,6 +5,9 @@ import android.media.AudioManager;
 import android.net.*;
 import android.os.*;
 import android.widget.Toast;
+import java.util.*;
+import java.util.concurrent.*;
+import static local.pura.RecordingRules.*;
 public final class App extends Application {
     public static App self;
     // FIX: counts for the last dialer connection, no numbers, names, paths or audio.
@@ -14,16 +17,62 @@ public final class App extends Application {
     public volatile String last="—";
     public final Handler handler=new Handler(Looper.getMainLooper());
     private volatile boolean enabled;
-    // FIX: manual on first install and on upgrade. Never infer consent from USB access.
-    private volatile boolean all;
-    boolean all(){return all;}
-    synchronized void setAll(boolean value){
-        if(value && (!enabled||attached||busy||call()))return;
-        all=value;
-        getSharedPreferences("single",0).edit().putBoolean("auto_all",value).apply();
+    // FIX: only phone numbers explicitly picked by the user persist. No log of queried callers.
+    private volatile Mode mode=Mode.MANUAL;
+    private volatile Map<String,String> selected=Collections.emptyMap();
+    private final ExecutorService lookupThread=new ThreadPoolExecutor(0,1,15,TimeUnit.SECONDS,
+        new SynchronousQueue<Runnable>());
+    Mode mode(){return mode;}
+    Map<String,String> selected(){return selected;}
+    boolean readable(){
+        return checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==
+            android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
-    public boolean autoRecord(boolean bound,boolean pending){
-        return Session.autoRecord(all,permission(),bound,pending||busy);
+    boolean paused(){return mode==Mode.OUTSIDE&&!readable();}
+    synchronized boolean save(Mode next,Map<String,String> numbers){
+        if(attached||busy||call()||(!enabled && next!=Mode.MANUAL))return false;
+        if(next==Mode.SELECTED && numbers.isEmpty())return false;
+        if(next==Mode.OUTSIDE&&!readable())return false;
+        selected=Collections.unmodifiableMap(new TreeMap<>(numbers));
+        mode=next;
+        getSharedPreferences("single",0).edit().putString("mode",next.name()).remove("auto_all")
+            .putString("selected",new org.json.JSONObject(numbers).toString()).apply();
+        return true;
+    }
+    private Lookup queryNumber(String n,CancellationSignal signal){
+        if(!readable())return Lookup.ERROR;
+        Uri uri=Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(n));
+        try(android.database.Cursor c=getContentResolver().query(uri,new String[]{"_id"},
+                null,null,null,signal)){
+            if(c==null)return Lookup.ERROR;
+            return c.moveToFirst()?Lookup.PRESENT:Lookup.ABSENT;
+        }catch(RuntimeException e){return Lookup.ERROR;}
+    }
+    private Lookup outside(String n){
+        if(n.isEmpty()||!readable())return Lookup.ERROR;
+        CancellationSignal signal=new CancellationSignal();
+        Future<Lookup> task=null;
+        try{
+            // Run under Pura's own identity, never the incoming phone binder's permissions.
+            task=lookupThread.submit(()->{
+                Lookup result=queryNumber(n,signal);
+                if(result==Lookup.ABSENT && n.startsWith("+7") && n.length()==12)
+                    result=queryNumber("8"+n.substring(2),signal);
+                return result;
+            });
+            return task.get(650,TimeUnit.MILLISECONDS);
+        }catch(InterruptedException e){Thread.currentThread().interrupt();}
+        catch(ExecutionException|TimeoutException|RejectedExecutionException e){/* fail closed */}
+        if(task!=null){task.cancel(true);signal.cancel();}
+        return Lookup.ERROR;
+    }
+    public boolean autoRecord(boolean bound,boolean pending,String number){
+        Mode active=mode;
+        if(!Session.autoRecord(active!=Mode.MANUAL,permission(),bound,pending||busy))return false;
+        Lookup lookup=active==Mode.OUTSIDE?outside(key(number)):Lookup.ERROR;
+        return active==mode && attached && !busy && (active!=Mode.OUTSIDE||readable())
+            && matches(active,number,selected.keySet(),lookup);
     }
     boolean enabled(){return enabled;}
     public boolean permission(){
@@ -41,7 +90,7 @@ public final class App extends Application {
     synchronized void allow(boolean ok){
         if(busy||attached||call())return;
         enabled=ok;
-        if(!ok)setAll(false);
+        if(!ok)save(Mode.MANUAL,selected);
         getSharedPreferences("single",0).edit().putBoolean("allow",ok).apply();
         if(ok){connect();return;}
         IBinder old=engine;engine=null;
@@ -67,7 +116,18 @@ public final class App extends Application {
     @Override public void onCreate(){
         super.onCreate();self=this;
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
-        all=enabled && getSharedPreferences("single",0).getBoolean("auto_all",false);
+        SharedPreferences p=getSharedPreferences("single",0);
+        mode=enabled?restore(p.getString("mode",null),p.getBoolean("auto_all",false)):Mode.MANUAL;
+        try{
+            org.json.JSONObject stored=new org.json.JSONObject(p.getString("selected","{}"));
+            Map<String,String> numbers=new TreeMap<>();
+            for(Iterator<String> it=stored.keys();it.hasNext();){
+                String n=it.next();
+                if(!n.isEmpty() && n.equals(key(n)))numbers.put(n,stored.optString(n,""));
+            }
+            selected=Collections.unmodifiableMap(numbers);
+        }catch(org.json.JSONException ignored){}
+        if(mode==Mode.SELECTED && selected.isEmpty())mode=Mode.MANUAL;
         try{
             Uri old=android.provider.DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,"primary:Sounds");
             for(UriPermission grant:getContentResolver().getPersistedUriPermissions()){

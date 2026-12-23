@@ -17,7 +17,10 @@ public final class AudioWorker extends Binder {
     private volatile String status="idle",saved="";
     private volatile long since;
     static final String TOKEN="local.pura.v3";
-    public AudioWorker(Context c) throws Exception {
+    private final boolean allowQuietStart;
+    public AudioWorker(Context c) throws Exception {this(c,false);}
+    AudioWorker(Context c,boolean allowQuietStart) throws Exception {
+        this.allowQuietStart=allowQuietStart;
         final String shell="com.android.shell";
         final int actual=android.os.Process.myUid();
         if(actual!=2000||c.getPackageManager().getApplicationInfo(shell,0).uid!=actual)
@@ -76,7 +79,7 @@ public final class AudioWorker extends Binder {
             if(ar.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
             long first=SystemClock.elapsedRealtime(),last=first;
             byte[] buf=new byte[2048];
-            boolean signal=false;
+            CaptureStart input=new CaptureStart(allowQuietStart);
             phase="capture";
             while(!stop && SystemClock.elapsedRealtime()-heartbeat<3000){
                 int n=ar.read(buf,0,buf.length,AudioRecord.READ_NON_BLOCKING);
@@ -84,19 +87,14 @@ public final class AudioWorker extends Binder {
                 if(n<0||now-last>2500)throw new IOException();
                 if(n==0){SystemClock.sleep(14);continue;}
                 last=now;
-                if(!signal){
-                    for(int i=1;i<n;i+=2){
-                        int sample=(buf[i]<<8)|(buf[i-1]&255);
-                        if(Math.abs(sample)>12){signal=true;break;}
-                    }
-                    if(!signal&&now-first>8000){phase="silence";throw new IOException();}
-                }
+                input.accept(buf,n);
+                if(input.expired(now-first)){phase="silence";throw new IOException();}
                 codec.feed(buf,n,false);
-                if(signal && since==0){since=first;status="active";}
+                if(input.timer() && since==0){since=first;status="active";}
             }
             ar.stop();ar.release();ar=null;
             phase="finish";
-            if(!signal){phase="silence";throw new IOException();}
+            if(!input.hasSignal()){phase="silence";throw new IOException();}
             codec.feed(buf,0,true);codec.finish();
             if(tmp.length()<250 || finalFile.exists() || !tmp.renameTo(finalFile))throw new IOException();
             saved=finalFile.getName();tmp=null;status="saved";

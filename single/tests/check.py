@@ -5,8 +5,16 @@ p=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 m=ET.parse(p/'AndroidManifest.xml').getroot()
 app=m.find('application')
-assert not m.findall('uses-permission') and not m.findall('queries')
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1300' and m.get(a+'versionName')=='1.3.0'
+# // TEST: only optional local contact lookup, no call log or network access.
+assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS']
+assert not m.findall('queries')
+alias=app.find('activity-alias')
+assert alias.get(a+'name')=='com.android.phone.recorder.autorecord.AutoRecordCall'
+assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
+assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
+assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
+assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1301' and m.get(a+'versionName')=='1.3.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -27,9 +35,11 @@ if len(sys.argv)>1:
             assert t in dex,t
         assert b'moe.shizuku.privileged.api' not in dex
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
-    assert all(t not in xml for t in ('uses-permission','sharedUserId','android:debuggable','ShizukuProvider'))
+    assert all(t not in xml for t in ('READ_CALL_LOG','INTERNET','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x514' in xml and '1.3.0' in xml
+    assert '0x515' in xml and '1.3.1' in xml
+    assert xml.count('E: uses-permission')==1 and 'android.permission.READ_CONTACTS' in xml
+    assert b'local/pura/RecordingRules;' in dex and b'local/pura/RecordingSettings;' in dex
     assert xml.count('E: provider')==1 and xml.count('E: service')==1
 print('PASS: standalone manifest, narrow bridge, no network/manager, private player')

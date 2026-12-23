@@ -37,11 +37,11 @@ public final class RecorderServer extends Service {
             // FIX: isAutoRecordNumber(number, specialPresentation). Do not retain either field.
             // InCallUI sends the usual voiceRecord transaction after approval.
             if(code==3){
-                data.readString();
+                String candidate=data.readString();
                 data.readInt();
                 queries++;
                 IBinder ui=adapter;
-                boolean yes=app.autoRecord(bound&&!closing&&ui!=null&&ui.isBinderAlive(),pending);
+                boolean yes=app.autoRecord(bound&&!closing&&ui!=null&&ui.isBinderAlive(),pending,candidate);
                 if(yes)approved++;
                 reply.writeInt(yes?1:0);
             }

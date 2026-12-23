@@ -13,13 +13,17 @@ Assert-SingleStep 'dependencies'
 $d='work\single-'+[guid]::NewGuid().ToString('N').Substring(0,8)
 New-Item -ItemType Directory -Path "$d\out" | Out-Null
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
-$java+=@('Logic','Tracks','DeleteRequest','Player','AudioWorker','RecorderServer') | ForEach-Object {"src\$_.java"}
+$java+=@('Logic','Tracks','DeleteRequest','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java
 Assert-SingleStep 'compile tests'
 java -cp "$d;$d\out" local.pura.SessionTest
 Assert-SingleStep 'session'
+java -cp "$d;$d\out" local.pura.RecordingRulesTest
+Assert-SingleStep 'selection'
+java -cp "$d;$d\out" local.pura.CaptureStartTest
+Assert-SingleStep 'quiet start'
 $files=@(Get-ChildItem -LiteralPath "$d\out" -Recurse -Filter '*.class').FullName
 & "$bin\d8.bat" --min-api 33 --lib $jar --output $d $files lib\aidl.jar
 Assert-SingleStep 'dex'
@@ -32,7 +36,7 @@ Push-Location $d
 try{& "$bin\aapt.exe" add unsigned.apk classes.dex Shizuku-API-MIT.txt;Assert-SingleStep 'add'}finally{Pop-Location}
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-1.3.0.apk'
+$apk='work\Pura-1.3.1.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -41,7 +45,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-1.3.0-unsigned.apk'
+    $apk='work\Pura-1.3.1-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

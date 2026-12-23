@@ -3,11 +3,11 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,1300));
-        expect(!Session.accept(2000,false,false,1300));
-        expect(!Session.accept(2000,true,true,1300));
-        expect(!Session.accept(2000,true,false,1200));
-        expect(Session.accept(2000,true,false,1300));
+        expect(!Session.accept(1000,true,false,1301));
+        expect(!Session.accept(2000,false,false,1301));
+        expect(!Session.accept(2000,true,true,1301));
+        expect(!Session.accept(2000,true,false,1300));
+        expect(Session.accept(2000,true,false,1301));
         // TEST: opt-in, live service, bound phone and idle recorder are all mandatory.
         for(int bits=0;bits<16;bits++){
             boolean all=(bits&1)!=0, ready=(bits&2)!=0, attached=(bits&4)!=0, busy=(bits&8)!=0;

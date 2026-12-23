@@ -1,0 +1,51 @@
+# // TEST: assemble a separate test-only APK, with a temporary key, on the read-only PuraSingle AVD.
+import os,subprocess as sp,sys,tempfile,time,zipfile
+from pathlib import Path
+src=Path(__file__).resolve().parents[1]
+sdk=Path(sys.argv[1])
+bt=sdk/'build-tools'/'35.0.0'
+jar=sdk/'platforms'/'android-35'/'android.jar'
+pkg='local.pura.lookup.test'
+def run(*a):
+    return sp.check_output(list(map(str,a)),timeout=60).decode('utf-8','replace')
+def adb(*a):return run('adb','-s','emulator-5582',*a)
+def check():
+    if (adb('emu','avd','name').splitlines()[0]!='PuraSingle'
+        or adb('shell','getprop ro.boot.qemu').strip()!='1'
+        or adb('shell','getprop ro.hardware').strip()!='ranchu'):
+        raise RuntimeError('Test AVD required')
+check()
+with tempfile.TemporaryDirectory() as d:
+    w=Path(d)
+    m=w/'AndroidManifest.xml'
+    m.write_text(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.WRITE_CONTACTS"/>
+    <application android:name="local.pura.App" android:allowBackup="false">
+    <activity android:name="local.pura.LookupTest" android:exported="true"/>
+    </application></manifest>""")
+    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','App')]
+    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic')]
+    run('javac','--release','11','-encoding','UTF-8','-d',w,'-cp',jar,*java,src/'tests'/'LookupTest.java')
+    run(bt/'d8.bat','--min-api','33','--lib',jar,'--output',w,*w.rglob('*.class'))
+    apk=w/'test.apk'
+    run(bt/'aapt2.exe','link','-I',jar,'--manifest',m,'-o',apk)
+    with zipfile.ZipFile(apk,'a') as z:z.write(w/'classes.dex','classes.dex')
+    run('keytool','-genkeypair','-alias','test','-dname','CN=Test','-keyalg','RSA','-validity','1','-keystore',w/'test.p12','-storepass','test-only')
+    run(bt/'apksigner.bat','sign','--ks',w/'test.p12','--ks-pass','pass:test-only',apk)
+    check()
+    adb('install','--no-incremental','-g',apk)
+    try:
+        adb('shell','am','start','-W','-n',pkg+'/local.pura.LookupTest')
+        for _ in range(18):
+            time.sleep(.5)
+            state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
+            if 'PASS' in state:
+                print('PASS: Android contact lookup, saved +7 and 8, absent, hidden, empty')
+                break
+            if 'FAIL' in state:raise AssertionError(state)
+        else:raise AssertionError('No lookup result')
+    finally:
+        check()
+        adb('uninstall',pkg)
