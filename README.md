@@ -1,5 +1,13 @@
 # Pura Запись · 1.0.0
 
+[Все версии и изменения](VERSIONS.md) · [Проверки](TEST.md)
+
+**Изменения в 1.0.0** — Ручная запись штатной кнопкой Huawei, таймер, поиск, плеер и отправка выбранных файлов. Нужен отдельный Shizuku.
+
+[Скачать APK 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk) · [Страница выпуска](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.0.0)
+
+Здесь используется отдельный Shizuku. После каждой перезагрузки проверь его состояние. Для версии с одним APK перейди в [ветку 1.3.1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1).
+
 Запись обычных звонков по SIM через кнопку «Запись» в штатной звонилке Huawei. Нажатие запускает запись и таймер. Внутри Pura есть локальный список с поиском, плеером и отправкой выбранных файлов.
 
 **[Скачать подписанный APK Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk)** · [Скачать Shizuku 13.7.0 (thedjchi)](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/shizuku-v13.7.0-thedjchi.apk) · [Источник у автора](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi) · [Проверки и ограничения](TEST.md)

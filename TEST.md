@@ -38,3 +38,29 @@
 Выполни первый запуск по [памятке](README.md#установка-и-первый-звонок). Проверь на коротком разговоре по SIM с согласия собеседника, что таймер движется и после остановки слышны оба голоса. Открой запись в Pura, затем проверь журнал и «Файлы». Для проверки перезагрузки сначала сохрани все незавершённые дела. После перезапуска разблокируй телефон и подожди две минуты до открытия приложений. Сравни результат фоновой проверки с текущей готовностью. До восстановления готовности запись не начнётся.
 
 В сообщениях об ошибках не публикуй аудио, журнал вызовов, личные номера, серийный номер, коды сопряжения и имена реальных файлов.
+
+## Проверка карты версий
+
+Из корня этой ветки запусти следующий тест в Python 3. Он проверяет [карту веток](VERSIONS.md), инструкцию после перезагрузки, а в версиях с одним APK также номер версии и команду запуска. Команда ADB сравнивается как текст и не выполняется.
+
+```python
+# // TEST Проверка карты веток, версии APK и повторного запуска
+from pathlib import Path
+import re
+guide = Path('README.md').read_text(encoding='utf-8')
+index = Path('VERSIONS.md').read_text(encoding='utf-8')
+for version in ('1.0.0', '1.1.0', '1.2.0-alpha1', '1.3.0', '1.3.1'):
+    assert '/tree/feature/versions/' + version + ')' in index, version
+assert '](VERSIONS.md)' in guide
+assert 'после каждой перезагрузки' in guide.lower()
+if Path('single/AndroidManifest.xml').exists():
+    manifest = Path('single/AndroidManifest.xml').read_text(encoding='utf-8')
+    version = re.search(r'android:versionName="([^"]+)"', manifest)[1]
+    assert guide.startswith('# Pura Запись · ' + version + '\n')
+    assert 'single/Build.ps1' in guide
+    assert 'Разрешить подключение' in guide and 'Готово к записи' in guide
+    assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
+    cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
+    assert cmd in guide and 'local.pura.SingleServer' in cmd
+print('OK')
+```
