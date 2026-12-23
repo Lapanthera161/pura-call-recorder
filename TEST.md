@@ -1,6 +1,16 @@
-# Проверка Pura Запись 1.0.0
+# Проверки Pura Запись
 
-## На телефоне
+## 1.4.0 · каталог и удаление
+
+Проверено на Huawei Pura 90s Pro Max (SCA-LX9, EMUI 16). Подписанный APK установлен поверх 1.3.1. Доступ к CallRecord и ручной режим сохранились. После запуска через ADB служба подключилась.
+
+Владелец телефона подтвердил групповое удаление. Отдельно проверены три искусственных звуковых файла. После переименования одного из них вне Pura поиск по исходному номеру нашёл запись, плеер открыл её на паузе. Все три образца удалены за одно подтверждение без повторного выбора файлов в системе. У остальных файлов совпали имена, размеры и время изменения. Новый разговор для этого теста не записывался.
+
+[Тесты и ограничения 1.4.0](https://github.com/Lapanthera161/pura-call-recorder/blob/feature/versions/1.4.0/TEST.md) · [Карта версий](VERSIONS.md)
+
+## Архив проверок 1.0.0 с отдельным Shizuku
+
+### На телефоне
 
 На SCA-LX9 с EMUI 16.0.0.158 C10 проверено обновление поверх 0.6.2 с прежней подписью. После перезагрузки Pura и процесс менеджера Shizuku появились в фоне. Android выполнил две отложенные проверки. Через две минуты после разблокировки Shizuku Server и аудиомодуль ещё не работали. Разрешение осталось. Попытка записи до ручного запуска не удалась.
 
@@ -74,5 +84,16 @@ if Path('single/AndroidManifest.xml').exists():
 apk = 'https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk'
 assert apk in guide and apk in index
 assert 'после каждой перезагрузки' in guide.lower()
+# // TEST Публикация 1.4.0. С главной страницы доступны тот же APK и инструкция, что и в карте.
+repo = 'https://github.com/Lapanthera161/pura-call-recorder'
+link = repo + '/releases/download/v1.4.0/Pura-1.4.0.apk'
+assert guide.startswith('# Pura Запись · 1.4.0\n')
+assert link in guide.split('## ', 1)[0] and link in index
+assert repo + '/releases/tag/v1.4.0' in guide
+assert 'после каждой перезагрузки' in guide.lower()
+assert 'Sounds → CallRecord' in guide and 'Только чтение' in guide
+assert 'local.pura.SingleServer' in guide and 'Разрешить подключение' in guide
+assert '/tree/feature/versions/1.4.0)' in index
+assert 'в разработке' not in index.split('| [1.4.0]')[1].splitlines()[0].lower()
 print('OK')
 ```
