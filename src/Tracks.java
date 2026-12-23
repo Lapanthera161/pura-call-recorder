@@ -1,0 +1,42 @@
+package local.pura;
+import java.time.*;
+import java.time.format.*;
+import java.util.Locale;
+import java.util.regex.*;
+
+// FIX: only accept completed files from AudioWorker. Full number is shown only in the local library.
+final class Tracks implements Comparable<Tracks> {
+    static final String DIR="primary:Sounds/CallRecord";
+    static final String AUTH="com.android.externalstorage.documents";
+    private static final Pattern NAME=Pattern.compile("(unknown|\\+?[0-9]{3,20})_([0-9]{14})\\.m4a");
+    private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("uuuuMMddHHmmss",Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter LABEL=DateTimeFormatter.ofPattern("dd.MM.uuuu  ·  HH:mm:ss",Locale.ROOT);
+    final String caption, number;
+    private final LocalDateTime date;
+    private Tracks(String number,LocalDateTime date){
+        this.date=date; caption=LABEL.format(date);
+        this.number=number.equals("unknown")?"Без номера":number;
+    }
+    static boolean validFolder(String auth,String id){return AUTH.equals(auth)&&DIR.equals(id);}
+    static Tracks parse(String name){
+        if(name==null)return null;
+        Matcher m=NAME.matcher(name);
+        if(!m.matches())return null;
+        try{return new Tracks(m.group(1),LocalDateTime.parse(m.group(2),STAMP));}
+        catch(DateTimeException e){return null;}
+    }
+    // FIX: match display labels locally, without reading contacts or recording contents.
+    boolean matches(String query,String alias){
+        String q=query.trim().toLowerCase(Locale.ROOT);
+        if(q.isEmpty()||caption.contains(q)||alias.toLowerCase(Locale.ROOT).contains(q)
+            ||number.toLowerCase(Locale.ROOT).contains(q))return true;
+        String digits=q.replaceAll("[ +()\\-\\s]","");
+        return !digits.isEmpty()&&digits.matches("[0-9]+")&&number.contains(digits);
+    }
+    public int compareTo(Tracks other){return other.date.compareTo(date);}
+    // FIX: while prepared but never started, keep only the latest chosen position.
+    static boolean sendSeek(boolean started,boolean starting,int offset){
+        return starting ? !started && offset>0 : started;
+    }
+    static int seek(int at,int delta,int length){return (int)Math.max(0L,Math.min((long)at+delta,length));}
+}

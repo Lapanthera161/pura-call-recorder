@@ -1,0 +1,594 @@
+package local.pura;
+import android.app.*;
+import android.content.*;
+import android.database.Cursor;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.media.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import android.view.*;
+import android.widget.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.concurrent.*;
+import java.io.*;
+
+// FIX: a private local player, separate from the dialer service and recording worker.
+public final class Player extends Activity {
+    private static final int PICK=61, INK=0xff191919, SUB=0xff666666, GREEN=0xff0a59f7, LIGHT=0xffe7edfa;
+    private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final ArrayList<Row> rows=new ArrayList<>();
+    private boolean foreground,ready,drag,ended,started;
+    private volatile int generation;
+    private int duration,position;
+    private TextView info,time,total,message;
+    private Button pick,forget;
+    private boolean playing,playWhenReady;
+    private boolean latest;
+    private SeekBar bar;
+    private LinearLayout panel;
+    private ListView list;
+    private BaseAdapter adapter;
+    private Uri folder,current;
+    private AudioManager audio;
+    private AudioFocusRequest focus;
+    private MediaPlayer media;
+    private final AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+    private static final class Row {
+        final Tracks track;
+        final Uri uri;
+        String length="…";
+        Row(Tracks t,Uri u){track=t;uri=u;}
+    }
+    private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
+    private LinearLayout box(boolean horizontal){
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);return l;
+    }
+    private void style(View v,int color,int radius){
+        GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));v.setBackground(g);
+    }
+    private TextView label(LinearLayout l,String text,int size,int color,boolean bold){
+        TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);
+        if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setPadding(0,dp(3),0,dp(3));l.addView(v);return v;
+    }
+    private void expand(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
+    private Button action(LinearLayout l,String text,boolean primary,View.OnClickListener tap){
+        Button b=new Button(this);b.setAllCaps(false);b.setText(text);b.setTextSize(15);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
+        b.setPadding(dp(6),dp(6),dp(6),dp(6));
+        b.setTextColor(primary?Color.WHITE:GREEN);style(b,primary?GREEN:LIGHT,13);
+        b.setOnClickListener(tap);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
+        p.setMargins(dp(2),dp(3),dp(2),dp(3));l.addView(b,p);return b;
+    }
+    private final BroadcastReceiver unplug=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){pause();}
+    };
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        audio=getSystemService(AudioManager.class);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        LinearLayout root=box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(0xfff1f3f5);
+        root.setOnApplyWindowInsetsListener((v,in)->{Insets s=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            v.setPadding(s.left+dp(15),s.top+dp(6),s.right+dp(15),s.bottom+dp(6));return in;});
+        setContentView(root);
+        // FIX: request dark icons against the light status bar, including edge-to-edge EMUI.
+        int darkIcons=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(darkIcons,darkIcons);
+        LinearLayout header=box(true);root.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        exit=action(header,"‹",false,v->onBackPressed());exit.setTextSize(25);exit.setContentDescription("Назад");
+        exit.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+        heading=label(header,"  Мои записи",22,INK,true);expand(heading);
+        refresh=action(header,"↻",false,v->{if(folder!=null)load();else choose();});
+        refresh.setTextSize(22);refresh.setContentDescription("Обновить список");
+        refresh.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+        titles=getSharedPreferences("titles",0);
+        search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск");search.setContentDescription("Поиск по номеру, дате или названию");
+        search.setCompoundDrawablesWithIntrinsicBounds(icon("search"),null,null,null);search.setCompoundDrawablePadding(dp(9));
+        search.setTextSize(15);search.setTextColor(INK);search.setHintTextColor(SUB);search.setPadding(dp(16),0,dp(16),0);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        style(search,Color.WHITE,23);
+        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(46));searchParams.topMargin=dp(12);
+        root.addView(search,searchParams);root.setFocusableInTouchMode(true);root.requestFocus();
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){
+                if(folder==null)return;
+                closeTrack();filter();
+            }
+        });
+        message=label(root,"",14,SUB,false);
+        panel=box(false);style(panel,Color.WHITE,18);panel.setPadding(dp(13),dp(10),dp(13),dp(10));
+        info=label(panel,"",14,GREEN,false);
+        bar=new SeekBar(this);bar.setContentDescription("Позиция воспроизведения");
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar s){drag=true;}
+            public void onStopTrackingTouch(SeekBar s){drag=false;jump(s.getProgress());}
+            public void onProgressChanged(SeekBar s,int p,boolean user){
+                if(user){time.setText(Logic.clock(p/1000));if(!drag)jump(p);}
+            }
+        });
+        LinearLayout clocks=box(true);panel.addView(clocks,new LinearLayout.LayoutParams(-1,-2));
+        time=label(clocks,"00:00",14,SUB,false);expand(time);total=label(clocks,"00:00",14,SUB,false);
+        panel.setVisibility(View.GONE);
+        list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));list.setDividerHeight(dp(8));
+        list.setPadding(0,dp(5),0,dp(5));list.setClipToPadding(false);
+        list.setItemsCanFocus(true);
+        adapter=new BaseAdapter(){
+            public int getCount(){return rows.size();}
+            public Object getItem(int i){return rows.get(i);}
+            public long getItemId(int i){return i;}
+            // FIX: keep a separate recycling pool for the single expanded row.
+            public int getViewTypeCount(){return 2;}
+            public int getItemViewType(int i){return rows.get(i).uri.equals(current)?1:0;}
+            public View getView(int i,View convert,ViewGroup parent){
+                Row r=rows.get(i);
+                boolean selected=r.uri.equals(current);
+                LinearLayout container=(LinearLayout)convert;
+                if(container==null){
+                    container=box(false);style(container,Color.WHITE,18);
+                    LinearLayout summary=box(true);
+                    summary.setPadding(dp(15),dp(13),dp(15),dp(13));
+                    container.addView(summary,new LinearLayout.LayoutParams(-1,-2));
+                    LinearLayout col=box(false);summary.addView(col);expand(col);
+                    TextView phone=label(col,"",18,INK,true);phone.setTextDirection(View.TEXT_DIRECTION_LTR);
+                    label(col,"",14,SUB,false);label(col,"",15,GREEN,true);
+                    label(summary,"",14,SUB,false);
+                    ImageButton button=new ImageButton(Player.this);
+                    button.setScaleType(ImageView.ScaleType.CENTER);
+                    LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(dp(48),dp(48));
+                    slot.setMarginStart(dp(10));summary.addView(button,slot);
+                }
+                LinearLayout summary=(LinearLayout)container.getChildAt(0);
+                LinearLayout col=(LinearLayout)summary.getChildAt(0);
+                TextView phone=(TextView)col.getChildAt(0);
+                phone.setTypeface(Typeface.DEFAULT);phone.setText(r.track.number);phone.setTextColor(selected?GREEN:INK);
+                ((TextView)col.getChildAt(1)).setText(r.track.caption);
+                TextView alias=(TextView)col.getChildAt(2);
+                String name=titles.getString(r.uri.toString(),"");alias.setText(name);
+                alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
+                ((TextView)summary.getChildAt(1)).setText(selected?"":r.length);
+                ImageButton control=(ImageButton)summary.getChildAt(2);
+                control.setTag(r.uri);
+                paintControl(control,selected&&(playing||playWhenReady));
+                control.setOnClickListener(v->{
+                    if(!r.uri.equals(current)||media==null)select(r,0,true);
+                    else if(ready)toggle();
+                    else{playWhenReady=!playWhenReady;paintControl(control,playWhenReady);}
+                });
+                if(!marked.isEmpty()){
+                    boolean checked=marked.contains(r);
+                    control.clearColorFilter();control.setImageDrawable(icon(checked?"marked":"empty"));
+                    control.setBackground(null);
+                    control.setContentDescription(checked?"Снять выделение":"Выбрать");
+                    control.setOnClickListener(v->mark(r));
+                }
+                summary.setOnLongClickListener(v->{mark(r);return true;});
+                summary.setFocusable(true);
+                summary.setStateDescription(selected?"Развёрнуто":"Свёрнуто");
+                summary.setOnClickListener(v->{
+                    if(!marked.isEmpty()){mark(r);return;}
+                    if(r.uri.equals(current))closeTrack();
+                    else select(r,0);
+                });
+                if(selected&&panel.getParent()!=container){
+                    if(panel.getParent()!=null)((ViewGroup)panel.getParent()).removeView(panel);
+                    container.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+                }
+                return container;
+            }
+        };
+        list.setAdapter(adapter);
+        root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        tools=box(true);tools.setBackground(null);
+        LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,-2);
+        dock.setMargins(-dp(13),0,-dp(13),0);root.addView(tools,dock);
+        tool("Отправить","share",v->confirmShare());
+        rename=tool("Переименовать","rename",v->rename());
+        tool("Удалить","delete",v->askDelete());
+        allButton=tool("Выбрать все","all",v->{
+            boolean complete=marked.size()==rows.size();marked.clear();if(!complete)marked.addAll(rows);selection();
+        });
+        tool("Сведения","details",v->details());
+        tools.setVisibility(View.GONE);
+        bottom=box(true);root.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
+        pick=action(bottom,"Выбрать CallRecord",true,v->choose());
+        forget=action(bottom,"Доступ",false,v->access());
+        latest=b==null?getIntent().getBooleanExtra("latest",false):b.getBoolean("latest");
+        if(b!=null){current=b.getParcelable("track",Uri.class);position=b.getInt("offset");}
+    }
+    // FIX: no separate destination or write grant.
+    private void access(){
+        pause();
+        new AlertDialog.Builder(this).setTitle("Доступ к CallRecord")
+            .setMessage("Pura перестанет показывать записи до повторного выбора папки. Все файлы останутся на месте.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Отключить",(d,w)->disconnect()).show();
+    }
+    // FIX: CallRecord retains its original read-only grant.
+    private boolean valid(Uri u){
+        try{return u!=null&&"content".equals(u.getScheme())&&DocumentsContract.isTreeUri(u)
+            &&Tracks.validFolder(u.getAuthority(),DocumentsContract.getTreeDocumentId(u))
+            &&u.equals(DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR));}
+        catch(RuntimeException e){return false;}
+    }
+    private Uri saved(){
+        for(UriPermission p:getContentResolver().getPersistedUriPermissions())
+            if(p.isReadPermission()&&valid(p.getUri()))return p.getUri();
+        return null;
+    }
+    private void choose(){
+        pause();
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(Tracks.AUTH,Tracks.DIR))
+            .addFlags(READ|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try{startActivityForResult(i,PICK);}catch(RuntimeException e){message.setText("Не удалось открыть выбор папки.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent i){
+        super.onActivityResult(request,result,i);
+        if(request==REMOVE){confirmDelete(result,i);return;}
+        if(request!=PICK||result!=RESULT_OK||i==null)return;
+        Uri u=i.getData();
+        if(!valid(u)){App.self.notice("Нужна именно внутренняя память → Sounds → CallRecord");return;}
+        try{
+            getContentResolver().takePersistableUriPermission(u,READ);
+        }catch(RuntimeException e){if(saved()==null)App.self.notice("Не удалось запомнить папку");}
+    }
+    private void disconnect(){
+        pause();
+        try{if(folder!=null)getContentResolver().releasePersistableUriPermission(folder,READ);}
+        catch(RuntimeException e){App.self.notice("Проверь доступ к папке в настройках");}
+        closeTrack();load();
+    }
+    private void load(){
+        final int g=++generation;
+        release();
+        folder=saved();
+        pick.setVisibility(folder==null?View.VISIBLE:View.GONE);
+        forget.setVisibility(folder!=null?View.VISIBLE:View.GONE);
+        panel.setVisibility(View.GONE);
+        all.clear();rows.clear();marked.clear();selection();
+        search.setVisibility(folder==null?View.GONE:View.VISIBLE);
+        if(folder==null){
+            current=null;position=0;
+            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит доступ для чтения. Файлы останутся на месте.");return;
+        }
+        message.setText("Читаю список…");
+        final Uri tree=folder;
+        io.execute(()->{
+            ArrayList<Row> found=new ArrayList<>();
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,Tracks.DIR);
+            String[] cols={Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_SIZE};
+            try(Cursor c=getContentResolver().query(children,cols,null,null,null)){
+                if(c==null)throw new IOException();
+                while(g==generation&&c.moveToNext()){
+                    String name=c.getString(1);Tracks t=Tracks.parse(name);
+                    if(t==null||!(Tracks.DIR+"/"+name).equals(c.getString(0))||(!c.isNull(2)&&c.getLong(2)<=0))continue;
+                    found.add(new Row(t,DocumentsContract.buildDocumentUriUsingTree(tree,c.getString(0))));
+                }
+            }catch(Exception e){ui.post(()->{if(g==generation){message.setText("Папка недоступна. Выбери её ещё раз.");pick.setVisibility(View.VISIBLE);}});return;}
+            if(g!=generation)return;
+            Collections.sort(found,(a,b)->a.track.compareTo(b.track));
+            ui.post(()->{
+                if(g!=generation)return;
+                all.addAll(found);filter();
+                if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
+                if(current!=null){
+                    for(Row r:rows)if(r.uri.equals(current)){select(r,position);return;}
+                    closeTrack();
+                }
+            });
+            for(Row r:found){
+                if(g!=generation)return;
+                String length="—";
+                try(MediaMetadataRetriever mr=new MediaMetadataRetriever()){
+                    mr.setDataSource(this,r.uri);
+                    String ms=mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    if(ms!=null)length=Logic.clock(Long.parseLong(ms)/1000);
+                }catch(Exception ignored){}
+                String text=length;
+                ui.post(()->{if(g==generation){r.length=text;adapter.notifyDataSetChanged();}});
+            }
+        });
+    }
+    private boolean inCall(){
+        App a=App.self;
+        return a.busy||a.attached||a.call()||audio.getMode()!=AudioManager.MODE_NORMAL;
+    }
+    // FIX: bind play and pause to the row URI, even when the list recycles views.
+    private void paintControl(ImageButton control,boolean active){
+        control.clearColorFilter();control.setImageDrawable(icon(active?"pause":"play"));
+        control.setBackground(null);
+        control.setContentDescription(active?"Пауза":"Слушать");
+    }
+    private void playing(boolean on){
+        playing=on;
+        if(current==null)return;
+        ImageButton button=list.findViewWithTag(current);
+        if(button!=null)paintControl(button,on);
+    }
+    private void enabled(boolean on){
+        bar.setEnabled(on);
+    }
+    private void select(Row r,int offset){select(r,offset,false);}
+    private void select(Row r,int offset,boolean fromControl){
+        release();current=r.uri;position=offset;playWhenReady=fromControl;
+        info.setVisibility(View.VISIBLE);
+        info.setText("Открываю…");panel.setVisibility(View.VISIBLE);
+        int index=rows.indexOf(r);
+        View anchor=list.getChildAt(index-list.getFirstVisiblePosition());
+        int top=anchor==null?0:Math.max(0,anchor.getTop()-list.getPaddingTop());
+        adapter.notifyDataSetChanged();
+        list.setSelectionFromTop(index,Math.min(top,Math.max(0,list.getHeight()-dp(300))));
+        enabled(false);bar.setProgress(0);time.setText("00:00");total.setText("—");
+        try{
+            MediaPlayer mp=new MediaPlayer();media=mp;started=false;
+            mp.setAudioAttributes(attributes);
+            mp.setOnErrorListener((p,what,extra)->{if(p==media)failure();return true;});
+            mp.setOnPreparedListener(p->{
+                if(p!=media||!foreground)return;
+                try{
+                    duration=p.getDuration();
+                    if(duration<=0){failure();return;}
+                    ready=true;enabled(true);bar.setMax(duration);
+                    info.setVisibility(View.GONE);
+                    total.setText(Logic.clock(duration/1000));
+                    if(offset>0&&offset<duration)jump(offset);else display(0);
+                    if(playWhenReady){playWhenReady=false;playing(false);toggle();}
+                }catch(RuntimeException e){failure();}
+            });
+            mp.setOnCompletionListener(p->{
+                if(p!=media)return;
+                ui.removeCallbacks(tick);dropFocus();ended=true;
+                playing(false);display(duration);
+            });
+            mp.setDataSource(this,r.uri);mp.prepareAsync();
+        }catch(Exception e){failure();}
+    }
+    private void display(int pos){
+        position=pos;if(!drag){time.setText(Logic.clock(pos/1000));bar.setProgress(pos);}
+    }
+    private void failure(){
+        release();enabled(false);info.setVisibility(View.VISIBLE);info.setText("Файл недоступен. Обнови список.");
+    }
+    private void jump(int pos){
+        if(!ready)return;
+        try{
+            ended=false;
+            int dest=Tracks.seek(pos,0,duration);
+            // FIX: EMUI can keep the first pre-start seek while the UI shows the last.
+            if(Tracks.sendSeek(started,false,dest))media.seekTo(dest,MediaPlayer.SEEK_CLOSEST);
+            display(dest);
+            if(!media.isPlaying())playing(false);
+        }catch(RuntimeException e){failure();}
+    }
+    private void dropFocus(){
+        if(focus!=null){AudioFocusRequest old=focus;focus=null;audio.abandonAudioFocusRequest(old);}
+    }
+    private void pause(){
+        playWhenReady=false;
+        ui.removeCallbacks(tick);
+        try{
+            if(ready&&media.isPlaying()){media.pause();display(media.getCurrentPosition());}
+            playing(false);
+        }catch(RuntimeException e){failure();}
+        dropFocus();
+    }
+    private void release(){
+        ui.removeCallbacks(tick);dropFocus();
+        ready=false;drag=false;ended=false;
+        if(media!=null){MediaPlayer old=media;media=null;old.release();}
+        playWhenReady=false;playing(false);
+    }
+    private void closeTrack(){
+        release();current=null;position=0;panel.setVisibility(View.GONE);adapter.notifyDataSetChanged();
+    }
+    private final Runnable tick=new Runnable(){
+        public void run(){
+            if(!ready)return;
+            try{
+                if(!foreground||inCall()){pause();return;}
+                if(media.isPlaying()){
+                    display(media.getCurrentPosition());ui.postDelayed(this,200);
+                }
+            }catch(RuntimeException e){failure();}
+        }
+    };
+    private void toggle(){
+        if(!ready||!foreground)return;
+        try{
+            if(media.isPlaying()){pause();return;}
+            if(inCall()){App.self.notice("Сначала заверши звонок");return;}
+            if(ended||position>=duration)jump(0);
+            if(!ready)return;
+            focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
+                .setOnAudioFocusChangeListener(change->{if(change<0)pause();},ui).build();
+            if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
+                dropFocus();App.self.notice("Звук сейчас занят");return;
+            }
+            if(Tracks.sendSeek(started,true,position))media.seekTo(position,MediaPlayer.SEEK_CLOSEST);
+            media.start();started=true;playing(true);ui.postDelayed(tick,120);
+        }catch(RuntimeException e){failure();}
+    }
+    // FIX: keep a filtered view in newest-first order. Selection is restricted to that view.
+    private final ArrayList<Row> all=new ArrayList<>(),marked=new ArrayList<>();
+    private LinearLayout tools,bottom;
+    private Button exit,refresh,rename,allButton;
+    private TextView heading;
+    private EditText search;
+    private SharedPreferences titles;
+    private ArrayList<String> pendingDelete;
+    private static final int REMOVE=100;
+    private void filter(){
+        rows.clear();
+        String q=search.getText().toString();
+        for(Row r:all)if(r.track.matches(q,titles.getString(r.uri.toString(),"")))rows.add(r);
+        message.setText(rows.isEmpty()?(all.isEmpty()?"В CallRecord пока нет записей Pura.":"Ничего не найдено"):"Записей — "+rows.size()+"   ·   Сначала новые");
+        adapter.notifyDataSetChanged();
+    }
+    private android.graphics.drawable.Drawable icon(String name){
+        return getDrawable(getResources().getIdentifier("pura_"+name,"drawable",getPackageName())).mutate();
+    }
+    // FIX: one flat action bar, no background tint or elevation around individual icons.
+    private Button tool(String text,String name,View.OnClickListener click){
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setBackground(null);b.setStateListAnimator(null);
+        b.setElevation(0);b.setTextColor(INK);b.setPadding(0,dp(9),0,dp(5));
+        b.setMaxLines(1);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);
+        b.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        b.setCompoundDrawablesWithIntrinsicBounds(null,icon(name),null,null);b.setCompoundDrawablePadding(dp(4));
+        b.setOnClickListener(click);
+        tools.addView(b,new LinearLayout.LayoutParams(0,dp(60),name.equals("rename")?1.32f:1f));
+        return b;
+    }
+    private void selection(){
+        int n=marked.size();boolean active=n>0;
+        heading.setText(active?"   Выбрано — "+n:"  Мои записи");
+        search.setEnabled(!active);refresh.setVisibility(active?View.GONE:View.VISIBLE);
+        exit.setText(active?"×":"‹");exit.setContentDescription(active?"Отмена":"Назад");
+        tools.setVisibility(active?View.VISIBLE:View.GONE);bottom.setVisibility(active?View.GONE:View.VISIBLE);
+        rename.setEnabled(n==1);rename.setAlpha(n==1?1f:.38f);
+        allButton.setText(n>0&&n==rows.size()?"Снять все":"Выбрать все");
+        adapter.notifyDataSetChanged();
+    }
+    private void mark(Row r){
+        if(!rows.contains(r))return;
+        if(current!=null)closeTrack();
+        search.clearFocus();
+        getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(),0);
+        if(!marked.remove(r))marked.add(r);
+        selection();
+    }
+    @Override public void onBackPressed(){
+        if(!marked.isEmpty()){marked.clear();selection();}else super.onBackPressed();
+    }
+    private void rename(){
+        if(marked.size()!=1)return;
+        Row row=marked.get(0);String key=row.uri.toString();
+        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Название");
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(70)});
+        name.setText(titles.getString(key,""));name.selectAll();
+        new AlertDialog.Builder(this).setTitle("Переименовать в Pura")
+            .setMessage("Имя файла и связь с журналом сохранятся. Оставь поле пустым, чтобы убрать название.")
+            .setView(name).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+                String text=name.getText().toString().trim();
+                if(text.isEmpty())titles.edit().remove(key).apply();else titles.edit().putString(key,text).apply();
+                marked.clear();selection();filter();
+            }).show();
+    }
+    private void details(){
+            if(marked.isEmpty())return;
+            String value="Выбрано — "+marked.size();
+            if(marked.size()==1){
+                Row r=marked.get(0);value=r.track.number+"\n"+r.track.caption+"\nДлительность  "+r.length;
+            }
+            new AlertDialog.Builder(this).setTitle("Сведения").setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null).show();
+
+    }
+    private void confirmShare(){
+        if(marked.isEmpty())return;
+        ArrayList<Uri> files=new ArrayList<>();for(Row r:marked)files.add(r.uri);
+        new AlertDialog.Builder(this).setTitle("Отправить записи?")
+            .setMessage("Выбрано — "+files.size()+". В именах файлов могут быть полные номера. Передавай запись только с согласия собеседника.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Выбрать приложение",(d,which)->{
+                if(!foreground)return;
+                Intent i=new Intent(files.size()==1?Intent.ACTION_SEND:Intent.ACTION_SEND_MULTIPLE).setType("audio/mp4");
+                if(files.size()==1)i.putExtra(Intent.EXTRA_STREAM,files.get(0));else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM,files);
+                ClipData clip=ClipData.newRawUri("M4A",files.get(0));
+                for(int k=1;k<files.size();k++)clip.addItem(new ClipData.Item(files.get(k)));
+                i.setClipData(clip);i.addFlags(READ);
+                try{startActivity(Intent.createChooser(i,"Отправить записи"));}
+                catch(RuntimeException e){App.self.notice("Не удалось открыть список приложений");}
+            }).show();
+    }
+    // FIX: request temporary grants only for the documents explicitly selected in Android.
+    private void askDelete(){
+        if(marked.isEmpty()||inCall())return;
+        ArrayList<String> ids=new ArrayList<>();
+        for(Row r:marked)ids.add(DocumentsContract.getDocumentId(r.uri));
+        new AlertDialog.Builder(this).setTitle("Доступ для удаления")
+            .setMessage("Отметь те же файлы в системном окне. Затем Pura попросит подтвердить удаление. Выбрано — "+ids.size()+".")
+            .setNegativeButton("Отмена",null).setPositiveButton("Выбрать файлы",(d,w)->{
+                pendingDelete=ids;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,ids.size()>1)
+                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(Tracks.AUTH,Tracks.DIR))
+                    .addFlags(READ|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try{startActivityForResult(i,REMOVE);}catch(RuntimeException e){pendingDelete=null;App.self.notice("Не удалось открыть файлы");}
+            }).show();
+    }
+    private void confirmDelete(int result,Intent i){
+        ArrayList<String> expected=pendingDelete;pendingDelete=null;
+        if(expected==null||result!=RESULT_OK||i==null)return;
+        ArrayList<Uri> files=new ArrayList<>();ArrayList<String> ids=new ArrayList<>();
+        boolean write=(i.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0;
+        try{
+            ClipData clip=i.getClipData();
+            if(clip==null)files.add(i.getData());else for(int k=0;k<clip.getItemCount();k++)files.add(clip.getItemAt(k).getUri());
+            for(Uri uri:files){
+                String id=DocumentsContract.getDocumentId(uri);
+                if(!DocumentsContract.buildDocumentUri(Tracks.AUTH,id).equals(uri))throw new SecurityException();
+                ids.add(id);
+            }
+            if(!DeleteRequest.matches(expected,ids,write))throw new SecurityException();
+        }catch(RuntimeException e){App.self.notice("Файлы не совпали или нет доступа. Ничего не удалено.");return;}
+        new AlertDialog.Builder(this).setTitle("Удалить оригиналы?")
+            .setMessage("Файлов — "+files.size()+". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{
+                if(!foreground||inCall()){App.self.notice("Сейчас удаление недоступно");return;}
+                closeTrack();
+                io.execute(()->{
+                    int removed=0;
+                    for(Uri uri:files)try{
+                        if(DocumentsContract.deleteDocument(getContentResolver(),uri)){
+                            removed++;
+                            Uri old=DocumentsContract.buildDocumentUriUsingTree(DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR),DocumentsContract.getDocumentId(uri));
+                            titles.edit().remove(old.toString()).apply();
+                        }
+                    }catch(Exception ignored){}
+                    final int count=removed;
+                    ui.post(()->{if(!isDestroyed()){App.self.notice("Удалено "+count+" из "+files.size());if(foreground)load();}});
+                });
+            }).show();
+    }
+    @Override protected void onStart(){
+        super.onStart();foreground=true;
+        registerReceiver(unplug,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),Context.RECEIVER_NOT_EXPORTED);
+        load();
+    }
+    @Override protected void onResume(){
+        super.onResume();foreground=true;
+        if(!java.util.Objects.equals(saved(),folder))load();
+    }
+    @Override protected void onPause(){foreground=false;pause();super.onPause();}
+    @Override protected void onStop(){
+        generation++;release();unregisterReceiver(unplug);super.onStop();
+    }
+    @Override protected void onDestroy(){
+        generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
+    }
+    @Override protected void onSaveInstanceState(Bundle b){
+        b.putBoolean("latest",latest);
+        super.onSaveInstanceState(b);b.putParcelable("track",current);b.putInt("offset",position);
+    }
+    @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
+        pw.println("Pura100 library="+(folder!=null)+" items="+rows.size()+" ready="+ready+
+          " playing="+(ready&&media.isPlaying())+" position="+position+" duration="+(ready?duration:0));
+    }
+}

@@ -1,0 +1,16 @@
+/lib/
+/work/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env*
+local.properties
+__pycache__/
+*.log
+*.zip
+*.m4a
+*.wav
