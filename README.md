@@ -1,12 +1,20 @@
 # Pura Запись · 1.1.0 · тестовая версия
 
-В этой ветке Pura может сама запросить запуск уже установленного Shizuku после перезагрузки. Отдельный автоматизатор не нужен. Ссылки ниже ведут на опубликованный выпуск 1.0.0 без этой возможности.
+[Все версии и изменения](VERSIONS.md) · [Проверки](TEST.md)
+
+**Изменения в 1.1.0** — Добавлены запрос запуска Shizuku после загрузки и проверка готовности. На тестовой EMUI 16 после перезагрузки всё равно потребовался компьютер.
+
+[Скачать APK 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.1.0/Pura-1.1.0.apk) · [Страница выпуска](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.1.0)
+
+Здесь используется отдельный Shizuku. После каждой перезагрузки проверь его состояние. Для версии с одним APK перейди в [ветку 1.3.1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1).
+
+В этой ветке Pura может сама запросить запуск уже установленного Shizuku после перезагрузки. Отдельный автоматизатор не нужен. Для тестовой версии используй ссылку на 1.1.0 выше.
 
 **Ограничение на SCA-LX9, EMUI 16.0.0.158 C10.** В тесте после перезагрузки Pura отправила оба запроса. Shizuku начал запуск, но беспроводная отладка сразу выключилась. Запись снова стала доступна после запуска службы с компьютера по USB. [Подробности проверки](TEST.md#автозапуск-110).
 
 Запись обычных звонков по SIM через кнопку «Запись» в штатной звонилке Huawei. Нажатие запускает запись и таймер. Внутри Pura есть локальный список с поиском, плеером и отправкой выбранных файлов.
 
-**[Скачать подписанный APK Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk)** · [Скачать Shizuku 13.7.0 (thedjchi)](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/shizuku-v13.7.0-thedjchi.apk) · [Источник у автора](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi) · [Проверки и ограничения](TEST.md)
+**[Предыдущая версия Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk)** · [Скачать Shizuku 13.7.0 (thedjchi)](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/shizuku-v13.7.0-thedjchi.apk) · [Источник у автора](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi) · [Проверки и ограничения](TEST.md)
 
 Независимый проект. Huawei его не выпускает и не поддерживает. Проверено на **Huawei Pura 90s Pro Max (SCA-LX9), EMUI 16.0.0.158, C10**. На других моделях связка со звонилкой и доступ к аудио могут отличаться. Минимальный API 33 сам по себе совместимость не гарантирует.
 
