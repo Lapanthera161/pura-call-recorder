@@ -2,6 +2,8 @@
 
 После обновления Pura, перезагрузки телефона или остановки встроенной службы запусти её с доверенного компьютера по USB. После активации кабель и Wi-Fi для записи не нужны. [Результаты проверок](../TEST.md).
 
+[Подписанный APK 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/Pura-1.5.0.apk) · [Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/PuraStart-1.5.0-Windows-x64.zip) · [Первая настройка](../README.md#первая-настройка-телефона). Для Windows распакуй Platform Tools 37.0.1 рядом с PuraStart.exe. [Сборка помощника](../windows/Build.ps1) и [проверки запуска](../windows/StartTest.cs) находятся в папке `windows`.
+
 ## Режимы записи
 
 Открой «Настройки записи». Выбери режим и нажми «Сохранить». При включении автозаписи подтверди выбор. После обновления с 1.3.0 сохраняется прежний режим. При первой установке выбран ручной.

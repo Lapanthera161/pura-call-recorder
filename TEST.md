@@ -10,7 +10,7 @@
 
 На Android 15 в AVD проверены переход из настроек в список и возврат, фильтр номера, сохранение выбора режима при переключении темы и отмена без изменения настроек. Синтетическая запись после переключения темы осталась на паузе в позиции 15,367 с. При ширине 320 dp проверены подписи панели выделения. На этом же AVD плитка из шторки открыла плеер без запуска звука. Отдельно проверена повторная активация после перезагрузки эмулятора через тестовую сборку помощника с явно выбранным AVD. Повторный запуск оставил один процесс.
 
-В этой серии проверок версия 1.5.0 на физическом Huawei не устанавливалась. Через USB проверен статус уже работающей 1.4.0. Системное меню Huawei и наличие плитки на конкретной EMUI требуют проверки на устройстве. После перезагрузки служба по-прежнему требует запуска через USB.
+На Huawei Pura 90s Pro Max (SCA-LX9, EMUI 16) подписанный APK 1.5.0 установлен поверх 1.4.0. Сохранились ручной режим и доступ к прежним записям. Pura Start запустил встроенную службу по USB. Проверены светлая и тёмная темы, значки строки состояния, выбор режима и переход из настроек в список записей. Нового звонка и прослушивания личных записей в этой проверке не было. Плитка и повторный запуск после перезагрузки проверены только на эмуляторе. После перезагрузки телефона по-прежнему нужен запуск по USB.
 
 ## Один APK · 1.4.0 · каталог Pura
 
@@ -146,7 +146,7 @@ Pura показала «1 из 3 · Установи Shizuku». Браузер �
 
 ## Как перепроверить
 
-Выполни первый запуск по [памятке](README.md#установка-и-первый-звонок). Проверь на коротком разговоре по SIM с согласия собеседника, что таймер движется и после остановки слышны оба голоса. Открой запись в Pura, затем проверь журнал и «Файлы». Для проверки перезагрузки сначала сохрани все незавершённые дела. После перезапуска разблокируй телефон и подожди около трёх минут до открытия приложений. Сравни результат фоновой проверки с текущей готовностью. До восстановления готовности запись не начнётся.
+Выполни первый запуск по [памятке](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.0.0#установка-и-первый-звонок). Проверь на коротком разговоре по SIM с согласия собеседника, что таймер движется и после остановки слышны оба голоса. Открой запись в Pura, затем проверь журнал и «Файлы». Для проверки перезагрузки сначала сохрани все незавершённые дела. После перезапуска разблокируй телефон и подожди около трёх минут до открытия приложений. Сравни результат фоновой проверки с текущей готовностью. До восстановления готовности запись не начнётся.
 
 В сообщениях об ошибках не публикуй аудио, журнал вызовов, личные номера, серийный номер, коды сопряжения и имена реальных файлов.
 
@@ -173,21 +173,25 @@ if Path('single/AndroidManifest.xml').exists():
     assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
     cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
     assert cmd in guide and 'local.pura.SingleServer' in cmd
-# // TEST Публикация 1.4.0. С главной страницы доступны тот же APK и инструкция, что и в карте.
+# // TEST Публикация 1.5.0. Обе страницы должны вести на одни и те же файлы.
 repo = 'https://github.com/Lapanthera161/pura-call-recorder'
-link = repo + '/releases/download/v1.4.0/Pura-1.4.0.apk'
-# // TEST Version in development and the last public APK are deliberately separate.
+release = repo + '/releases/download/v1.5.0/'
+header = guide.split('## ', 1)[0]
 assert guide.startswith('# Pura Запись · 1.5.0\n')
-assert 'feature/pura-150-quick-journal' in index
+for name in ('Pura-1.5.0.apk', 'PuraStart-1.5.0-Windows-x64.zip', 'SHA256SUMS.txt'):
+    assert release + name + ')' in header and release + name + ')' in index, name
+for text in (header, index):
+    assert repo + '/tree/feature/versions/1.5.0)' in text
+    assert repo + '/releases/tag/v1.5.0)' in text
+assert 'в разработке' not in index.split('| [1.5.0]')[1].splitlines()[0].lower()
 assert 'Записи разговоров' in guide and 'Добавить в шторку' in guide
 assert 'windows/Build.ps1' in guide and 'PuraStart.exe' in guide
-assert '/releases/download/v1.5.0' not in guide
-assert link in guide.split('## ', 1)[0] and link in index
-assert repo + '/releases/tag/v1.4.0' in guide
-assert 'после каждой перезагрузки' in guide.lower()
+assert 'platform-tools_r37.0.1-win.zip' in guide and 'platform-tools/adb.exe' in guide
 assert 'Sounds → CallRecord' in guide and 'Только чтение' in guide
 assert 'local.pura.SingleServer' in guide and 'Разрешить подключение' in guide
 assert '/tree/feature/versions/1.4.0)' in index
-assert 'в разработке' not in index.split('| [1.4.0]')[1].splitlines()[0].lower()
+assert '/releases/download/v1.4.0/Pura-1.4.0.apk)' in index
+if Path('single/README.md').exists():
+    assert release + 'PuraStart-1.5.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
 print('OK')
 ```
