@@ -7,11 +7,24 @@ import android.os.*;
 import android.widget.Toast;
 public final class App extends Application {
     public static App self;
+    // FIX: counts for the last dialer connection, no numbers, names, paths or audio.
+    public volatile String diagnostic="";
     public volatile IBinder engine;
     public volatile boolean busy,attached;
     public volatile String last="—";
     public final Handler handler=new Handler(Looper.getMainLooper());
     private volatile boolean enabled;
+    // FIX: manual on first install and on upgrade. Never infer consent from USB access.
+    private volatile boolean all;
+    boolean all(){return all;}
+    synchronized void setAll(boolean value){
+        if(value && (!enabled||attached||busy||call()))return;
+        all=value;
+        getSharedPreferences("single",0).edit().putBoolean("auto_all",value).apply();
+    }
+    public boolean autoRecord(boolean bound,boolean pending){
+        return Session.autoRecord(all,permission(),bound,pending||busy);
+    }
     boolean enabled(){return enabled;}
     public boolean permission(){
         IBinder b=engine;
@@ -28,6 +41,7 @@ public final class App extends Application {
     synchronized void allow(boolean ok){
         if(busy||attached||call())return;
         enabled=ok;
+        if(!ok)setAll(false);
         getSharedPreferences("single",0).edit().putBoolean("allow",ok).apply();
         if(ok){connect();return;}
         IBinder old=engine;engine=null;
@@ -53,6 +67,7 @@ public final class App extends Application {
     @Override public void onCreate(){
         super.onCreate();self=this;
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
+        all=enabled && getSharedPreferences("single",0).getBoolean("auto_all",false);
         try{
             Uri old=android.provider.DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,"primary:Sounds");
             for(UriPermission grant:getContentResolver().getPersistedUriPermissions()){

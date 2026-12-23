@@ -32,7 +32,7 @@ Push-Location $d
 try{& "$bin\aapt.exe" add unsigned.apk classes.dex Shizuku-API-MIT.txt;Assert-SingleStep 'add'}finally{Pop-Location}
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-1.2.0-alpha1.apk'
+$apk='work\Pura-1.3.0.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -41,7 +41,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-1.2.0-alpha1-unsigned.apk'
+    $apk='work\Pura-1.3.0-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

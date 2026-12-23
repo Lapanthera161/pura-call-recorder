@@ -7,6 +7,10 @@ import android.widget.Toast;
 import rikka.shizuku.Shizuku;
 public final class App extends Application {
     public static App self;
+    // FIX: counts for the last dialer connection, no numbers, names, paths or audio.
+    public volatile String diagnostic="";
+    // FIX: the separate Shizuku build remains manual.
+    public boolean autoRecord(boolean bound,boolean pending){return false;}
     public volatile IBinder engine;
     public volatile String state="Ожидание Shizuku";
     public final Handler handler=new Handler(Looper.getMainLooper());

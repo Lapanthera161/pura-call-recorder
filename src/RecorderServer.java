@@ -15,7 +15,9 @@ public final class RecorderServer extends Service {
     private volatile boolean bound,recording,closing;
     private volatile int presses,callbacks;
     private volatile String stage="idle",scan="none",time="";
-    private boolean pending,stopping;
+    private volatile boolean pending;
+    private boolean stopping;
+    private volatile int queries,approved,timerTicks;
     private long lastPress=-5000;
     private volatile App app;
     private final Binder api=new Binder(){
@@ -32,7 +34,17 @@ public final class RecorderServer extends Service {
                 execute(()->toggle(number));
             }
             reply.writeNoException();
-            if(code==3)reply.writeInt(0);
+            // FIX: isAutoRecordNumber(number, specialPresentation). Do not retain either field.
+            // InCallUI sends the usual voiceRecord transaction after approval.
+            if(code==3){
+                data.readString();
+                data.readInt();
+                queries++;
+                IBinder ui=adapter;
+                boolean yes=app.autoRecord(bound&&!closing&&ui!=null&&ui.isBinderAlive(),pending);
+                if(yes)approved++;
+                reply.writeInt(yes?1:0);
+            }
             if(code==4)reply.writeString(null);
             if(code==5)reply.writeInt(recording?1:0);
             return true;
@@ -48,6 +60,7 @@ public final class RecorderServer extends Service {
         bound=true;app.attached=true;app.connect();return api;
     }
     @Override public boolean onUnbind(Intent intent){
+        app.diagnostic="queries="+queries+" approved="+approved+" commands="+presses+" ticks="+timerTicks;
         bound=false;app.attached=false;execute(this::end);return false;
     }
     @Override public void onDestroy(){
@@ -110,7 +123,7 @@ public final class RecorderServer extends Service {
                     if(!notifyUI(1,null)||!notifyUI(3,"on")){end();return;}
                 }
                 String next=Logic.clock((SystemClock.elapsedRealtime()-start)/1000);
-                if(!next.equals(time)){time=next;if(!notifyUI(2,time))end();}
+                if(!next.equals(time)){time=next;if(!notifyUI(2,time))end();else timerTicks++;}
             }
         }catch(Throwable e){reset("binder-"+e.getClass().getSimpleName());}
         finally{out.recycle();in.recycle();}
@@ -134,6 +147,7 @@ public final class RecorderServer extends Service {
     }
     @Override protected void dump(FileDescriptor fd,PrintWriter pw,String[] args){
         pw.println("Pura3 stage="+stage+" scan="+scan+" events="+presses+" callbacks="+callbacks+" time="+time+
+             " queries="+queries+" approved="+approved+" ticks="+timerTicks+
              " bound="+bound+" adapter="+(adapter!=null)+" inCall="+app.call()+" engine="+(app.engine!=null));
     }
 }
