@@ -1,4 +1,4 @@
-# Проверка Pura Запись 1.1.0
+# Проверка Pura Запись 1.4.0
 
 ## Один APK · 1.4.0 · каталог Pura
 
@@ -6,7 +6,11 @@
 
 [Сценарий каталога](single/tests/catalog_emulator.py) запускается через `python single/tests/catalog_emulator.py` с установленным `imageio-ffmpeg` на чистом одноразовом AVD PuraSingle, порт 5582, Android 15, системный интерфейс en-US, Pura 1.4.0 без доступа к папке. Тест использует три искусственных тона в пустой папке. Он переименовывает файл, перезапускает приложение, проверяет сохранение названия и номера, паузу в плеере, конфликт копий и восстановление. Затем проверяет отмену удаления, удаление только двух отмеченных файлов после перезапуска и отзыв права записи.
 
-На одноразовом AVD с 1.4.0 сценарий прошёл. Из трёх файлов после отмены остались все три, после подтверждения удаления двух остался только невыбранный. После отзыва права изменения сохранилось чтение. Эти проверки относятся к каталогу Pura. На физическом Huawei требуется отдельная проверка системного выбора папки и обновления поверх 1.3.1. Данные штатного журнала не изменяются.
+На одноразовом AVD с 1.4.0 сценарий прошёл. Из трёх файлов после отмены остались все три, после подтверждения удаления двух остался только невыбранный. После отзыва права изменения сохранилось чтение. Эти проверки относятся к каталогу Pura.
+
+Проверено на Huawei Pura 90s Pro Max (SCA-LX9, EMUI 16). Подписанный APK установлен поверх 1.3.1. Доступ к CallRecord и ручной режим сохранились. После запуска через ADB служба подключилась.
+
+Владелец телефона подтвердил групповое удаление. Отдельно проверены три искусственных звуковых файла. После переименования одного из них вне Pura поиск по исходному номеру нашёл запись, плеер открыл её на паузе. Все три образца удалены за одно подтверждение без повторного выбора файлов в системе. У остальных файлов совпали имена, размеры и время изменения. Новый разговор для этого теста не записывался.
 
 ## Сравнение диктофонов Huawei
 
@@ -146,7 +150,6 @@ guide = Path('README.md').read_text(encoding='utf-8')
 index = Path('VERSIONS.md').read_text(encoding='utf-8')
 for version in ('1.0.0', '1.1.0', '1.2.0-alpha1', '1.3.0', '1.3.1'):
     assert '/tree/feature/versions/' + version + ')' in index, version
-assert '/tree/feature/pura-140-catalog)' in index
 assert '](VERSIONS.md)' in guide
 assert 'после каждой перезагрузки' in guide.lower()
 if Path('single/AndroidManifest.xml').exists():
@@ -158,5 +161,16 @@ if Path('single/AndroidManifest.xml').exists():
     assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
     cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
     assert cmd in guide and 'local.pura.SingleServer' in cmd
+# // TEST Публикация 1.4.0. С главной страницы доступны тот же APK и инструкция, что и в карте.
+repo = 'https://github.com/Lapanthera161/pura-call-recorder'
+link = repo + '/releases/download/v1.4.0/Pura-1.4.0.apk'
+assert guide.startswith('# Pura Запись · 1.4.0\n')
+assert link in guide.split('## ', 1)[0] and link in index
+assert repo + '/releases/tag/v1.4.0' in guide
+assert 'после каждой перезагрузки' in guide.lower()
+assert 'Sounds → CallRecord' in guide and 'Только чтение' in guide
+assert 'local.pura.SingleServer' in guide and 'Разрешить подключение' in guide
+assert '/tree/feature/versions/1.4.0)' in index
+assert 'в разработке' not in index.split('| [1.4.0]')[1].splitlines()[0].lower()
 print('OK')
 ```
