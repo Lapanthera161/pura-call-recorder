@@ -1,6 +1,6 @@
 import zipfile,subprocess,re,sys,pathlib
 root=pathlib.Path(__file__).parent.parent
-a=root/'PuraRecorder100.apk'
+a=root/'PuraRecorder110.apk'
 def check(b,msg):
  if not b:raise SystemExit('FAIL '+msg)
 check(a.exists(),'missing APK')

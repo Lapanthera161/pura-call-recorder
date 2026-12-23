@@ -23,6 +23,40 @@ public class Home extends Activity {
     }
     private int step(){return BootCheck.live();}
     private TextView diagnostic;
+    private Button automation;
+    // FIX: explicit one-time user setup. No clipboard access or token in saved UI state.
+    private void configureStart(){
+        if(AutoStart.enabled(this)){
+            new android.app.AlertDialog.Builder(this).setTitle("Отключить запуск из Pura?")
+                .setMessage("Pura удалит код. Собственная настройка запуска в Shizuku останется без изменений.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Отключить",(d,w)->{
+                    AutoStart.disable(this);update();
+                }).show();return;
+        }
+        if(!App.self.trustedFork()){App.self.notice("Нужен Shizuku от thedjchi с поддержкой автоматизации");return;}
+        EditText token=new EditText(this);
+        token.setSingleLine(true);token.setHint("Код auth · 24 символа");
+        token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        token.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        token.setSaveEnabled(false);
+        FrameLayout field=new FrameLayout(this);
+        field.setPadding(dp(22),0,dp(22),0);field.addView(token);
+        android.app.AlertDialog d=new android.app.AlertDialog.Builder(this)
+            .setTitle("Автозапуск Shizuku")
+            .setMessage("В Shizuku открой «Просмотр намерений» и скопируй значение auth из последнего поля. Вставь его здесь один раз. Не отправляй код другим людям. Он будет зашифрован на телефоне.\n\nПосле разблокировки Pura попросит Shizuku запуститься. Shizuku может включить отладку по Wi-Fi. Нужны доверенная сеть и разрешённая отладка. Звонки не записываются автоматически.")
+            .setView(field).setPositiveButton("Включить",null)
+            .setNeutralButton("В Shizuku",(dialog,w)->manager()).setNegativeButton("Отмена",null).create();
+        d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        d.setOnDismissListener(dialog->token.setText(""));
+        d.show();
+        d.getButton(-1).setOnClickListener(v->{
+            String s=token.getText().toString().trim();
+            if(!Startup.valid(s)){token.setError("Нужны только 24 латинские буквы и цифры из поля auth");return;}
+            if(!AutoStart.save(this,s)){token.setError("Не удалось сохранить код. Проверь Shizuku");return;}
+            d.dismiss();update();
+        });
+    }
     private LinearLayout panel(LinearLayout parent,int color){
         LinearLayout l=new LinearLayout(this);l.setOrientation(1);
         l.setPadding(dp(18),dp(12),dp(18),dp(14));
@@ -52,7 +86,11 @@ public class Home extends Activity {
                         }).show();break;
                 case Setup.UNKNOWN:
                     startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+Setup.MANAGER)));break;
-                case Setup.OFFLINE:manager();break;
+                case Setup.OFFLINE:
+                    if(AutoStart.enabled(this)&&AutoStart.send(this))
+                        App.self.notice("Запрос отправлен. Дождись статуса «Готово к записи»");
+                    else manager();
+                    break;
                 case Setup.GRANT:
                     if(Shizuku.checkSelfPermission()==0||Shizuku.shouldShowRequestPermissionRationale())manager();
                     else Shizuku.requestPermission(31);
@@ -78,7 +116,18 @@ public class Home extends Activity {
             "\n"+(a.attached?"Звонилка подключена":"Ожидание звонка")+("—".equals(a.last)?"":"\n"+a.last));
         // FIX: separate the last background observation from the current status.
         int last=BootCheck.result(this);
-        diagnostic.setText(last<0?"Ещё нет данных о запуске.":"При проверке после загрузки\n"+Startup.label(last));
+        boolean enabled=AutoStart.enabled(this);
+        automation.setText(enabled?"Отключить автозапуск":"Настроить автозапуск");
+        automation.setEnabled(!a.busy);
+        if(enabled && n==Setup.OFFLINE){
+            cta[n]="Запросить запуск";
+            stepText.setText("Подключись к доверенной сети Wi-Fi. Если служба не ответит, открой Shizuku и проверь сопряжение.");
+        }
+        android.content.SharedPreferences p=BootCheck.prefs(this);
+        String report=Startup.report(last,p.getInt("round",0),p.getInt("sent",0),p.getBoolean("ok",false));
+        if(last==Setup.OFFLINE && n==Setup.READY)report="При загрузке связи не было. Сейчас служба подключена.";
+        diagnostic.setText((enabled?"Автозапуск из Pura включён":"Автозапуск из Pura выключен")+
+            (report.isEmpty()?"":"\nПроверка после загрузки\n"+report));
         connect.setVisibility(n==Setup.READY?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(cta[n]);connect.setEnabled(!a.busy);
     }
@@ -129,7 +178,7 @@ public class Home extends Activity {
         header.addView(icon,dp(42),dp(42));
         TextView title=line(header,"Pura Запись",25,0xff142e33);title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(dp(12),dp(10),0,dp(10));title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        line(header,"1.0.0",14,0xff46606b);
+        line(header,"1.1.0",14,0xff46606b);
         LinearLayout status=panel(l,0xff005c51);
         state=line(status,"Подключение…",22,Color.WHITE);state.setTypeface(Typeface.DEFAULT_BOLD);
         subtitle=line(status,"",14,0xffa8e7d5);
@@ -142,9 +191,10 @@ public class Home extends Activity {
         LinearLayout boot=panel(l,Color.WHITE);
         line(boot,"После перезагрузки",19,0xff172832).setTypeface(Typeface.DEFAULT_BOLD);
         diagnostic=line(boot,"",15,0xff46606b);
+        automation=button(boot,"Настроить автозапуск",false,v->configureStart());
         button(boot,"Как настроить запуск",false,v->new android.app.AlertDialog.Builder(this)
             .setTitle("Запуск после перезагрузки")
-            .setMessage("Настройки → Приложения → Диспетчер запуска. Для Shizuku и Pura Запись отключи автоматическое управление. Включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме».\n\nЕсли в Shizuku есть «Запуск при загрузке», он может потребовать беспроводную отладку. Используй только доверенную сеть.\n\nПосле разблокировки Pura проверит связь. Если службы нет, запусти её вручную. Может понадобиться компьютер. Запись включается только кнопкой.")
+            .setMessage("Настройки → Приложения → Диспетчер запуска. Для Shizuku и Pura Запись отключи автоматическое управление. Включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме».\n\nВ Shizuku включи «Запуск при загрузке». В Pura нажми «Настроить автозапуск» и введи код из Shizuku. Используй только доверенную сеть Wi-Fi.\n\nПосле разблокировки Pura проверит связь. Если служба недоступна, Pura с сохранённым кодом отправит до двух запросов. Если отладка по Wi-Fi недоступна, потребуется компьютер. Запись включается только кнопкой.")
             .setPositiveButton("Понятно",null)
             .setNeutralButton("Настройки",(dlg,which)->{try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS));}catch(Exception e){App.self.notice("Открой настройки телефона");}}).show());
         shortcut();
@@ -153,6 +203,6 @@ public class Home extends Activity {
     @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();}
     @Override protected void onPause(){state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
-        pw.println("Pura100 step="+step()+" bootStep="+BootCheck.result(this)+" round="+BootCheck.prefs(this).getInt("round",-1)+" recording="+App.self.busy+" connected="+(App.self.engine!=null));
+        pw.println("Pura110 step="+step()+" bootStep="+BootCheck.result(this)+" round="+BootCheck.prefs(this).getInt("round",-1)+" recording="+App.self.busy+" connected="+(App.self.engine!=null)+" auto="+AutoStart.enabled(this)+" sent="+BootCheck.prefs(this).getInt("sent",0)+" dispatched="+BootCheck.prefs(this).getBoolean("ok",false));
     }
 }

@@ -16,8 +16,10 @@ public final class App extends Application {
     // FIX: verify the installed companion before using it, even on a cold dialer launch.
     String companion="";
     boolean installed;
+    private boolean fork;
+    boolean trustedFork(){return trustedManager() && fork;}
     boolean trustedManager(){
-        installed=false;companion="";
+        installed=false;companion="";fork=false;
         try{
             android.content.pm.PackageManager pm=getPackageManager();
             android.content.pm.PackageInfo info=pm.getPackageInfo(Setup.MANAGER,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
@@ -27,6 +29,7 @@ public final class App extends Application {
             byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray());
             String hex=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,digest));
             if(!Setup.trusted(hex))return false;
+            fork=Setup.FORK.equals(hex);
             companion=info.versionName;return true;
         }catch(Exception e){return false;}
     }

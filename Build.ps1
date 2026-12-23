@@ -46,7 +46,7 @@ Push-Location $d
 try{& "$bin\aapt.exe" add unsigned.apk classes.dex; Assert-PuraBuild 'add'}finally{Pop-Location}
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-PuraBuild 'align'
-$apk=Join-Path $PSScriptRoot 'PuraRecorder100.apk'
+$apk=Join-Path $PSScriptRoot 'PuraRecorder110.apk'
 python tests\check_context.py
 Assert-PuraBuild 'context'
 if($Keystore){
