@@ -6,7 +6,7 @@
 
 | Версия и ветка | Изменения | Установка |
 | --- | --- | --- |
-| [1.3.1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1) | Добавлены выбор контактов и отдельных номеров, режим «Нет в контактах» и настройки из звонилки. Таймер стартует даже при тишине в начале звонка. | Один APK из исходников, запуск по USB |
+| [1.3.1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1) | Добавлены выбор контактов и отдельных номеров, режим «Нет в контактах» и настройки из звонилки. Таймер стартует даже при тишине в начале звонка. | [APK 1.3.1](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk) · тестовый выпуск, запуск по USB |
 | [1.3.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.0) | Появился режим «Все звонки». После ответа таймер запускается автоматически. Остановить запись можно штатной кнопкой. | Один APK из исходников, запуск по USB |
 | [1.2.0-alpha1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.2.0-alpha1) | Первая сборка с собственной службой. Для ручной записи достаточно одного APK. Отдельный Shizuku больше не нужен. | Один APK из исходников, запуск по USB |
 | [1.1.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.1.0) | Добавлены запрос запуска Shizuku после загрузки и проверка готовности. На тестовой EMUI 16 после перезагрузки всё равно потребовался компьютер. | [APK 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.1.0/Pura-1.1.0.apk) + Shizuku · тестовый выпуск |

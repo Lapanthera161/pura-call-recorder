@@ -1,12 +1,14 @@
-# Pura Запись
+# Pura Запись · 1.3.1
+
+**[Скачать Pura 1.3.1 для Android · APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk)** · [Тестовый релиз и контрольная сумма](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.3.1)
+
+Установи один APK. Отдельный Shizuku не нужен. При первом запуске и **после каждой перезагрузки телефона** запусти службу через ADB с доверенного компьютера по USB. Затем кабель можно отсоединить.
 
 Запись обычных звонков по SIM через штатную кнопку Huawei. В приложении есть поиск, список записей и плеер. Проверено на Huawei Pura 90s Pro Max с EMUI 16.0.0.158 C10. На других моделях работа кнопки и запись обоих голосов требуют проверки.
 
 [Все версии и изменения](VERSIONS.md) · [Проверки](TEST.md)
 
-**[1.3.1 · один APK](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1)** — последняя проверенная версия в исходниках. Можно записывать вручную, все звонки или звонки по выбранным правилам. Сборка для Android запускает встроенную службу через ADB. Отдельный Shizuku не нужен.
-
-**Готовые APK в [Releases](https://github.com/Lapanthera161/pura-call-recorder/releases)** — [1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk) и [тестовая 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.1.0/Pura-1.1.0.apk). Обеим версиям нужен отдельный Shizuku. Подробности в [инструкции 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.0.0) и [инструкции 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.1.0). Исходники в `main` соответствуют 1.0.0.
+**Предыдущие выпуски с Shizuku** — [1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk) и [тестовая 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.1.0/Pura-1.1.0.apk). Обеим версиям нужен отдельный Shizuku. Подробности в [инструкции 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.0.0) и [инструкции 1.1.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.1.0). Исходники в `main` соответствуют 1.0.0.
 
 ## Что изменилось в 1.3.1
 
@@ -16,7 +18,7 @@
 
 Следующая инструкция относится к 1.2.0-alpha1, 1.3.0 и 1.3.1. Для сборки [открой нужную ветку](VERSIONS.md) и используй **`single/Build.ps1`**. [Карта сборки 1.3.1](https://github.com/Lapanthera161/pura-call-recorder/blob/feature/versions/1.3.1/single/README.md).
 
-Для установки нужен подписанный APK. Без параметра `-Keystore` скрипт собирает неподписанный файл. Перед обновлением проверь подпись и сохрани важные записи.
+Для обычной установки скачай [подписанный APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk). Самостоятельная сборка не требуется. Без параметра `-Keystore` скрипт собирает неподписанный файл. Перед обновлением проверь подпись и сохрани важные записи.
 
 > Записывай разговор с согласия собеседника. Pura не уведомляет его автоматически. Служба получает права ADB, поэтому используй только проверенную сборку и свой доверенный компьютер.
 

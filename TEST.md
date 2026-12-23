@@ -70,5 +70,9 @@ if Path('single/AndroidManifest.xml').exists():
     assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
     cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
     assert cmd in guide and 'local.pura.SingleServer' in cmd
+# // TEST Публичная загрузка 1.3.1 доступна из README и карты версий.
+apk = 'https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk'
+assert apk in guide and apk in index
+assert 'после каждой перезагрузки' in guide.lower()
 print('OK')
 ```
