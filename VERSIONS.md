@@ -6,6 +6,7 @@
 
 | Версия и ветка | Изменения | Установка |
 | --- | --- | --- |
+| [1.5.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/pura-150-quick-journal) | Светлая и тёмная темы, общий список из настроек и шторки, поиск по переданному номеру, группировка по дням и запуск службы из Windows. | В разработке. [Сборка](single/README.md) и [Pura Start](windows/Build.ps1) |
 | [1.4.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.4.0) | Локальный каталог, восстановление после переименования и групповое удаление без повторного выбора файлов. | [Тестовый APK 1.4.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.4.0/Pura-1.4.0.apk), запуск по USB |
 | [1.3.1](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.1) | Добавлены выбор контактов и отдельных номеров, режим «Нет в контактах» и настройки из звонилки. Таймер стартует даже при тишине в начале звонка. | [Тестовый APK 1.3.1](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.3.1/Pura-1.3.1.apk), запуск по USB |
 | [1.3.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.3.0) | Появился режим «Все звонки». После ответа таймер запускается автоматически. Остановить запись можно штатной кнопкой. | Один APK из исходников, запуск по USB |

@@ -5,16 +5,48 @@ p=Path(__file__).resolve().parents[1]
 a='{http://schemas.android.com/apk/res/android}'
 m=ET.parse(p/'AndroidManifest.xml').getroot()
 app=m.find('application')
+# // TEST: check both resource sets and minimum text and button contrast.
+assert app.get(a+'theme')=='@style/PuraTheme'
+def lum(hexcolor):
+    c=[int(hexcolor[i:i+2],16)/255 for i in (1,3,5)]
+    return sum(k*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for k,v in zip((.2126,.7152,.0722),c))
+for night in (False,True):
+    path=p.parent/'res'/('values-night' if night else 'values')/'pura_theme.xml'
+    root=ET.parse(path).getroot()
+    # // TEST: configure icons in the theme, before the first DecorView exists.
+    for attr in ('windowLightStatusBar','windowLightNavigationBar'):
+        assert root.find("style/item[@name='android:"+attr+"']").text==str(not night).lower()
+    colors={n.get('name'):lum(n.text) for n in root.findall('color')}
+    assert (colors['paper']<.1)==night
+    assert root.find('style').get('parent')=='@android:style/Theme.Material.'+('' if night else 'Light.')+'NoActionBar'
+    x,y=sorted([colors['track'],colors['card']])
+    assert (y+.05)/(x+.05)>=3.0
+    for fg,bg in [('ink','paper'),('sub','paper'),('ink','card'),('sub','card'),('accent','card'),('accent','paper'),('accent','soft'),('danger','card'),('on_action','action')]:
+        x,y=sorted([colors[fg],colors[bg]])
+        assert (y+.05)/(x+.05)>=4.5,(fg,bg)
+assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(encoding="utf-8")
 # // TEST: only optional local contact lookup, no call log or network access.
 assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS']
 assert not m.findall('queries')
+# // TEST: Android ignores row-level direction without this application flag.
+assert app.get(a+'supportsRtl')=='true'
+# // TEST: entry points use a private player, Android protects the quick settings service.
+tile=app.find("service[@"+a+"name='local.pura.JournalTile']")
+assert tile is not None and tile.get(a+'permission')=='android.permission.BIND_QUICK_SETTINGS_TILE'
+assert tile.find('intent-filter/action').get(a+'name')=='android.service.quicksettings.action.QS_TILE'
+home=app.find("activity[@"+a+"name='local.pura.Home']")
+actions={x.get(a+'name') for x in home.findall("intent-filter/action")}
+assert actions=={'android.intent.action.MAIN','android.intent.action.SEND','android.intent.action.PROCESS_TEXT'}
+assert {x.get(a+'mimeType') for x in home.findall("intent-filter/data")}=={'text/plain'}
+assert "getPrimaryClip(" not in (p/'src/Home.java').read_text(encoding="utf-8")
+assert "READ_CALL_LOG" not in (p/'AndroidManifest.xml').read_text(encoding='utf-8')
 alias=app.find('activity-alias')
 assert alias.get(a+'name')=='com.android.phone.recorder.autorecord.AutoRecordCall'
 assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1400' and m.get(a+'versionName')=='1.4.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1500' and m.get(a+'versionName')=='1.5.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -38,10 +70,11 @@ if len(sys.argv)>1:
     assert all(t not in xml for t in ('READ_CALL_LOG','INTERNET','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x578' in xml and '1.4.0' in xml
+    assert '0x5dc' in xml and '1.5.0' in xml
     assert xml.count('E: uses-permission')==1 and 'android.permission.READ_CONTACTS' in xml
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex
+    assert b'local/pura/JournalTile;' in dex and 'android.permission.BIND_QUICK_SETTINGS_TILE' in xml
     assert b'local/pura/RecordingRules;' in dex and b'local/pura/RecordingSettings;' in dex
-    assert xml.count('E: provider')==1 and xml.count('E: service')==1
+    assert xml.count('E: provider')==1 and xml.count('E: service')==2
 print('PASS: standalone manifest, narrow bridge, no network/manager, private player')

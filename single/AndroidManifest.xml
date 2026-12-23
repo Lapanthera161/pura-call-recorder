@@ -1,10 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1400" android:versionName="1.4.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1500" android:versionName="1.5.0">
  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_CONTACTS"/>
- <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false" android:theme="@style/PuraTheme">
   <provider android:name="local.pura.Bridge" android:authorities="com.huawei.phone.recorder.single" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
   <activity android:name="local.pura.Home" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <!-- FIX: user-selected text only. Never accept a path or a playback command. -->
+   <intent-filter android:label="Найти запись в Pura">
+    <action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="text/plain"/>
+   </intent-filter>
+   <intent-filter android:label="Найти запись в Pura">
+    <action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="text/plain"/>
+   </intent-filter>
   </activity>
   <activity android:name="local.pura.Player" android:exported="false"/>
   <activity android:name="local.pura.RecordingSettings" android:exported="false" android:label="Настройки записи"/>
@@ -14,6 +23,10 @@
      android:permission="android.permission.MODIFY_PHONE_STATE"/>
   <service android:name="com.android.phone.recorder.RecorderServer" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE">
    <intent-filter><action android:name="com.android.phone.action.voiceRecoderService"/></intent-filter>
+  </service>
+  <service android:name="local.pura.JournalTile" android:label="Записи разговоров" android:icon="@drawable/pura_calls"
+    android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
   </service>
  </application>
 </manifest>

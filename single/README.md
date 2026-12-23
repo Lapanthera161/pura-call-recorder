@@ -1,4 +1,4 @@
-# Pura 1.4.0 · один APK
+# Pura 1.5.0 · один APK
 
 После обновления Pura, перезагрузки телефона или остановки встроенной службы запусти её с доверенного компьютера по USB. После активации кабель и Wi-Fi для записи не нужны. [Результаты проверок](../TEST.md).
 
@@ -38,6 +38,11 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 
 ## Карта варианта
 
+- [PuraColors](../src/PuraColors.java) загружает [светлую](../res/values/pura_theme.xml) или [тёмную](../res/values-night/pura_theme.xml) палитру Android при создании каждого окна. [Проверка](tests/check.py) контролирует контраст и цвета системных значков.
+
+- [PuraStyle](src/PuraStyle.java) оформляет главную страницу и настройки. [JournalTile](src/JournalTile.java) открывает [проигрыватель](../src/Player.java) после нажатия в шторке. Отдельная регистрация в [манифесте](AndroidManifest.xml) позволяет передать номер как текст. [Tracks](../src/Tracks.java) проверяет номер и группирует файлы по дате звонка. [Тесты](tests/JournalTest.java) проверяют формат номера и смену дня.
+- [Pura Start для Windows](../windows/PuraStart.cs) работает через USB с одним телефоном в основном профиле. [Сборка](../windows/Build.ps1) выполняет [проверки](../windows/StartTest.cs) перед выпуском EXE. [Инструкция](../README.md#запуск-в-windows-в-один-клик).
+
 - [CaptureStart](../src/CaptureStart.java) отделяет запуск таймера от обнаружения звука. Встроенный [SingleServer](src/SingleServer.java) включает этот режим для [AudioWorker](../src/AudioWorker.java). [Тест](tests/CaptureStartTest.java) моделирует паузу в начале разговора. Изолированная [проверка адресной книги](tests/lookup.py) использует только отдельный временный AVD.
 
 - [Home](src/Home.java) показывает действующий режим. [RecordingSettings](src/RecordingSettings.java) управляет списком и подтверждением. [RecordingRules](src/RecordingRules.java) сравнивает номера и обрабатывает результаты поиска. [App](src/App.java) хранит выбор, [Session](src/Session.java) проверяет готовность. [RecorderServer](../src/RecorderServer.java) отвечает на запрос Huawei об автозаписи. Звук начинает записываться только после обычной команды звонилки. Вариант 1.1.0 остаётся ручным.
@@ -47,7 +52,7 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 - [Bridge](src/Bridge.java), [Session](src/Session.java) и [App](src/App.java) проверяют UID вызывающего процесса, разрешение владельца и живую связь Binder. Сервер отслеживает завершение клиента и восстанавливает подключение при следующем открытии Pura. Удаление либо обновление APK завершает старый сервер при очередной проверке. После загрузки Android у этой сборки нет обработчика для запуска с правами shell.
 - [Home](src/Home.java) показывает готовность и команду. Общие [RecorderServer](../src/RecorderServer.java), [AudioWorker](../src/AudioWorker.java) и [Player](../src/Player.java) взяты из 1.1.0. Манифест не запрашивает сетевые разрешения. Полный менеджер Shizuku и автоматизация 1.1.0 в этот вариант не входят.
 - [Catalog](../src/Catalog.java) проверяет размер и SHA-256, восстанавливает только однозначные совпадения. [CatalogStore](../src/CatalogStore.java) хранит связи в приватных настройках. [RecorderServer](../src/RecorderServer.java) регистрирует завершённую запись при наличии доступа. [Player](../src/Player.java) сверяет папку, сохраняет старые названия и выводит результат поиска. [DeleteRequest](../src/DeleteRequest.java) ограничивает удаление выбранными файлами в CallRecord.
-- [Тесты](tests/) и [результаты](../TEST.md). Проверка на чистом эмуляторе запускается отдельно через `python single/tests/emulator.py`. Требуется выделенный AVD PuraSingle на порту 5582, Android 15, русский интерфейс Pura, установленная версия 1.4.0 с выключенным доступом и отсутствие Shizuku. Тест меняет состояние только на этом эмуляторе.
+- [Тесты](tests/) и [результаты](../TEST.md). Проверка на чистом эмуляторе запускается отдельно через `python single/tests/emulator.py`. Требуется выделенный AVD PuraSingle на порту 5582, Android 15, русский интерфейс Pura, установленная версия 1.5.0 с выключенным доступом и отсутствие Shizuku. Тест меняет состояние только на этом эмуляторе.
 
 ## Исследование запуска после загрузки
 

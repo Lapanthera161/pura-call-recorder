@@ -14,7 +14,7 @@ for required in ['ACTION_OPEN_DOCUMENT_TREE','takePersistableUriPermission','rel
 for forbidden in ['renameDocument','Shizuku','getExternalStorageDirectory','openOutputStream','android.permission.']:
     assert forbidden not in t, forbidden
 # // TEST: controls expand inline and never force playback on selection.
-for token in ('r.track.number','container.addView(panel','if(r.uri.equals(current))closeTrack()','Collections.sort(found','select(rows.get(0),0)'):
+for token in ('r.track.number','container.addView(card','card.addView(summary','if(selected&&panel.getParent()!=card)','card.addView(panel','if(r.uri.equals(current))closeTrack()','Collections.sort(found','select(rows.get(0),0)'):
     assert token in t, token
 for token in ('list.addHeaderView(panel','list.setSelection(0)','r.track.mask'):
     assert token not in t, token
@@ -38,6 +38,9 @@ assert t.count('takePersistableUriPermission(')==1 and 'takePersistableUriPermis
 assert 'setPositiveButton("Удалить"' in t and 'getSharedPreferences("titles"' in t
 assert 'r.track.matches(' in t and 'search.addTextChangedListener' in t
 # // TEST: thin vector tools, independent selected states, direct details.
+# // TEST: keep the toolbar inside the parent's clip bounds, with an opaque seek track.
+assert "dock.setMargins(-dp(" not in t
+assert "bar.setProgressDrawable(" in t and "colors.track" in t
 assert 'PopupMenu' not in t and 'tool("Сведения"' in t and 'tool("Ещё"' not in t
 assert 'checked?"marked":"empty"' in t and 'setContentDescription(checked?' in t
 for name in ('share','rename','delete','all','details','empty','marked','play','pause','search'):

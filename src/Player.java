@@ -20,7 +20,9 @@ import java.io.*;
 
 // FIX: a private local player, separate from the dialer service and recording worker.
 public final class Player extends Activity {
-    private static final int PICK=61, INK=0xff191919, SUB=0xff666666, GREEN=0xff0a59f7, LIGHT=0xffe7edfa;
+    private static final int PICK=61;
+    private PuraColors colors;
+    private int CARD=Color.WHITE, INK=0xff191919, SUB=0xff666666, GREEN=0xff0a59f7, LIGHT=0xffe7edfa;
     private static final int WRITE_TREE=101, WRITE=Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -33,6 +35,8 @@ public final class Player extends Activity {
     private Button pick,forget;
     private boolean playing,playWhenReady;
     private boolean latest;
+    private String callerFilter="";
+    private TextView resetCaller;
     private SeekBar bar;
     private LinearLayout panel;
     private ListView list;
@@ -74,41 +78,69 @@ public final class Player extends Activity {
         Button b=new Button(this);b.setAllCaps(false);b.setText(text);b.setTextSize(15);
         b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
         b.setPadding(dp(6),dp(6),dp(6),dp(6));
-        b.setTextColor(primary?Color.WHITE:GREEN);style(b,primary?GREEN:LIGHT,13);
+        b.setTextColor(primary?(colors==null?Color.WHITE:colors.onAction):GREEN);
+        style(b,primary?(colors==null?GREEN:colors.action):LIGHT,App.CATALOG?25:13);
+        if(App.CATALOG)b.setStateListAnimator(null);
         b.setOnClickListener(tap);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
         p.setMargins(dp(2),dp(3),dp(2),dp(3));l.addView(b,p);return b;
     }
     private final BroadcastReceiver unplug=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){pause();}
     };
+    private void roundAction(Button button,String iconName){
+        button.setText("");button.setTextColor(INK);button.setStateListAnimator(null);
+        button.setPadding(dp(12),0,dp(12),0);
+        button.setCompoundDrawablesWithIntrinsicBounds(icon(iconName),null,null,null);
+        style(button,CARD,24);
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        if(App.CATALOG){
+            colors=new PuraColors(this);INK=colors.ink;SUB=colors.sub;GREEN=colors.accent;LIGHT=colors.soft;CARD=colors.card;
+        }
         audio=getSystemService(AudioManager.class);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        LinearLayout root=box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(0xfff1f3f5);
+        LinearLayout root=box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(colors==null?0xfff1f3f5:colors.paper);
         root.setOnApplyWindowInsetsListener((v,in)->{Insets s=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(s.left+dp(15),s.top+dp(6),s.right+dp(15),s.bottom+dp(6));return in;});
         setContentView(root);
         // FIX: request dark icons against the light status bar, including edge-to-edge EMUI.
         int darkIcons=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
             |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(darkIcons,darkIcons);
+        if(colors==null)getWindow().getInsetsController().setSystemBarsAppearance(darkIcons,darkIcons);
         LinearLayout header=box(true);root.addView(header,new LinearLayout.LayoutParams(-1,-2));
         exit=action(header,"‹",false,v->onBackPressed());exit.setTextSize(25);exit.setContentDescription("Назад");
         exit.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
-        heading=label(header,"  Мои записи",22,INK,true);expand(heading);
+        heading=label(header,App.CATALOG?"Записи разговоров":"Мои записи",20,INK,true);expand(heading);
+        heading.setPadding(dp(12),dp(6),dp(6),dp(6));
+        if(App.CATALOG&&getResources().getConfiguration().screenWidthDp<350)heading.setTextSize(18);
         refresh=action(header,"↻",false,v->{if(folder!=null)load();else choose();});
         refresh.setTextSize(22);refresh.setContentDescription("Обновить список");
         refresh.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+        if(App.CATALOG){
+            roundAction(exit,"previous");roundAction(refresh,"again");
+            callerFilter=Tracks.caller(b==null?getIntent().getStringExtra("caller"):b.getString("caller"));
+            if(!callerFilter.isEmpty()){
+                LinearLayout filterBar=box(true);root.addView(filterBar,-1,-2);
+                expand(label(filterBar,callerFilter,16,INK,true));
+                resetCaller=label(filterBar,"Показать все",15,GREEN,false);
+                resetCaller.setMinHeight(dp(48));resetCaller.setGravity(Gravity.CENTER_VERTICAL);
+                resetCaller.setOnClickListener(v->{
+                    if(!marked.isEmpty())return;
+                    callerFilter="";filterBar.setVisibility(View.GONE);closeTrack();filter();
+                });
+            }
+        }
         titles=getSharedPreferences("titles",0);
         search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск");search.setContentDescription("Поиск по номеру, дате или названию");
         search.setCompoundDrawablesWithIntrinsicBounds(icon("search"),null,null,null);search.setCompoundDrawablePadding(dp(9));
         search.setTextSize(15);search.setTextColor(INK);search.setHintTextColor(SUB);search.setPadding(dp(16),0,dp(16),0);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        style(search,Color.WHITE,23);
+        style(search,CARD,23);
         LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(46));searchParams.topMargin=dp(12);
         root.addView(search,searchParams);root.setFocusableInTouchMode(true);root.requestFocus();
+        if(b!=null)search.setText(b.getString("query",""));
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){}
@@ -118,9 +150,23 @@ public final class Player extends Activity {
             }
         });
         message=label(root,"",14,SUB,false);
-        panel=box(false);style(panel,Color.WHITE,18);panel.setPadding(dp(13),dp(10),dp(13),dp(10));
+        panel=box(false);style(panel,CARD,18);panel.setPadding(dp(13),dp(10),dp(13),dp(10));
         info=label(panel,"",14,GREEN,false);
         bar=new SeekBar(this);bar.setContentDescription("Позиция воспроизведения");
+        // FIX: stock seek bar backgrounds have low alpha even when a tint is applied.
+        if(colors!=null){
+            GradientDrawable track=new GradientDrawable();track.setColor(colors.track);track.setCornerRadius(dp(2));
+            GradientDrawable progress=new GradientDrawable();progress.setColor(colors.accent);progress.setCornerRadius(dp(2));
+            android.graphics.drawable.LayerDrawable slider=new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{track,new android.graphics.drawable.ClipDrawable(
+                    progress,Gravity.START,android.graphics.drawable.ClipDrawable.HORIZONTAL)});
+            slider.setId(0,android.R.id.background);slider.setId(1,android.R.id.progress);
+            for(int i=0;i<2;i++){
+                slider.setLayerHeight(i,dp(3));
+                slider.setLayerGravity(i,Gravity.FILL_HORIZONTAL|Gravity.CENTER_VERTICAL);
+            }
+            bar.setProgressDrawable(slider);
+        }
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         bar.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));
         panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -149,10 +195,14 @@ public final class Player extends Activity {
                 boolean selected=r.uri.equals(current);
                 LinearLayout container=(LinearLayout)convert;
                 if(container==null){
-                    container=box(false);style(container,Color.WHITE,18);
+                    container=box(false);
+                    TextView day=label(container,"",14,SUB,false);day.setAccessibilityHeading(true);
+                    day.setPadding(dp(14),dp(8),dp(4),dp(8));
+                    LinearLayout card=box(false);style(card,CARD,18);
+                    container.addView(card,-1,-2);
                     LinearLayout summary=box(true);
                     summary.setPadding(dp(15),dp(13),dp(15),dp(13));
-                    container.addView(summary,new LinearLayout.LayoutParams(-1,-2));
+                    card.addView(summary,new LinearLayout.LayoutParams(-1,-2));
                     LinearLayout col=box(false);summary.addView(col);expand(col);
                     TextView phone=label(col,"",18,INK,true);phone.setTextDirection(View.TEXT_DIRECTION_LTR);
                     label(col,"",14,SUB,false);label(col,"",15,GREEN,true);
@@ -162,11 +212,17 @@ public final class Player extends Activity {
                     LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(dp(48),dp(48));
                     slot.setMarginStart(dp(10));summary.addView(button,slot);
                 }
-                LinearLayout summary=(LinearLayout)container.getChildAt(0);
+                // FIX: compute headings after each filter and reset recycled views.
+                TextView day=(TextView)container.getChildAt(0);
+                boolean first=App.CATALOG&&(i==0||!r.track.sameDay(rows.get(i-1).track));
+                day.setVisibility(first?View.VISIBLE:View.GONE);
+                if(first)day.setText(r.track.dayTitle(java.time.LocalDate.now()));
+                LinearLayout card=(LinearLayout)container.getChildAt(1);
+                LinearLayout summary=(LinearLayout)card.getChildAt(0);
                 LinearLayout col=(LinearLayout)summary.getChildAt(0);
                 TextView phone=(TextView)col.getChildAt(0);
                 phone.setTypeface(Typeface.DEFAULT);phone.setText(r.track.number);phone.setTextColor(selected?GREEN:INK);
-                ((TextView)col.getChildAt(1)).setText(r.track.caption);
+                ((TextView)col.getChildAt(1)).setText(App.CATALOG?r.track.clock():r.track.caption);
                 TextView alias=(TextView)col.getChildAt(2);
                 String name=titles.getString(r.key,"");alias.setText(name);
                 alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
@@ -194,9 +250,9 @@ public final class Player extends Activity {
                     if(r.uri.equals(current))closeTrack();
                     else select(r,0);
                 });
-                if(selected&&panel.getParent()!=container){
+                if(selected&&panel.getParent()!=card){
                     if(panel.getParent()!=null)((ViewGroup)panel.getParent()).removeView(panel);
-                    container.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+                    card.addView(panel,new LinearLayout.LayoutParams(-1,-2));
                 }
                 return container;
             }
@@ -205,7 +261,7 @@ public final class Player extends Activity {
         root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         tools=box(true);tools.setBackground(null);
         LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,-2);
-        dock.setMargins(-dp(13),0,-dp(13),0);root.addView(tools,dock);
+        root.addView(tools,dock);
         tool("Отправить","share",v->confirmShare());
         rename=tool("Переименовать","rename",v->rename());
         tool("Удалить","delete",v->askDelete());
@@ -522,13 +578,21 @@ public final class Player extends Activity {
     private void filter(){
         rows.clear();
         String q=search.getText().toString();
-        for(Row r:all)if(r.track.matches(q,titles.getString(r.key,""))||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
+        for(Row r:all){
+            if(!callerFilter.isEmpty()&&!r.track.isCaller(callerFilter))continue;
+            if(r.track.matches(q,titles.getString(r.key,""))||r.track.isCaller(q)
+                ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
+        }
         message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
             "Записей — "+rows.size()+"   ·   Сначала новые")+(q.isEmpty()?catalogHint:""));
         adapter.notifyDataSetChanged();
     }
     private android.graphics.drawable.Drawable icon(String name){
-        return getDrawable(getResources().getIdentifier("pura_"+name,"drawable",getPackageName())).mutate();
+        android.graphics.drawable.Drawable image=getDrawable(getResources().getIdentifier("pura_"+name,"drawable",getPackageName())).mutate();
+        if(colors!=null&&!"marked".equals(name)&&!"empty".equals(name)){
+            image.setTint("pause".equals(name)?GREEN:"search".equals(name)?SUB:INK);
+        }
+        return image;
     }
     // FIX: one flat action bar, no background tint or elevation around individual icons.
     private Button tool(String text,String name,View.OnClickListener click){
@@ -536,17 +600,22 @@ public final class Player extends Activity {
         b.setMinWidth(0);b.setMinimumWidth(0);b.setBackground(null);b.setStateListAnimator(null);
         b.setElevation(0);b.setTextColor(INK);b.setPadding(0,dp(9),0,dp(5));
         b.setMaxLines(1);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);
-        b.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        b.setAutoSizeTextTypeUniformWithConfiguration(8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         b.setCompoundDrawablesWithIntrinsicBounds(null,icon(name),null,null);b.setCompoundDrawablePadding(dp(4));
         b.setOnClickListener(click);
-        tools.addView(b,new LinearLayout.LayoutParams(0,dp(60),name.equals("rename")?1.32f:1f));
+        // FIX: weight by Russian label width and keep the first and last button inside the viewport.
+        float weight=name.equals("rename")?1.46f:name.equals("all")?1.25f:name.equals("delete")?.88f:1f;
+        tools.addView(b,new LinearLayout.LayoutParams(0,dp(60),weight));
         return b;
     }
     private void selection(){
         int n=marked.size();boolean active=n>0;
-        heading.setText(active?"   Выбрано — "+n:"  Мои записи");
+        heading.setText(active?"Выбрано — "+n:App.CATALOG?"Записи разговоров":"Мои записи");
+        if(resetCaller!=null)resetCaller.setEnabled(!active);
         search.setEnabled(!active);refresh.setVisibility(active?View.GONE:View.VISIBLE);
-        exit.setText(active?"×":"‹");exit.setContentDescription(active?"Отмена":"Назад");
+        if(App.CATALOG&&!active)roundAction(exit,"previous");
+        else{exit.setCompoundDrawables(null,null,null,null);exit.setText(active?"×":"‹");}
+        exit.setContentDescription(active?"Отмена":"Назад");
         tools.setVisibility(active?View.VISIBLE:View.GONE);bottom.setVisibility(active?View.GONE:View.VISIBLE);
         rename.setEnabled(n==1);rename.setAlpha(n==1?1f:.38f);
         allButton.setText(n>0&&n==rows.size()?"Снять все":"Выбрать все");
@@ -699,7 +768,8 @@ public final class Player extends Activity {
         generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle b){
-        b.putBoolean("latest",latest);
+        b.putString("query",search.getText().toString());
+        b.putBoolean("latest",latest);b.putString("caller",callerFilter);
         super.onSaveInstanceState(b);b.putParcelable("track",current);b.putInt("offset",position);
     }
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){

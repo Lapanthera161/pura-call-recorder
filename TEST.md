@@ -1,4 +1,16 @@
-# Проверка Pura Запись 1.4.0
+# Проверка Pura Запись 1.5.0
+
+## Один APK · 1.5.0 · доступ к записям
+
+На Pura 90s Pro Max (C10) с установленной Pura 1.4.0 система разрешает два разных адреса. Настройки открывают защищённый `com.huawei.phone.recorder/com.android.phone.recorder.autorecord.AutoRecordCall`. Его объявляет Pura. Пункт списка открывает `com.huawei.soundrecorder/com.android.soundrecorder.RecordListActivity`. Резервный адрес с пакетом `com.android.soundrecorder` на телефоне не найден.
+
+В локальной копии Huawei «Контакты» проверены два метода `getIntentForSoundRecorder`. Вариант из `dialpadfeature.dialpad.util.IntentHelper` указывает класс «Диктофона» и передаёт `isCallfolder`. Вариант из `contacts.external.IntentHelper` передаёт также `filePath`, `fileName` и `PlayUri`. Оба используют `setClassName`. [Явный вызов Android](https://developer.android.com/guide/components/intents-filters) не предлагает выбор обработчика. В этой версии нет перехватчика системных окон, автоматических нажатий и фонового наблюдения за журналом.
+
+Для проверки на одноразовом AVD PuraSingle установи APK 1.5.0. Отдельно запускай [каталог](single/tests/catalog_emulator.py) на чистой папке и [сценарии настроек](single/tests/emulator.py) на чистых данных без работающей службы. Сценарии меняют системную тему только на тестовом эмуляторе. [Сборка под Windows](windows/Build.ps1) проверяет запуск и отказы на имитации USB-подключения.
+
+На Android 15 в AVD проверены переход из настроек в список и возврат, фильтр номера, сохранение выбора режима при переключении темы и отмена без изменения настроек. Синтетическая запись после переключения темы осталась на паузе в позиции 15,367 с. При ширине 320 dp проверены подписи панели выделения. На этом же AVD плитка из шторки открыла плеер без запуска звука. Отдельно проверена повторная активация после перезагрузки эмулятора через тестовую сборку помощника с явно выбранным AVD. Повторный запуск оставил один процесс.
+
+В этой серии проверок версия 1.5.0 на физическом Huawei не устанавливалась. Через USB проверен статус уже работающей 1.4.0. Системное меню Huawei и наличие плитки на конкретной EMUI требуют проверки на устройстве. После перезагрузки служба по-прежнему требует запуска через USB.
 
 ## Один APK · 1.4.0 · каталог Pura
 
@@ -18,7 +30,7 @@
 | --- | --- | --- |
 | Pura 80 Ultra, EMUI 16 | Работающий после обновления HwCallRecorder 11.0.0.109, пустой экран с заголовком при открытии списка | Сведения о пакете, активное окно и код «Диктофона» 14.3.3.370 и «Контактов» 14.3.5.330 |
 | Pura 90s Pro Max, EMUI 16 | Пустой список, при воспроизведении из журнала возможен звук без кнопок управления | Проверка на телефоне и сравнение «Диктофона» 14.3.3.330 и «Контактов» 14.3.3.342 |
-| Pura 70 Ultra | Список пуст, при воспроизведении из журнала нет кнопок управления | Наблюдение пользователя. Версия ПО и код не проверялись |
+| Pura 70 Ultra, EMUI 14, Android 12 со слов владелицы | Список пуст, при воспроизведении из журнала нет кнопок управления | Наблюдение пользователя. Сборка и код независимо не проверялись |
 
 На Pura 80 модуль совпал по SHA-256 с исходным APK. Пакет сохранил общий UID телефонии и доступ к аудиовыходу, но не отмечен как системный или обновлённый системный. Второй компонент `com.huawei.ohos.soundrecorder` на 80 и 90 совпал побайтно. В окне списка на 80 активна `com.android.soundrecorder.RecordListActivity` пакета `com.huawei.soundrecorder`.
 
@@ -164,7 +176,12 @@ if Path('single/AndroidManifest.xml').exists():
 # // TEST Публикация 1.4.0. С главной страницы доступны тот же APK и инструкция, что и в карте.
 repo = 'https://github.com/Lapanthera161/pura-call-recorder'
 link = repo + '/releases/download/v1.4.0/Pura-1.4.0.apk'
-assert guide.startswith('# Pura Запись · 1.4.0\n')
+# // TEST Version in development and the last public APK are deliberately separate.
+assert guide.startswith('# Pura Запись · 1.5.0\n')
+assert 'feature/pura-150-quick-journal' in index
+assert 'Записи разговоров' in guide and 'Добавить в шторку' in guide
+assert 'windows/Build.ps1' in guide and 'PuraStart.exe' in guide
+assert '/releases/download/v1.5.0' not in guide
 assert link in guide.split('## ', 1)[0] and link in index
 assert repo + '/releases/tag/v1.4.0' in guide
 assert 'после каждой перезагрузки' in guide.lower()

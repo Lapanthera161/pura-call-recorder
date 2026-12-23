@@ -4,7 +4,6 @@ import android.app.*;
 import android.content.*;
 import android.database.Cursor;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
@@ -17,7 +16,7 @@ import static local.pura.RecordingRules.*;
 public final class RecordingSettings extends Activity {
     private static final int PICK=20, OUTSIDE_ACCESS=21, PICK_ACCESS=22;
     private static final String READ=android.Manifest.permission.READ_CONTACTS;
-    private static final int INK=0xff162f30, SUB=0xff496260, GREEN=0xff006857, LIGHT=0xffe1f1ec;
+    private PuraStyle s;
     private final Map<String,String> list=new TreeMap<>();
     private final Map<Mode,RadioButton> radios=new EnumMap<>(Mode.class);
     private Mode draft;
@@ -25,26 +24,9 @@ public final class RecordingSettings extends Activity {
     private LinearLayout selection,items;
     private Button apply;
     private App app;
-    private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
-    private GradientDrawable shape(int color,int radius){
-        GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));return bg;
-    }
-    private LinearLayout card(LinearLayout parent){
-        LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(shape(Color.WHITE,20));l.setPadding(dp(16),dp(8),dp(16),dp(10));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);
-        parent.addView(l,lp);return l;
-    }
+    private int dp(int d){return s.dp(d);}
     private TextView line(LinearLayout p,String text,int size,int color){
-        TextView v=new TextView(this);v.setText(text);v.setTextColor(color);v.setTextSize(size);
-        v.setPadding(0,dp(8),0,dp(8));p.addView(v);return v;
-    }
-    private Button button(LinearLayout p,String title,boolean primary,View.OnClickListener click){
-        Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(16);
-        b.setMinHeight(dp(48));b.setTextColor(primary?Color.WHITE:GREEN);
-        b.setBackground(shape(primary?GREEN:LIGHT,14));b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);
-        p.addView(b,lp);return b;
+        TextView v=s.text(p,text,size,color);v.setPadding(0,dp(8),0,dp(8));return v;
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -54,40 +36,39 @@ public final class RecordingSettings extends Activity {
             Bundle saved=state.getBundle("draftList");
             if(saved!=null){list.clear();for(String k:saved.keySet())list.put(k,saved.getString(k,""));}
         }
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xfff5f9f8);
+        s=new PuraStyle(this);
+        LinearLayout root=s.box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(s.c.paper);
         root.setOnApplyWindowInsetsListener((v,in)->{
-            Insets i=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            v.setPadding(i.left+dp(18),i.top+dp(7),i.right+dp(18),i.bottom+dp(12));return in;
+            Insets i=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            v.setPadding(i.left+dp(16),i.top+dp(6),i.right+dp(16),i.bottom+dp(6));return in;
         });
         setContentView(root);
-        int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(flags,flags);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header);
-        ImageButton back=new ImageButton(this);back.setImageResource(android.R.drawable.ic_menu_revert);
-        back.setBackground(shape(Color.WHITE,24));back.setColorFilter(GREEN);back.setContentDescription("Назад");
-        back.setOnClickListener(v->finish());header.addView(back,dp(44),dp(44));
-        TextView title=line(header,"Настройки записи",22,INK);title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(dp(12),dp(10),0,dp(10));
+        s.header(root,"Настройки записи",true);
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);scroll.addView(body);
-        line(body,"Сейчас · "+app.mode().label,14,SUB);
-        LinearLayout modes=card(body);
+        LinearLayout body=s.box(false);scroll.addView(body);
+        // FIX: same private library for the protected dialer alias and the launcher.
+        s.action(s.card(body),"Записи разговоров","history",v->startActivity(new Intent(this,Player.class)));
+        s.note(body,"Сейчас · "+app.mode().label).setPadding(dp(16),dp(20),dp(8),0);
+        LinearLayout modes=s.card(body);
         for(Mode m:Mode.values()){
+            if(!radios.isEmpty())s.divider(modes,0);
             RadioButton radio=new RadioButton(this);radio.setSaveEnabled(false);
-            radio.setText(m.label);radio.setMinHeight(dp(52));radio.setTextSize(17);radio.setTextColor(INK);
-            radio.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-            radio.setPadding(dp(6),0,0,0);radio.setOnClickListener(v->{draft=m;render();});
-            modes.addView(radio,-1,-2);radios.put(m,radio);
+            radio.setText(m.label);radio.setMinHeight(dp(56));radio.setTextSize(17);radio.setTextColor(s.c.ink);
+            radio.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);radio.setTextDirection(View.TEXT_DIRECTION_LTR);
+            radio.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);radio.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
+            radio.setButtonTintList(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked},{}},new int[]{s.c.accent,s.c.outline}));
+            radio.setPadding(0,dp(10),dp(10),dp(10));radio.setOnClickListener(v->{draft=m;render();});
+            s.press(radio);modes.addView(radio,-1,-2);radios.put(m,radio);
         }
-        hint=line(modes,"",14,SUB);
-        selection=card(body);
-        button(selection,"Выбрать контакт",false,v->pick());
-        button(selection,"Добавить номер",false,v->enter());
-        items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);selection.addView(items);
-        button(body,"Мои записи",false,v->startActivity(new Intent(this,Player.class)));
-        line(body,"Изменения вступят в силу после сохранения. Для остановки во время разговора нажми «Запись».",14,SUB);
-        apply=button(root,"Сохранить",true,v->save());
+        hint=s.note(body,"");
+        selection=s.card(body);
+        s.action(selection,"Выбрать контакт",null,v->pick());
+        s.divider(selection,0);
+        s.action(selection,"Добавить номер",null,v->enter());
+        items=s.box(false);selection.addView(items);
+        s.note(body,"Режим изменится после сохранения. Чтобы остановить запись во время разговора, нажми «Запись».");
+        apply=s.pill(root,"Сохранить",v->save());
     }
     @Override protected void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);state.putString("draft",draft.name());
@@ -111,13 +92,13 @@ public final class RecordingSettings extends Activity {
         apply.setAlpha(apply.isEnabled()?1f:.48f);
         items.removeAllViews();
         if(draft!=Mode.SELECTED)return;
-        line(items,list.isEmpty()?"Добавь хотя бы один номер.":"Номеров в списке · "+list.size(),14,SUB);
+        line(items,list.isEmpty()?"Добавь хотя бы один номер.":"Номеров в списке · "+list.size(),14,s.c.sub);
         list.forEach((n,name)->{
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);items.addView(row);
-            TextView contact=line(row,name.isEmpty()?n:name+"\n"+n,16,INK);
+            TextView contact=line(row,name.isEmpty()?n:name+"\n"+n,16,s.c.ink);
             contact.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
             ImageButton remove=new ImageButton(this);remove.setContentDescription("Убрать "+n);
-            remove.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);remove.setColorFilter(SUB);
+            remove.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);remove.setColorFilter(s.c.sub);
             remove.setBackgroundColor(Color.TRANSPARENT);row.addView(remove,dp(48),dp(48));
             remove.setOnClickListener(v->{list.remove(n);render();});
         });

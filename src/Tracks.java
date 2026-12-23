@@ -26,6 +26,24 @@ final class Tracks implements Comparable<Tracks> {
         catch(DateTimeException e){return null;}
     }
     // FIX: match display labels locally, without reading contacts or recording contents.
+    // FIX: accept a single formatted number, never a message or a partial match.
+    static String caller(String raw){
+        if(raw==null||raw.length()>70)return "";
+        String n=raw.replaceAll("[ ()\\-\\u00a0\\u202f\\u2010-\\u2014.]","");
+        if(!n.matches("\\+?[0-9]{5,15}"))return "";
+        return n.matches("[78][0-9]{10}")?"+7"+n.substring(1):n;
+    }
+    boolean isCaller(String raw){
+        String n=caller(raw);return !n.isEmpty()&&n.equals(caller(number));
+    }
+    boolean sameDay(Tracks other){return date.toLocalDate().equals(other.date.toLocalDate());}
+    String dayTitle(LocalDate today){
+        LocalDate day=date.toLocalDate();
+        if(day.equals(today))return "Сегодня";
+        if(day.equals(today.minusDays(1)))return "Вчера";
+        return caption.substring(0,10);
+    }
+    String clock(){return caption.substring(caption.length()-8);}
     boolean matches(String query,String alias){
         String q=query.trim().toLowerCase(Locale.ROOT);
         if(q.isEmpty()||caption.contains(q)||alias.toLowerCase(Locale.ROOT).contains(q)

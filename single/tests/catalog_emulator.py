@@ -22,11 +22,11 @@ def tap(label,long=False):
  shell(f"input swipe {p} {p} 750" if long else f"input tap {p}")
  time.sleep(.65)
 folder='/sdcard/Sounds/CallRecord'
-src=folder+'/111_20261222133000.m4a'
+src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=1.4.0' in shell('dumpsys package '+pkg)
+assert 'versionName=1.5.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'
@@ -43,7 +43,7 @@ tap("Только чтение")
 tap("Use this folder")
 tap("Allow")
 time.sleep(.7)
-tap("111",True)
+tap("89990001234",True)
 tap("Переименовать")
 shell("input text TestAlias")
 time.sleep(.6)
@@ -57,18 +57,24 @@ time.sleep(.6)
 tap('Мои записи')
 a=[n.get('text') for n in ui()]
 
-assert 'TestAlias' in a and '111' in a and any('Связано по содержимому 1' in x for x in a)
-tap("111")
+assert 'TestAlias' in a and '89990001234' in a and any('Связано по содержимому 1' in x for x in a)
+tap("89990001234")
 time.sleep(.9)
 assert 'ready=true playing=false' in shell('dumpsys activity top')
-print("PASS: verified restored file opens on pause after process restart")
+# // TEST: a theme change may recreate the activity, but must never trigger playback.
+for value in ('yes','no'):
+ shell('cmd uimode night '+value)
+ time.sleep(1.3)
+ assert 'TestAlias' in [n.get('text') for n in ui()]
+ assert 'ready=true playing=false' in shell('dumpsys activity top')
+print("PASS: verified restored file opens on pause after process restart and theme changes")
 
 copy=folder+'/PuraTestTwin.m4a'
 assert shell(f'test ! -e {copy} && cp {dst} {copy} && echo done').strip()=='done'
 tap('Обновить список')
 a=[n.get('text') for n in ui()]
 
-assert '111' not in a and any('Неоднозначных 2' in x for x in a)
+assert '89990001234' not in a and any('Неоднозначных 2' in x for x in a)
 assert shell(f'test -f {copy} && rm {copy} && echo done').strip()=='done'
 tap('Обновить список')
 assert 'TestAlias' in [n.get('text') for n in ui()]
@@ -83,7 +89,18 @@ with tempfile.TemporaryDirectory() as d:
   adb('push',str(f),path)
 
 tap('Обновить список')
-tap("111",True)
+# // TEST: a shared number opens only that caller's files without playing audio.
+shell('input keyevent BACK')
+time.sleep(.6)
+shell('am start -W -n '+pkg+'/local.pura.Home -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 79990001234')
+time.sleep(.9)
+a=[n.get('text') for n in ui()]
+assert '89990001234' in a and '222' not in a and '333' not in a
+assert 'playing=false' in shell('dumpsys activity top')
+tap('Показать все')
+assert '222' in [n.get('text') for n in ui()]
+print('PASS: shared caller, exact match, no playback, reset')
+tap("89990001234",True)
 tap("222")
 tap("Удалить")
 tap("Выбрать папку")
@@ -99,7 +116,7 @@ shell('am force-stop '+pkg)
 launch()
 time.sleep(.6)
 tap("Мои записи")
-tap("111",True)
+tap("89990001234",True)
 tap("222")
 tap("Удалить")
 a=[n.get("text") for n in ui()]

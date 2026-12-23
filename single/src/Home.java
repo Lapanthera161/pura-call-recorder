@@ -5,38 +5,14 @@ import android.widget.*;
 import android.graphics.*;
 import java.io.*;
 
+import android.view.*;
+import android.content.*;
+
 public class Home extends Activity {
-    TextView state; Button connect;
-    private TextView line(LinearLayout view,String s,int size,int color){
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(3,1.08f);t.setPadding(0,20,0,20);view.addView(t);return t;
-    }
-    TextView stepText,subtitle,modeHint;
-    Button settings;
-    // FIX: Pura and the protected Huawei alias open the same screen.
-    void mode(LinearLayout parent){
-        LinearLayout row=panel(parent,Color.WHITE);
-        settings=button(row,"Настройки записи",false,v->
-            startActivity(new android.content.Intent(this,RecordingSettings.class)));
-        modeHint=line(row,"",15,0xff46606b);
-    }
-    private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
-    private Button button(LinearLayout view,String label,boolean primary,android.view.View.OnClickListener listener){
-        Button b=new Button(this);b.setAllCaps(false);b.setTextSize(16);b.setText(label);
-        b.setTextColor(primary?Color.WHITE:0xff006857);
-        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-        bg.setCornerRadius(dp(14));bg.setColor(primary?0xff006857:0xffe1f1ec);
-        b.setBackground(bg);b.setPadding(dp(10),dp(12),dp(10),dp(12));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);
-        view.addView(b,lp);b.setOnClickListener(listener);return b;
-    }
-    private LinearLayout panel(LinearLayout parent,int color){
-        LinearLayout l=new LinearLayout(this);l.setOrientation(1);
-        l.setPadding(dp(18),dp(12),dp(18),dp(14));
-        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-        bg.setCornerRadius(dp(22));bg.setColor(color);l.setBackground(bg);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);
-        parent.addView(l,lp);return l;
-    }
+    private PuraStyle s;
+    private TextView state,stepText,subtitle,modeHint,settings,off,command;
+    private Button connect;
+    private int dp(int d){return s.dp(d);}
     private static final String LIBRARY="local.pura.OPEN_LIBRARY";
     private static final String LATEST="local.pura.OPEN_LATEST";
     private void library(boolean latest){
@@ -60,59 +36,90 @@ public class Home extends Activity {
             }
         }catch(RuntimeException ignored){}
     }
-    private void handleShortcut(android.content.Intent i){
-        if(i!=null&&(LIBRARY.equals(i.getAction())||LATEST.equals(i.getAction()))){
-            setIntent(new android.content.Intent(this,Home.class));
-            library(LATEST.equals(i.getAction()));
+    // FIX: accept only a user-selected number. Never open external paths or start audio.
+    private void handleShortcut(Intent i){
+        if(i==null)return;
+        String action=i.getAction();
+        if(LIBRARY.equals(action)||LATEST.equals(action)){
+            setIntent(new Intent(this,Home.class));
+            library(LATEST.equals(action));
+        }else if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_PROCESS_TEXT.equals(action)){
+            setIntent(new Intent(this,Home.class));
+            String n="";
+            try{
+                CharSequence raw=i.getCharSequenceExtra(Intent.ACTION_SEND.equals(action)?Intent.EXTRA_TEXT:Intent.EXTRA_PROCESS_TEXT);
+                if("text/plain".equals(i.getType())&&raw!=null&&raw.length()<=70)n=Tracks.caller(raw.toString());
+            }catch(RuntimeException invalid){/* malformed share */}
+            if(n.isEmpty())App.self.notice("Выбери один номер телефона для поиска");
+            else startActivity(new Intent(this,Player.class).putExtra("caller",n));
+            finish();
         }
     }
-    @Override protected void onNewIntent(android.content.Intent i){super.onNewIntent(i);handleShortcut(i);}
+    private void addTile(){
+        String manual="Открой изменение значков в панели управления и найди «Записи разговоров»";
+        try{
+            getSystemService(android.app.StatusBarManager.class).requestAddTileService(
+                new ComponentName(this,JournalTile.class),"Записи разговоров",
+                android.graphics.drawable.Icon.createWithResource(this,getResources().getIdentifier("pura_calls","drawable",getPackageName())),
+                getMainExecutor(),result->{
+                    if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)App.self.notice("Значок добавлен");
+                    else if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)App.self.notice("Значок уже добавлен");
+                    else if(result<0||result>=1000)App.self.notice(manual);
+                });
+        }catch(RuntimeException unsupported){App.self.notice(manual);}
+    }
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);handleShortcut(i);}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xfff7fbfa);
-        LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(22),dp(18),dp(22),dp(35));scroll.addView(l);
-        scroll.setOnApplyWindowInsetsListener((v,in)->{Insets s=in.getInsets(android.view.WindowInsets.Type.systemBars());v.setPadding(s.left,s.top,s.right,s.bottom);return in;});
-        setContentView(scroll);
-        // FIX: request dark icons against the light status bar, including edge-to-edge EMUI.
-        int darkIcons=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(darkIcons,darkIcons);
-        LinearLayout header=new LinearLayout(this);header.setGravity(android.view.Gravity.CENTER_VERTICAL);l.addView(header);
-        ImageView icon=new ImageView(this);icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        header.addView(icon,dp(42),dp(42));
-        TextView title=line(header,"Pura Запись",25,0xff142e33);title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(dp(12),dp(10),0,dp(10));title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-
-        line(header,"1.4.0",14,0xff46606b);
-        LinearLayout status=panel(l,0xff005c51);
-        state=line(status,"Проверка службы",22,Color.WHITE);state.setTypeface(Typeface.DEFAULT_BOLD);
-        subtitle=line(status,"",14,0xffa8e7d5);
-        stepText=line(status,"",16,0xfff0fffa);
-        connect=button(status,"Разрешить подключение",false,v->action());
-        mode(l);
-        LinearLayout records=panel(l,Color.WHITE);
-        button(records,"Мои записи",true,v->library(false));
-        button(records,"Последняя запись",false,v->library(true));
-        line(records,"Файлы → Внутренняя память → Sounds → CallRecord. В имени файла M4A может быть полный номер.",14,0xff46606b);
-        LinearLayout help=panel(l,Color.WHITE);
-        line(help,"Встроенная служба",19,0xff172832).setTypeface(Typeface.DEFAULT_BOLD);
-        line(help,"Отдельный Shizuku не нужен. После перезагрузки подключи телефон к доверенному компьютеру и выполни команду запуска. Затем кабель можно отсоединить.",15,0xff46606b);
-        command=button(help,"Команда запуска",false,v->instructions());
-        off=button(help,"Отключить службу",false,v->{
-            if(!App.self.attached&&!App.self.busy){
-                App.self.allow(false);update();
-            }
+        s=new PuraStyle(this);
+        LinearLayout root=s.box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(s.c.paper);
+        root.setOnApplyWindowInsetsListener((v,in)->{
+            Insets m=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            v.setPadding(m.left+dp(16),m.top+dp(6),m.right+dp(16),m.bottom);return in;
         });
+        setContentView(root);
+        s.header(root,"Pura Запись",false);
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout l=s.box(false);l.setPadding(0,0,0,dp(22));scroll.addView(l);
+        LinearLayout status=s.card(l);
+        status.setPadding(dp(16),dp(16),dp(16),dp(14));
+        LinearLayout top=s.box(true);status.addView(top,-1,-2);
+        ImageView wave=s.image(top,"calls",42);wave.setPadding(dp(8),dp(8),dp(8),dp(8));
+        wave.setColorFilter(s.c.onAction);wave.setBackground(s.shape(s.c.action,22));
+        LinearLayout titles=s.box(false);titles.setPadding(dp(12),0,0,0);top.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        state=s.text(titles,"Проверка службы",19,s.c.ink);state.setTypeface(Typeface.DEFAULT_BOLD);
+        subtitle=s.text(titles,"",14,s.c.sub);subtitle.setPadding(0,dp(3),0,0);
+        stepText=s.text(status,"",15,s.c.sub);stepText.setPadding(0,dp(12),0,0);
+        connect=s.pill(status,"Разрешить подключение",v->action());
+        LinearLayout records=s.card(l);
+        s.action(records,"Мои записи","history",v->library(false));
+        s.divider(records,36);
+        s.action(records,"Последняя запись","calls",v->library(true));
+        s.divider(records,36);
+        settings=s.action(records,"Настройки записи","tune",v->startActivity(new Intent(this,RecordingSettings.class)));
+        settings.setMinHeight(dp(44));settings.setPadding(0,dp(12),0,dp(2));
+        modeHint=s.text(records,"",14,s.c.sub);modeHint.setPadding(dp(36),0,0,dp(12));
+        modeHint.setOnClickListener(v->{if(settings.isEnabled())settings.performClick();});
+        s.note(l,"Файлы → Внутренняя память → Sounds → CallRecord. Имя файла может содержать номер телефона.");
+        LinearLayout help=s.card(l);
+        s.action(help,"Добавить в шторку","tiles",v->addTile());
+        command=s.action(help,"Команда запуска","usb",v->instructions());
+        off=s.action(help,"Отключить службу",null,v->{
+            if(!App.self.attached&&!App.self.busy&&!App.self.call()){App.self.allow(false);update();}
+        });
+        off.setTextColor(s.c.danger);off.setCompoundDrawables(null,null,null,null);
+        s.note(l,"После перезагрузки запусти Pura Start на доверенном компьютере через USB. Затем кабель можно отсоединить.");
+        TextView version=s.note(l,"Pura Запись  1.5.0");version.setGravity(Gravity.CENTER);
         shortcut();
         if(b==null)handleShortcut(getIntent());
     }
-    Button off,command;
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
     static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f \"$p\" || exit 1; CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'";
     void instructions(){
         TextView t=new TextView(this);t.setTextIsSelectable(true);
         t.setPadding(dp(22),dp(10),dp(22),0);
-        t.setText("Разреши подключение в Pura. На доверенном ПК с Android Platform Tools открой PowerShell. Подключи только этот телефон, подтверди отладку по USB и выполни команду.\\n\\n"+CMD+"\\n\\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах.");
+        t.setText("Подключи только этот телефон к доверенному ПК и подтверди отладку по USB. В Windows открой Pura Start. Если используешь Android Platform Tools вручную, выполни в PowerShell команду ниже.\n\n"+CMD+"\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах.");
         ScrollView scroll=new ScrollView(this);scroll.addView(t);
         new android.app.AlertDialog.Builder(this).setTitle("Запуск через USB").setView(scroll)
             .setPositiveButton("Закрыть",null).setNeutralButton("Скопировать команду",(d,w)->
