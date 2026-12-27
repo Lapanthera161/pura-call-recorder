@@ -2,6 +2,10 @@
 
 ## Проверка USB на Huawei
 
+**При подключении** отмени запрос Huawei PC Manager в [окне с ноутбуком](README.md#подключение-и-проверка-без-кабеля). Системную отладку по USB разреши только для доверенного ПК. Если запрос Huawei не появился, искать его специально не нужно.
+
+На одном устройстве с EMUI 16 при `RNDIS,ADB` после отсоединения кабеля перезапустился `adbd` и исчезли служба и контрольный процесс. После отмены подключения к PC Manager отчёт показал `HISUITE,MTP,MASS_STORAGE,ADB`. Оба процесса сохранились, запись без кабеля содержала оба голоса. Это результат проверки на одном телефоне. Само наличие `RNDIS` не доказывает, что пользователь включил USB-модем или что работает конкретная программа.
+
 Для [первой настройки](README.md#первая-настройка-телефона) в EMUI нужны два разных переключателя. Проверь «Отладка по USB» и «Разрешить отладку по ADB только при зарядке» в меню «Для разработчиков». Отдельно укажи, какой режим подключения ты выбрал в уведомлении USB. По одному названию режима нельзя определить состояние переключателей.
 
 Снимки в [памятке](docs/Pura-1.6.0-Setup-RU.pdf) сделаны на EMUI 16. На экране «USB-подключение» была отметка «Только зарядка», хотя в системном свойстве `sys.usb.state` оставался `mtp`. Это наблюдение на одном устройстве. Статус на снимке «Диагностика» зафиксирован до отключения кабеля.
@@ -169,6 +173,14 @@ for name in ('emui-debugging', 'emui-startup', 'emui-usb-mode', 'pura-ready', 'p
     assert f'src="{path}"' in setup and Path(path).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), name
 pdf = 'docs/Pura-1.6.0-Setup-RU.pdf'
 assert pdf in header and pdf in index and Path(pdf).read_bytes().startswith(b'%PDF-')
+# // TEST Различаем запрос подключения Huawei и системную отладку до запуска EXE.
+warning = setup.split('### Подключение и проверка без кабеля', 1)[1].split('Запусти **`PuraStart.exe`**', 1)[0]
+for phrase in ('Huawei PC Manager', '«ОТМЕНА»', '«ПОДКЛЮЧИТЬ»', 'Разрешить отладку по USB?', '«Разрешить»', 'доверенного ПК'):
+    assert phrase in warning, phrase
+screen = 'docs/images/huawei-pc-manager.png'
+assert f'src="{screen}"' in warning and Path(screen).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+assert 'RNDIS' in guide and 'Huawei PC Manager' in index
+assert '4pda.to/forum/dl/' not in guide and 'act=qms' not in guide
 if Path('single/README.md').exists():
     assert release + 'PuraStart-1.6.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
 else:
