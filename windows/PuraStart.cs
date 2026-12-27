@@ -24,7 +24,11 @@ internal sealed class Activation {
         if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
-            "CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
+            // FIX: #5, isolate the worker from the USB session when supported.
+            // Probe without launching Pura. Never retry by spawning a second worker.
+            "if /system/bin/setsid /system/bin/sh -c 'exit 0' </dev/null >/dev/null 2>&1; then " +
+            "runner=/system/bin/setsid; else runner=/system/bin/nohup; fi; " +
+            "CLASSPATH=\"$p\" \"$runner\" app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
     }
     readonly Func<string,string> adb;
     readonly Action<int> wait;

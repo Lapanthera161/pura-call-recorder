@@ -40,6 +40,8 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 
 ## Карта варианта
 
+Проверка для C636 касается только [Pura Start](../windows/PuraStart.cs) и [тестов Windows](../windows/StartTest.cs). При новом запуске помощник проверяет доступность отдельного сеанса, затем выбирает `setsid` или прежний `nohup`. Ручная команда в APK 1.6.0 и поставляемый с релизом помощник остаются прежними. [Порядок проверки на телефоне](../TEST.md#что-проверить-на-c636).
+
 - [PuraColors](../src/PuraColors.java) загружает [светлую](../res/values/pura_theme.xml) или [тёмную](../res/values-night/pura_theme.xml) палитру Android при создании каждого окна. [Проверка](tests/check.py) контролирует контраст и цвета системных значков.
 
 - [PuraStyle](src/PuraStyle.java) оформляет главную страницу и настройки. [JournalTile](src/JournalTile.java) открывает [проигрыватель](../src/Player.java) после нажатия в шторке. Отдельная регистрация в [манифесте](AndroidManifest.xml) позволяет передать номер как текст. [Tracks](../src/Tracks.java) проверяет номер и группирует файлы по дате звонка. [Тесты](tests/JournalTest.java) проверяют формат номера и смену дня.
