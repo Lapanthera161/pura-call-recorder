@@ -18,6 +18,7 @@
 
 ## Как устроен проект
 
+- [Pura Start с проверкой RNDIS](windows/PuraStart.cs) в этой ветке показывает [подсказку про Huawei PC Manager](README.md#pura-start-для-windows). [Сценарии проверки](TEST.md#подсказка-при-rndis). Опубликованный комплект 1.6.0 остаётся прежним.
 - **С 1.2.0-alpha1** — манифест, экран подключения и встроенная служба находятся в `single/`. Для сборки используй `single/Build.ps1`. В исходниках этих версий корневой `Build.ps1` собирает прежний вариант с Shizuku.
 - **1.0.0 и 1.1.0** — для сборки используй корневой `Build.ps1`. Настройка отдельного Shizuku описана в соответствующей ветке.
 - [Карта проекта 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.6.0/single/README.md) и [результаты проверок](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.6.0/TEST.md). Проекты Android и Windows для этой версии доступны по тегу [v1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0).

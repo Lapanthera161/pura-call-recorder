@@ -31,7 +31,18 @@ internal sealed class Activation {
     public Activation(Func<string,string> call,Action<int> sleep){adb=call;wait=sleep;}
     const string Live="PuraSingle enabled=true live=true recording=false";
     const string Needed="PuraSingle enabled=true live=false recording=false";
-    public string Run(){
+    // FIX: RNDIS is a USB network function. Neither the Huawei service nor
+    // tethering can be identified by that token. Read only the current modes.
+    const string UsbMode="getprop sys.usb.state; getprop sys.usb.config";
+    public const string NetworkHint="Обнаружен сетевой режим USB (RNDIS). После отключения кабеля служба может остановиться.\r\n\r\nВ окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В запросе Android разреши отладку по USB только для своего ПК.\r\n\r\nЕсли подключение уже установлено, заверши его в PC Manager. Подключи кабель заново и нажми «Повторить».";
+    public const string NetworkLive="Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».";
+    bool HasRndis(){
+        string fields=adb(UsbMode);
+        foreach(string value in fields.Split(',', '\n', '\r'))
+            if(string.Equals(value.Trim(),"rndis",StringComparison.OrdinalIgnoreCase))return true;
+        return false;
+    }
+    public string Run(bool continueOnRndis=false){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
         if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1 или 1.6.0 в основном профиле. Установка и права не изменены.";
@@ -41,16 +52,17 @@ internal sealed class Activation {
             wait(900);
             status=adb(Status);
         }
-        if(status==Live)return Ready;
+        if(status==Live)return HasRndis()?NetworkLive:Ready;
         if(status.Contains("recording=true"))return "Идёт запись. Повтори после разговора.";
         if(status=="PuraSingle enabled=false live=false recording=false")
             return "В Pura нажми «Разрешить подключение», подтверди и повтори запуск.";
         if(status!=Needed)return "Открой главный экран Pura на телефоне и повтори запуск.";
+        if(HasRndis() && !continueOnRndis)return NetworkHint;
         adb(Start(hash));
         for(int i=0;i<8;i++){
             wait(600);
             status=adb(Status);
-            if(status==Live)return Ready;
+            if(status==Live)return HasRndis()?NetworkLive:Ready;
             if(status!=Needed && status!="")break;
         }
         return "Связь со службой не подтверждена. Проверь статус в Pura на телефоне.";
@@ -96,28 +108,39 @@ internal static class Usb {
 
 internal sealed class MainWindow:Form {
     readonly Label title=new Label(),status=new Label();
-    readonly Button retry=new Button();
+    readonly Button retry=new Button(),proceed=new Button();
     bool running;
     public MainWindow(){
         Text="Pura Start";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(448,238);
-        title.SetBounds(24,18,402,44);title.Font=new Font(Font,FontStyle.Bold);title.ForeColor=Color.FromArgb(0,92,81);
-        status.SetBounds(24,66,402,90);
-        retry.SetBounds(24,173,400,44);retry.FlatStyle=FlatStyle.Flat;retry.FlatAppearance.BorderSize=0;
+        ClientSize=new Size(490,320);AutoScroll=true;
+        title.SetBounds(24,18,442,32);title.Font=new Font(Font,FontStyle.Bold);title.ForeColor=Color.FromArgb(0,92,81);
+        status.SetBounds(24,56,442,190);
+        retry.SetBounds(24,254,442,44);retry.FlatStyle=FlatStyle.Flat;retry.FlatAppearance.BorderSize=0;
         retry.BackColor=title.ForeColor;retry.ForeColor=Color.White;retry.Click+=(s,e)=>{if(retry.Text=="Готово")Close();else Begin();};
-        Controls.AddRange(new Control[]{title,status,retry});
+        proceed.SetBounds(250,254,216,44);proceed.Text="Всё равно запустить";proceed.Visible=false;
+        proceed.Click+=(s,e)=>Begin(true);
+        Controls.AddRange(new Control[]{title,status,retry,proceed});
         Shown+=(s,e)=>Begin();
     }
-    async void Begin(){
+    async void Begin(bool continueOnRndis=false){
         if(running)return;
+        proceed.Visible=false;retry.Width=status.Width;
         running=true;retry.Enabled=false;retry.Text="Проверяю…";
         title.Text="Подключение Pura по USB";
-        status.Text="Оставь подключённым один телефон. Если Android запросит доступ, подтверди отладку на телефоне.";
+        status.Text="В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В отдельном запросе Android разреши отладку по USB только для своего ПК.";
         try{
             if(!Usb.Installed())throw new InvalidDataException("Проверь комплект platform-tools рядом с PuraStart.exe. Нужна версия, использованная при сборке.");
-            string result=await System.Threading.Tasks.Task.Run(()=>new Activation(Usb.Run,Thread.Sleep).Run());
+            string result=await System.Threading.Tasks.Task.Run(()=>new Activation(Usb.Run,Thread.Sleep).Run(continueOnRndis));
+            if(result==Activation.NetworkHint || result==Activation.NetworkLive){
+                title.Text=result==Activation.NetworkLive?"Проверь связь без кабеля":"Проверь подключение Huawei";
+                status.Text=result;
+                if(result==Activation.NetworkHint){
+                    retry.Width=proceed.Width;proceed.Visible=true;
+                }
+                return;
+            }
             if(result==Activation.Ready){
                 title.Text=result;
                 status.Text="Служба Pura на связи. Можно отсоединить кабель. После перезагрузки телефона запусти Pura Start снова.";

@@ -14,6 +14,7 @@ class StartTest {
             if(command=="get-state") return transport;
             if(command==Activation.Hash) return hash;
             if(command==Activation.Status) return count>0 ? after : first;
+            if(command=="getprop sys.usb.state; getprop sys.usb.config")return "adb\nadb";
             if(command==Activation.Start(hash)) { count++; return ""; }
             throw new Exception("Unexpected action");
         },delegate(int ms){});
@@ -22,7 +23,58 @@ class StartTest {
         if(transport!="device")Check(seen.Count==1);
         if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Preview) Check(seen.Count<=2);
     }
+    // TEST: observed USB modes before and after cancelling the Huawei prompt.
+    static void CheckRndis(){
+        const string probe="getprop sys.usb.state; getprop sys.usb.config";
+        const string ordinary="hisuite,mtp,mass_storage,adb";
+        const string network="rndis,adb";
+        int starts=0,reads=0;
+        bool live=false,changed=false;
+        string modes=network+"\r\n"+network,hash=Activation.Preview;
+        string state=State(true,false,false);
+        var activation=new Activation(cmd=>{
+            if(cmd=="get-state")return "device";
+            if(cmd==Activation.Hash)return hash;
+            if(cmd==Activation.Status)return live?State(true,true,false):state;
+            if(cmd==probe){reads++;return changed && live?network+"\n"+network:modes;}
+            if(cmd==Activation.Start(Activation.Preview)){starts++;live=true;return "";}
+            throw new Exception("Unexpected action during RNDIS check");
+        },ms=>{});
+        string warning=activation.Run();
+        if(starts!=0 || !warning.Contains("RNDIS"))throw new Exception("Silent activation on RNDIS");
+        foreach(string s in new[]{"Huawei PC Manager","ОТМЕНА","отладку","Повторить"})Check(warning.Contains(s));
+        foreach(string value in new[]{"ADB, RnDiS\nadb","mtp,adb\nrndis,adb","rndis","adb\nRNDIS","rndis,adb\nPRIVATE"}){
+            modes=value;
+            Check(activation.Run()==warning && starts==0 && !warning.Contains("PRIVATE"));
+        }
+        foreach(string value in new[]{ordinary+"\n"+ordinary,"adb\nadb","mtp,adb","notrndis,adb\nrndis2",""}){
+            modes=value;live=false;starts=0;
+            Check(activation.Run()==Activation.Ready && starts==1);
+        }
+        live=false;starts=reads=0;changed=true;
+        modes=ordinary+"\n"+ordinary;
+        string late=activation.Run();
+        Check(late.Contains("RNDIS") && late.Contains("на связи") && starts==1 && reads==2);
+        Check(activation.Run()==late && starts==1);
+        changed=false;
+        Check(activation.Run()==Activation.Ready && starts==1);
+        live=false;reads=starts=0;modes=network+"\n"+network;
+        foreach(string s in new[]{State(true,true,true),State(false,false,false)}){
+            state=s;Check(activation.Run()!=warning && starts==0 && reads==0);
+        }
+        state=State(true,false,false);hash="unknown";
+        Check(activation.Run()!=warning && starts==0 && reads==0);
+        // TEST: a deliberate start on RNDIS still requires consent and the pinned APK.
+        Check(activation.Run(true)!=Activation.Ready && starts==0);
+        hash=Activation.Preview;state=State(false,false,false);
+        Check(activation.Run(true)!=Activation.Ready && starts==0);
+        state=State(true,false,false);
+        Check(activation.Run(true)==late && starts==1 && activation.Run()==late && starts==1);
+        Check(activation.Run(true)==late && starts==1);
+        Console.WriteLine("PASS: RNDIS exact tokens, Huawei hint, normal MTP, retry, late mode change and live worker");
+    }
     public static void Main(){
+        CheckRndis();
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
