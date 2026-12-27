@@ -1,6 +1,6 @@
 # Версии Pura Запись
 
-[Общая инструкция](README.md) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
+[Установка Pura 1.6.0](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
 
 Выбери номер версии, чтобы открыть её исходники и инструкцию. У выпусков с готовым APK есть отдельная ссылка на загрузку. Архив **Code → Download ZIP** содержит исходники.
 
@@ -17,6 +17,9 @@
 | [1.0.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.0.0) | Ручная запись штатной кнопкой Huawei, таймер, поиск, плеер и отправка выбранных файлов. Нужен отдельный Shizuku. | [APK 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk) + Shizuku |
 
 ## Как устроен проект
+
+- **Для обычного запуска 1.6.0** используй [Pura Start для Windows и Platform Tools 37.0.1](README.md#pura-start-для-windows). На Huawei сначала проверь [оба переключателя отладки и ручное управление запуском](README.md#первая-настройка-телефона). [Памятка в PDF](docs/Pura-1.6.0-Setup-RU.pdf) включает пять снимков из [папки иллюстраций](docs/images).
+- **Для проверки обрыва USB** есть отдельный [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3). [Инструкция и ограничения](TEST.md#проверка-usb-на-huawei). APK остаётся прежним.
 
 - **С 1.2.0-alpha1** — манифест, экран подключения и встроенная служба находятся в `single/`. Для сборки используй `single/Build.ps1`. В исходниках этих версий корневой `Build.ps1` собирает прежний вариант с Shizuku.
 - **1.0.0 и 1.1.0** — для сборки используй корневой `Build.ps1`. Настройка отдельного Shizuku описана в соответствующей ветке.
