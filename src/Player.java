@@ -50,7 +50,7 @@ public final class Player extends Activity {
     private static final class Row {
         final Tracks track;
         final Uri uri;
-        String length="…";
+        String length="…",line="";
         final String original,file,key,hash;
         Row(Uri tree,String original,String file,String hash){
             this.original=original;this.file=file;this.hash=hash;track=Tracks.parse(original);
@@ -222,7 +222,7 @@ public final class Player extends Activity {
                 LinearLayout col=(LinearLayout)summary.getChildAt(0);
                 TextView phone=(TextView)col.getChildAt(0);
                 phone.setTypeface(Typeface.DEFAULT);phone.setText(r.track.number);phone.setTextColor(selected?GREEN:INK);
-                ((TextView)col.getChildAt(1)).setText(App.CATALOG?r.track.clock():r.track.caption);
+                ((TextView)col.getChildAt(1)).setText(App.CATALOG?r.track.clock()+(r.line.isEmpty()?"":"   ·   "+r.line):r.track.caption);
                 TextView alias=(TextView)col.getChildAt(2);
                 String name=titles.getString(r.key,"");alias.setText(name);
                 alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
@@ -383,7 +383,7 @@ public final class Player extends Activity {
         search.setVisibility(folder==null?View.GONE:View.VISIBLE);
         if(folder==null){
             current=null;position=0;
-            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте."+(App.CATALOG?" Номер, время и контрольная сумма сохраняются только в Pura.":""));return;
+            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте."+(App.CATALOG?" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка появится при первой попытке записи через службу.":""));return;
         }
         message.setText("Читаю список…");
         final Uri tree=folder;
@@ -416,6 +416,8 @@ public final class Player extends Activity {
                 Catalog.Match match=CatalogStore.reconcile(this,files);
                 for(Map.Entry<String,String> entry:match.byFile.entrySet())
                     found.add(new Row(tree,entry.getValue(),entry.getKey(),files.get(entry.getKey())));
+                // FIX: read SIM metadata off the UI thread after resolving renamed recordings.
+                for(Row r:found)r.line=CatalogStore.line(this,r.original,r.hash);
                 if(match.restored>0)hint+="   ·   Связано по содержимому "+match.restored;
                 if(match.missing>0)hint+="   ·   Не найдено "+match.missing;
                 if(match.conflicts>0)hint+="   ·   Неоднозначных "+match.conflicts;
@@ -580,7 +582,7 @@ public final class Player extends Activity {
         String q=search.getText().toString();
         for(Row r:all){
             if(!callerFilter.isEmpty()&&!r.track.isCaller(callerFilter))continue;
-            if(r.track.matches(q,titles.getString(r.key,""))||r.track.isCaller(q)
+            if(r.track.matches(q,titles.getString(r.key,""))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
                 ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
         }
         message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
@@ -651,6 +653,7 @@ public final class Player extends Activity {
             String value="Выбрано — "+marked.size();
             if(marked.size()==1){
                 Row r=marked.get(0);value=r.track.number+"\n"+r.track.caption+"\nДлительность  "+r.length;
+                if(!r.line.isEmpty())value+="\n"+r.line;
                 if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
             }
             new AlertDialog.Builder(this).setTitle("Сведения").setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null).show();

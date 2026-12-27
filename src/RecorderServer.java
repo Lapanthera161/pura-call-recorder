@@ -116,7 +116,11 @@ public final class RecorderServer extends Service {
                         app.getSharedPreferences("test",0).edit().putString("scan",scan).apply();
                     });
                     // FIX: after successful save only. No indexing on the binder or capture thread.
-                    if(App.CATALOG)android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->CatalogStore.register(app,file));
+                    if(App.CATALOG){
+                        // FIX: optional trailing fields. A missed SIM lookup must not discard audio.
+                        if(out.dataAvail()>=12)CatalogStore.rememberLine(app,file,out.readInt(),out.readLong());
+                        android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->CatalogStore.register(app,file));
+                    }
                     app.notice("Запись сохранена в Sounds/CallRecord");
                 }
             }else if(!stopping&&"active".equals(stage)&&start>0){

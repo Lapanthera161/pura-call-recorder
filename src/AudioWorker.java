@@ -15,7 +15,9 @@ public final class AudioWorker extends Binder {
     private volatile long heartbeat;
     private volatile boolean running, stop;
     private volatile String status="idle",saved="";
-    private volatile long since;
+    private volatile long since,bytesSaved;
+    // FIX: publish per-recording metadata only with the completed file.
+    private volatile java.util.concurrent.FutureTask<Integer> sim;
     static final String TOKEN="local.pura.v3";
     private final boolean allowQuietStart;
     public AudioWorker(Context c) throws Exception {this(c,false);}
@@ -42,16 +44,36 @@ public final class AudioWorker extends Binder {
         if(what==16777115 && (caller==2000||caller==owner)){
             stop=true;new Thread(()->{SystemClock.sleep(1400);System.exit(0);}).start();return true;
         }
-        if(caller!=owner || out==null || what<1 || what>3)return false;
+        if(caller!=owner || out==null || what<1 || what>4)return false;
         in.enforceInterface(TOKEN);
+        // FIX: the standalone client can request only the Huawei recording summary bit.
+        if(what==4){
+            if(!allowQuietStart||running||in.dataAvail()!=8)return false;
+            int expected=in.readInt(),value=in.readInt();
+            if(expected< -1||expected>1||!PhonePolicy.bit(value))return false;
+            out.writeNoException();out.writeInt(PhoneBridge.update(context,expected,value));
+            return true;
+        }
         heartbeat=SystemClock.elapsedRealtime();
         if(what==1 && !running){
             final String n=Logic.number(in.readString());
             stop=false;since=0;saved="";status="starting";running=true;
+            bytesSaved=0;sim=null;
             new Thread(()->capture(n),"voice-call").start();
+            if(allowQuietStart){
+                // Do not block the first audio buffer or the timer on telephony.
+                sim=new java.util.concurrent.FutureTask<>(()->PhoneBridge.activeLine(context));
+                new Thread(sim,"pura-line").start();
+            }
         }
         if(what==3)stop=true;
-        out.writeNoException();out.writeString(status);out.writeLong(since);out.writeString(saved);out.writeInt(running?1:0);
+        boolean active=running;
+        out.writeNoException();out.writeString(status);out.writeLong(since);out.writeString(saved);out.writeInt(active?1:0);
+        if(allowQuietStart&&!active&&"saved".equals(status)){
+            int slot=0;
+            try{if(sim!=null&&sim.isDone())slot=sim.get();}catch(Exception ignored){}
+            out.writeInt(slot);out.writeLong(bytesSaved);
+        }
         return true;
     }
     private void capture(String number){
@@ -97,7 +119,7 @@ public final class AudioWorker extends Binder {
             if(!input.hasSignal()){phase="silence";throw new IOException();}
             codec.feed(buf,0,true);codec.finish();
             if(tmp.length()<250 || finalFile.exists() || !tmp.renameTo(finalFile))throw new IOException();
-            saved=finalFile.getName();tmp=null;status="saved";
+            saved=finalFile.getName();bytesSaved=finalFile.length();tmp=null;status="saved";
         }catch(Throwable e){status=phase+"-"+e.getClass().getSimpleName();}
         finally{
             if(ar!=null)try{ar.release();}catch(Exception ignored){}

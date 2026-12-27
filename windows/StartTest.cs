@@ -20,13 +20,13 @@ class StartTest {
         string status=launch.Run();
         Check(count==starts && success==(status==Activation.Ready));
         if(transport!="device")Check(seen.Count==1);
-        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Preview) Check(seen.Count<=2);
+        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Preview) Check(seen.Count<=2);
     }
     public static void Main(){
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
-        // TEST: the 1.5.1 helper must also accept the exact published 1.5.0 APK.
+        // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
-        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Preview}) {
+        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.Preview}) {
             Test("unauthorized",v,need,yes,0,false);
             Test("offline",v,need,yes,0,false);
             Test("device",v,off,yes,0,false);

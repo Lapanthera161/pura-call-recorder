@@ -63,6 +63,10 @@ public final class SingleServer {
         if(android.os.Process.myUid()!=2000||args.length!=0)throw new SecurityException("Authorized ADB required");
         Looper.prepareMainLooper();
         Class<?> thread=Class.forName("android.app.ActivityThread");
+        // FIX: app_process skips the app startup path that registers the telephony service.
+        // On unsupported builds metadata remains optional. Preserve audio even without it.
+        try{thread.getMethod("initializeMainlineModules").invoke(null);}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError unavailable){}
         Object main=thread.getMethod("systemMain").invoke(null);
         Context sys=(Context)thread.getMethod("getSystemContext").invoke(main);
         shell=sys.createPackageContext("com.android.shell",0);

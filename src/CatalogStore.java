@@ -11,6 +11,28 @@ public final class CatalogStore {
     private static SharedPreferences prefs(Context app){
         return app.getSharedPreferences("pura_catalog_v1",Context.MODE_PRIVATE);
     }
+    // FIX: each successful recording has its own slot. Never associate by phone number.
+    // Bind to the first matching content hash when folder access is granted.
+    public static synchronized void rememberLine(Context app,String name,int line,long size){
+        if(!App.CATALOG||Tracks.parse(name)==null||size<=0)return;
+        SharedPreferences p=prefs(app);
+        if(p.contains(name))return;
+        if(!PhonePolicy.label(line).isEmpty())p.edit().putString("line/"+name,line+"|"+size).apply();
+        else p.edit().remove("line/"+name).apply();
+    }
+    static synchronized String line(Context app,String original,String hash){
+        SharedPreferences p=prefs(app);
+        if(hash==null||!hash.equals(p.getString(original,"")))return "";
+        String key="line/"+original, value=p.getString(key,"");
+        for(int i=1;i<=2;i++){
+            if(value.equals(i+"|"+hash))return PhonePolicy.label(i);
+            if(value.equals(i+"|"+hash.split(":",2)[0])){
+                p.edit().putString(key,i+"|"+hash).apply();
+                return PhonePolicy.label(i);
+            }
+        }
+        return "";
+    }
     static Uri uri(Uri tree,String name){
         if(!Catalog.safe(name))throw new IllegalArgumentException();
         return DocumentsContract.buildDocumentUriUsingTree(tree,Tracks.DIR+"/"+name);
@@ -57,6 +79,6 @@ public final class CatalogStore {
         app.getSharedPreferences("titles",Context.MODE_PRIVATE).edit().clear().apply();
     }
     static synchronized void forget(Context app,String original){
-        prefs(app).edit().remove(original).apply();
+        prefs(app).edit().remove(original).remove("line/"+original).apply();
     }
 }

@@ -21,6 +21,7 @@ public final class RecordingSettings extends Activity {
     private final Map<Mode,RadioButton> radios=new EnumMap<>(Mode.class);
     private Mode draft;
     private TextView hint;
+    private Switch sync;
     private LinearLayout selection,items;
     private Button apply;
     private App app;
@@ -68,6 +69,14 @@ public final class RecordingSettings extends Activity {
         s.action(selection,"Добавить номер",null,v->enter());
         items=s.box(false);selection.addView(items);
         s.note(body,"Режим изменится после сохранения. Чтобы остановить запись во время разговора, нажми «Запись».");
+        if("HUAWEI".equalsIgnoreCase(android.os.Build.MANUFACTURER)){
+            LinearLayout extra=s.card(body);
+            sync=new Switch(this);sync.setText("Синхронизация с «Вызовами»");
+            sync.setTextSize(16);sync.setTextColor(s.c.ink);sync.setSwitchPadding(dp(12));
+            sync.setMinHeight(dp(54));sync.setSaveEnabled(false);
+            sync.setOnClickListener(v->toggleSync());extra.addView(sync,-1,-2);
+            s.note(body,"Отдельный переключатель меняет подпись «Включено» или «Выключено» сразу для сохранённого режима. Готовность службы смотри в Pura.");
+        }
         apply=s.pill(root,"Сохранить",v->save());
     }
     @Override protected void onSaveInstanceState(Bundle state){
@@ -75,7 +84,22 @@ public final class RecordingSettings extends Activity {
         Bundle saved=new Bundle();list.forEach(saved::putString);state.putBundle("draftList",saved);
     }
     @Override public void onResume(){super.onResume();render();}
+    // FIX: direct user opt-in only. Never mirror an uncommitted radio selection.
+    private void toggleSync(){
+        boolean before=app.summary.opted();
+        sync.setChecked(before);
+        if(!app.permission()||app.attached||app.busy||app.call()){
+            app.notice("Нужна запущенная служба и завершённый звонок");return;
+        }
+        if(before){app.summary.change(false);sync.setChecked(app.summary.opted());return;}
+        new AlertDialog.Builder(this).setTitle("Обновлять подпись в «Вызовах»?")
+            .setMessage("Pura будет менять системную настройку автозаписи Huawei для сохранённого режима. Это может ограничить перевод во время звонка. Сам режим записи не изменится.\n\nВыключи синхронизацию до удаления Pura, чтобы вернуть исходное значение.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,w)->{
+                app.summary.change(true);sync.setChecked(app.summary.opted());
+            }).show();
+    }
     private void render(){
+        if(sync!=null)sync.setChecked(app.summary.opted());
         for(Mode m:Mode.values())radios.get(m).setChecked(m==draft);
         selection.setVisibility(draft==Mode.SELECTED?View.VISIBLE:View.GONE);
         String msg;
@@ -168,6 +192,10 @@ public final class RecordingSettings extends Activity {
     }
     private void commit(){
         if(!app.save(draft,list)){app.notice("Проверь настройки после завершения звонка.");return;}
+        if(app.summary.opted()){
+            if(!app.permission()){app.notice("Режим сохранён. Для обновления подписи запусти Pura Start.");finish();return;}
+            if(!app.summary.change(true)){finish();return;}
+        }
         app.notice("Сохранено · "+app.mode().label);finish();
     }
 }

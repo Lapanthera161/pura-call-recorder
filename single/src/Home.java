@@ -12,6 +12,7 @@ public class Home extends Activity {
     private PuraStyle s;
     private TextView state,stepText,subtitle,modeHint,settings,off,command;
     private Button connect;
+    private Updates updates;
     private int dp(int d){return s.dp(d);}
     private static final String LIBRARY="local.pura.OPEN_LIBRARY";
     private static final String LATEST="local.pura.OPEN_LATEST";
@@ -101,7 +102,7 @@ public class Home extends Activity {
         settings.setMinHeight(dp(44));settings.setPadding(0,dp(12),0,dp(2));
         modeHint=s.text(records,"",14,s.c.sub);modeHint.setPadding(dp(36),0,0,dp(12));
         modeHint.setOnClickListener(v->{if(settings.isEnabled())settings.performClick();});
-        s.note(l,"Файлы → Внутренняя память → Sounds → CallRecord. Имя файла может содержать номер телефона.");
+        s.note(l,"Файлы → Внутренняя память → Sounds → CallRecord. Папку создаёт служба при первой попытке записи. Имя файла может содержать номер.");
         LinearLayout help=s.card(l);
         s.action(help,"Диагностика","details",v->startActivity(new Intent(this,DiagnosticsActivity.class)));
         s.divider(help,36);
@@ -111,6 +112,13 @@ public class Home extends Activity {
             if(!App.self.attached&&!App.self.busy&&!App.self.call()){App.self.allow(false);update();}
         });
         off.setTextColor(s.c.danger);off.setCompoundDrawables(null,null,null,null);
+        // FIX: explain EMUI background control separately from activating the audio worker.
+        LinearLayout huawei=s.card(l);
+        s.action(huawei,"Автозапуск и энергосбережение","tune",v->powerHelp());
+        s.divider(huawei,36);
+        s.action(huawei,"Кнопка в «Диктофоне»","history",v->recorderHelp());
+        s.divider(huawei,36);
+        updates=new Updates(this,s,huawei);
         s.note(l,"После перезагрузки запусти Pura Start на доверенном компьютере через USB. Затем кабель можно отсоединить.");
         TextView version=s.note(l,"Pura Запись  "+Session.NAME);version.setGravity(Gravity.CENTER);
         shortcut();
@@ -118,6 +126,22 @@ public class Home extends Activity {
     }
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
     static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f \"$p\" || exit 1; CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'";
+    private void powerHelp(){
+        new android.app.AlertDialog.Builder(this).setTitle("Ручное управление запуском")
+            .setMessage("1. Открой Настройки → Приложения → Диспетчер запуска. Если пункта нет, найди «Запуск приложений» в поиске настроек.\n\n2. Найди Pura Запись и выключи автоматическое управление только для неё.\n\n3. В ручном управлении включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме». Подтверди выбор.\n\nЭто помогает сохранить связь в фоне. После перезагрузки снова запусти Pura Start через USB.")
+            .setNegativeButton("Закрыть",null).setPositiveButton("Открыть настройки",(d,w)->{
+                try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
+                catch(RuntimeException e){App.self.notice("Открой системные настройки вручную");}
+            }).show();
+    }
+    private void recorderHelp(){
+        new android.app.AlertDialog.Builder(this).setTitle("Кнопка в «Диктофоне»")
+            .setMessage("Необязательно. На пустом экране «Вызовы» появится кнопка «Закрыть и открыть в Pura». Одним нажатием ты закроешь пустое окно стрелкой «Назад» и откроешь свои записи без воспроизведения. Пока играет звук, кнопка недоступна.\n\nДля этого нужно вручную включить «Pura · Кнопка в Диктофоне» в специальных возможностях. Система даёт службе доступ к интерфейсу. Pura проверяет только структуру экрана диктофона, не читает текст и не выполняет жестов.\n\nОтключить можно там же. Если система ограничивает доступ, используй плитку в шторке.")
+            .setNegativeButton("Закрыть",null).setPositiveButton("Спец. возможности",(d,w)->{
+                try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
+                catch(RuntimeException e){App.self.notice("Открой специальные возможности в настройках");}
+            }).show();
+    }
     void instructions(){
         TextView t=new TextView(this);t.setTextIsSelectable(true);
         t.setPadding(dp(22),dp(10),dp(22),0);
@@ -153,9 +177,9 @@ public class Home extends Activity {
         off.setEnabled(idle);connect.setEnabled(idle);
     }
     private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};
-    @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();}
+    @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();updates.onResume();}
     @Override protected void onPause(){state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
-        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic);
+        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic+" updates="+Updates.status());
     }
 }

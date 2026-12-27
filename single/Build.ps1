@@ -13,10 +13,10 @@ Assert-SingleStep 'dependencies'
 $d='work\single-'+[guid]::NewGuid().ToString('N').Substring(0,8)
 New-Item -ItemType Directory -Path "$d\out" | Out-Null
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
-$java+=@('Logic','Tracks','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
+$java+=@('PhonePolicy','PhoneBridge','Logic','Tracks','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\DiagnosticsTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\DiagnosticsTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
 Assert-SingleStep 'compile tests'
 java -cp "$d;$d\out" local.pura.SessionTest
 Assert-SingleStep 'session'
@@ -30,6 +30,10 @@ java -cp "$d;$d\out" local.pura.JournalTest
 Assert-SingleStep 'journal'
 java -cp "$d;$d\out" local.pura.DiagnosticsTest
 Assert-SingleStep 'service diagnostics'
+java -cp "$d;$d\out" local.pura.PhonePolicyTest
+Assert-SingleStep 'SIM and Huawei settings'
+java -cp "$d;$d\out" local.pura.ReleasePolicyTest
+Assert-SingleStep 'update check'
 $files=@(Get-ChildItem -LiteralPath "$d\out" -Recurse -Filter '*.class').FullName
 & "$bin\d8.bat" --min-api 33 --lib $jar --output $d $files lib\aidl.jar
 Assert-SingleStep 'dex'
@@ -42,7 +46,7 @@ Push-Location $d
 try{& "$bin\aapt.exe" add unsigned.apk classes.dex Shizuku-API-MIT.txt;Assert-SingleStep 'add'}finally{Pop-Location}
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-1.5.1.apk'
+$apk='work\Pura-1.6.0.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -51,7 +55,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-1.5.1-unsigned.apk'
+    $apk='work\Pura-1.6.0-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

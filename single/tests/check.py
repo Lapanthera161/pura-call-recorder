@@ -25,9 +25,39 @@ for night in (False,True):
         x,y=sorted([colors[fg],colors[bg]])
         assert (y+.05)/(x+.05)>=4.5,(fg,bg)
 assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(encoding="utf-8")
-# // TEST: only optional local contact lookup, no call log or network access.
-assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS']
+# // TEST: only optional local contact lookup and GitHub update check.
+assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.INTERNET']
+updates=(p/'src/Updates.java').read_text(encoding="utf-8")
+assert 'getBoolean("daily",false)' in updates and 'setInstanceFollowRedirects(false)' in updates
+assert 'api.github.com/repos/' in updates and 'Lapanthera161/pura-call-recorder' in updates
+assert not any(k in updates for k in ('getPhone','getDeviceId','getSubscriberId','getFilesDir','getContentResolver','getOutputStream','getExternalStorageDirectory'))
+assert not any('openConnection(' in f.read_text(encoding='utf-8') for f in (p/'src').glob('*.java') if f.name!='Updates.java')
 assert not m.findall('queries')
+# // TEST: opt-in shortcut restricted to Huawei Recorder, no interaction with other apps.
+service=app.find("service[@"+a+"name='local.pura.RecorderButton']")
+assert service.get(a+'permission')=='android.permission.BIND_ACCESSIBILITY_SERVICE'
+config=ET.parse(p.parent/'res/xml/pura_recorder_access.xml').getroot()
+assert config.get(a+'packageNames')=='com.huawei.soundrecorder'
+assert config.get(a+'canPerformGestures')=='false'
+button=(p/'src/RecorderButton.java').read_text(encoding="utf-8")
+assert all(key not in button for key in ('getText(','getContentDescription(','dispatchGesture(','performGlobalAction('))
+# // TEST: a tap must dismiss the empty Huawei task before opening Player, never during playback.
+assert 'button.setOnClickListener(v->closeAndOpen())' in button
+assert button.count('closeAndOpen()')==2 and button.count('performAction(')==1
+tap=button.split('private void closeAndOpen(){',1)[1].split('\n    }',1)[0]
+assert tap.index('eligible(')<tap.index('PhonePolicy.close(')<tap.index('arrow.performAction(AccessibilityNodeInfo.ACTION_CLICK)')<tap.index('ui.postDelayed(open')
+assert button.count('startActivity(')==1 and 'isMusicActive()' in button
+assert 'Закрыть и открыть в Pura' in button
+assert 'Диспетчер запуска' in (p/'src/Home.java').read_text(encoding="utf-8")
+assert 'getBoolean("on",false)' in (p/'src/HuaweiSync.java').read_text(encoding="utf-8")
+# // TEST: a standalone app_process has no TelephonyServiceManager by default.
+server=(p/'src/SingleServer.java').read_text(encoding="utf-8")
+assert server.index('initializeMainlineModules')<server.index('thread.getMethod("systemMain")')
+bridge=(p.parent/'src/PhoneBridge.java').read_text(encoding="utf-8")
+assert 'getCallStateForSubscription' in bridge and 'getActiveSubscriptionInfoList' in bridge
+assert 'getContentProviderExternal' in bridge and 'removeContentProviderExternal' in bridge
+assert 'enable_record_auto_key' in bridge and 'getContentResolver()' not in bridge
+assert 'getViewIdResourceName()' in button and 'call_record_list_fragment_id' in button
 # // TEST: only the app can view the local event history.
 assert app.find("activity[@"+a+"name='local.pura.DiagnosticsActivity']").get(a+'exported')=='false'
 assert not any(k in (p/'src/ServiceJournal.java').read_text(encoding="utf-8") for k in ('getLine1Number','getSubscriberId','Log.','getSerial('))
@@ -49,7 +79,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1501' and m.get(a+'versionName')=='1.5.1'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1600' and m.get(a+'versionName')=='1.6.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -70,15 +100,15 @@ if len(sys.argv)>1:
             assert t in dex,t
         assert b'moe.shizuku.privileged.api' not in dex
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
-    assert all(t not in xml for t in ('READ_CALL_LOG','INTERNET','sharedUserId','android:debuggable','ShizukuProvider'))
+    assert all(t not in xml for t in ('READ_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x5dd' in xml and '1.5.1' in xml
-    assert xml.count('E: uses-permission')==1 and 'android.permission.READ_CONTACTS' in xml
+    assert '0x640' in xml and '1.6.0' in xml
+    assert xml.count('E: uses-permission')==2 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex
     assert b'local/pura/JournalTile;' in dex and 'android.permission.BIND_QUICK_SETTINGS_TILE' in xml
     assert b'local/pura/RecordingRules;' in dex and b'local/pura/RecordingSettings;' in dex
-    assert xml.count('E: provider')==1 and xml.count('E: service')==2
-print('PASS: standalone manifest, narrow bridge, no network/manager, private player')
+    assert xml.count('E: provider')==1 and xml.count('E: service')==3
+print('PASS: standalone manifest, narrow bridge, fixed update URL, no manager, private player')

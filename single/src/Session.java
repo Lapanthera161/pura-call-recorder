@@ -2,8 +2,8 @@ package local.pura;
 // FIX: only accept the specific embedded service started by the device owner through ADB.
 final class Session {
     static final String PKG="com.huawei.phone.recorder", AUTH=PKG+".single";
-    static final int VERSION=1501;
-    static final String NAME="1.5.1";
+    static final int VERSION=1600;
+    static final String NAME="1.6.0";
     // FIX: EMUI requests this decision on answer. A positive reply never starts audio itself.
     static boolean autoRecord(boolean all,boolean ready,boolean attached,boolean busy){
         return all && ready && attached && !busy;

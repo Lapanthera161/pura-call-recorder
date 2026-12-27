@@ -19,6 +19,7 @@ public final class App extends Application {
     public final Handler handler=new Handler(Looper.getMainLooper());
     private volatile boolean enabled;
     ServiceJournal journal;
+    HuaweiSync summary;
     // FIX: only phone numbers explicitly picked by the user persist. No log of queried callers.
     private volatile Mode mode=Mode.MANUAL;
     private volatile Map<String,String> selected=Collections.emptyMap();
@@ -114,6 +115,7 @@ public final class App extends Application {
     // FIX: a durable preference records consent only. It never indicates a live service.
     synchronized void allow(boolean ok){
         if(busy||attached||call())return;
+        if(!ok&&summary.opted())summary.change(false);
         enabled=ok;
         journal.observe(ok,false,false,false);
         if(!ok)save(Mode.MANUAL,selected);
@@ -139,6 +141,7 @@ public final class App extends Application {
         },0);
         engine=b;
         journal.observe(enabled,true,true,true);
+        handler.post(summary::refresh);
     }
     // FIX: discovery belongs to the live server. Never start shell or networking from a UI event.
     public synchronized void connect(){
@@ -151,6 +154,7 @@ public final class App extends Application {
         super.onCreate();self=this;
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
         journal=new ServiceJournal(this,enabled);
+        summary=new HuaweiSync(this);
         SharedPreferences p=getSharedPreferences("single",0);
         mode=enabled?restore(p.getString("mode",null),p.getBoolean("auto_all",false)):Mode.MANUAL;
         try{
