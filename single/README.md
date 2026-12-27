@@ -40,7 +40,7 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 
 ## Карта варианта
 
-Проверка для C636 касается только [Pura Start](../windows/PuraStart.cs) и [тестов Windows](../windows/StartTest.cs). При новом запуске помощник проверяет доступность отдельного сеанса, затем выбирает `setsid` или прежний `nohup`. Ручная команда в APK 1.6.0 и поставляемый с релизом помощник остаются прежними. [Порядок проверки на телефоне](../TEST.md#что-проверить-на-c636).
+В [Pura Start USB test.2](../windows/PuraStart.cs) класс `Activation` проверяет APK, показывает выбор `setsid` или `nohup` и пропускает запуск при живой службе. Класс `UsbCheck` сравнивает два снимка после возврата USB. Кнопка сравнения в `MainWindow` только читает состояние. [Тесты Windows](../windows/StartTest.cs) и [проверка на телефоне](../TEST.md#проверка-usb-на-телефоне). Команда внутри APK и стабильный Pura Start 1.6.0 остались прежними.
 
 - [PuraColors](../src/PuraColors.java) загружает [светлую](../res/values/pura_theme.xml) или [тёмную](../res/values-night/pura_theme.xml) палитру Android при создании каждого окна. [Проверка](tests/check.py) контролирует контраст и цвета системных значков.
 
