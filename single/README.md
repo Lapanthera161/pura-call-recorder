@@ -40,7 +40,7 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 
 ## Карта варианта
 
-В [Pura Start USB test.2](../windows/PuraStart.cs) класс `Activation` проверяет APK, показывает выбор `setsid` или `nohup` и пропускает запуск при живой службе. Класс `UsbCheck` сравнивает два снимка после возврата USB. Кнопка сравнения в `MainWindow` только читает состояние. [Тесты Windows](../windows/StartTest.cs) и [проверка на телефоне](../TEST.md#проверка-usb-на-телефоне). Команда внутри APK и стабильный Pura Start 1.6.0 остались прежними.
+В [Pura Start USB test.3](../windows/PuraStart.cs) класс `Activation` проверяет APK, показывает выбор `setsid` или `nohup` и пропускает запуск при живой службе. При подтверждённой связи `UsbCheck.BeginProbe` добавляет контрольный процесс `sleep 180` в отдельном сеансе. `UsbCheck.CompareProbe` читает его состояние по проверенному PID. `Sample.ControlStatus` сверяет время запуска и учитывает срок проверки. Кнопка сравнения в `MainWindow` только читает состояние. [Тесты Windows](../windows/StartTest.cs) и [проверка на телефоне](../TEST.md#проверка-usb-на-телефоне). Команда внутри APK и стабильный Pura Start 1.6.0 остались прежними.
 
 - [PuraColors](../src/PuraColors.java) загружает [светлую](../res/values/pura_theme.xml) или [тёмную](../res/values-night/pura_theme.xml) палитру Android при создании каждого окна. [Проверка](tests/check.py) контролирует контраст и цвета системных значков.
 

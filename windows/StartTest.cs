@@ -14,7 +14,7 @@ class StartTest {
             if(command=="get-state") return transport;
             if(command==Activation.Hash) return hash;
             if(command==Activation.Status) return count>0 ? after : first;
-            if(command==UsbCheck.Probe)return Probe("400 400 400 955", "77 10 10 12");
+            if(command==(success?UsbCheck.BeginProbe:UsbCheck.Probe))return Probe("400 400 400 955", "77 10 10 12");
             if(command==Activation.Start(hash)) { count++; return ""; }
             throw new Exception("Unexpected action");
         },delegate(int ms){});
@@ -50,7 +50,7 @@ class StartTest {
             if(command=="get-state")return "device";
             if(command==Activation.Hash)return Activation.Previous;
             if(command==Activation.Status)return State(true,comparing?live:starts!=0,false);
-            if(command==UsbCheck.Probe)return comparing?after:before;
+            if(command==(comparing?UsbCheck.Probe:UsbCheck.BeginProbe))return comparing?after:before;
             if(command.StartsWith("{ logcat ")){
                 Check(comparing && command.Contains("1786000000.159") && command.Contains("pid=400"));
                 Check(command.Contains("daemon=77"));
@@ -101,7 +101,7 @@ class StartTest {
             if(command=="get-state")return device;
             if(command==Activation.Hash)return hash;
             if(command==Activation.Status)return State(true,true,false);
-            if(command==UsbCheck.Probe)return probe;
+            if(command==UsbCheck.Probe || command==UsbCheck.BeginProbe)return probe;
             throw new Exception("No launch allowed");
         },ms=>{});
         Check(existing.Run()==Activation.Ready && existing.Report.Contains("пропущен") && !existing.Report.Contains("PRIVATE"));
@@ -119,7 +119,71 @@ class StartTest {
         Check(!UsbCheck.Probe.Contains("settings put") && !UsbCheck.Probe.Contains("kill ") && !UsbCheck.Probe.Contains("tcpip"));
         Console.WriteLine("PASS: runner, detached session, process loss, reconnection, reboot, PID reuse and redaction");
     }
+    // TEST: a common cgroup alone proves nothing. Distinguish shared loss, PID
+    // reuse, timeouts, denied reads and a surviving independent control.
+    static void ControlTests(){
+        const string extra="\nfirmware=SCA-L49 16.0.0.153(C10E6R2P3)\nsdk=36\nadb=1\ninit=running\nconfigfs=1\nconfig=hisuite,mtp,mass_storage,adb,hdb\n";
+        string before=Probe("400 400 400 955","77 10 10 12")+extra+
+            "up=1000\ncontrol=333 333 333 999\ncontrolgroup=same";
+        string dead=Probe("none","91 11 11 78")+extra+"up=1031\ncontrol=none";
+        string alive=dead.Replace("control=none","control=333 333 333 999");
+        int starts=0,comparisons=0;
+        string response=dead;
+        var activation=new Activation(c=>{
+            if(c=="get-state")return "device";
+            if(c==Activation.Hash)return Activation.Preview;
+            if(c==Activation.Status)return State(true,true,false);
+            if(c==UsbCheck.BeginProbe){starts++;return before;}
+            if(c==UsbCheck.CompareProbe("333")){comparisons++;return response;}
+            if(c.StartsWith("{ logcat "))return "scan-ok";
+            throw new Exception("Unexpected action during diagnostic");
+        },ms=>{});
+        Check(activation.Run()==Activation.Ready && activation.CanCompare);
+        Check(activation.Report.Contains("test.3") && activation.Report.Contains("16.0.0.153(C10E6R2P3)") &&
+            activation.Report.Contains("API 36") && activation.Report.Contains("ADB=1") && activation.Report.Contains("MTP") &&
+            activation.Report.Contains("контроль в группе adbd") && !activation.Report.Contains("999"));
+        activation.Compare();
+        Check(activation.Report.Contains("Через 31 с") && activation.Report.Contains("контроль исчез") && activation.Report.Contains("adbd: перезапущен"));
+        response=alive;
+        activation.Compare();
+        Check(activation.Report.Contains("контроль сохранился"));
+        response=alive.Replace("333 333 333 999","333 333 333 1111");
+        activation.Compare();
+        Check(activation.Report.Contains("PID занят другим процессом"));
+        response=dead.Replace("up=1031","up=1181");
+        activation.Compare();
+        Check(activation.Report.Contains("срок проверки истёк") && !activation.Report.Contains("контроль исчез"));
+        response=dead.Replace("up=1031","up=999");
+        activation.Compare();
+        Check(activation.Report.Contains("контроль не проверен") && !activation.Report.Contains("Через -"));
+        response=dead.Replace("control=none","control=unknown").Replace("mtp,adb","private,adb")
+            .Replace("adb=1","adb=PRIVATE").Replace("init=running","init=PRIVATE");
+        activation.Compare();
+        Check(!activation.Report.Contains("PRIVATE") && !activation.Report.Contains("private") &&
+            activation.Report.Contains("контроль не проверен") && comparisons==6 && starts==1);
+        foreach(string value in new[]{"","-1","1; id","22\n","0","9999999999"}){
+            try{UsbCheck.CompareProbe(value);throw new Exception("unsafe control PID");}
+            catch(System.IO.InvalidDataException){}
+        }
+        Check(UsbCheck.BeginProbe.Contains("/system/bin/sleep 180") && !UsbCheck.CompareProbe("333").Contains("sleep 180"));
+        foreach(string cmd in new[]{UsbCheck.BeginProbe,UsbCheck.CompareProbe("333")})
+            foreach(string disallowed in new[]{"kill ","settings put","tcpip","logcat -c","setprop ","app_process","/sdcard","getprop ro.serialno"})
+                Check(!cmd.Contains(disallowed));
+        var bad=new UsbCheck();
+        bad.Begin(c=>before.Replace("333 333 333 999","333;id").Replace("SCA-L49 16.0.0.153(C10E6R2P3)","PRIVATE_89001234567"),Activation.Preview,"есть",null);
+        bad.Compare(c=>{Check(c==UsbCheck.Probe);return before;},"есть");
+        Check(!bad.Report.Contains("PRIVATE") && bad.Report.Contains("контроль не запущен"));
+        var partial=new UsbCheck();
+        partial.Begin(c=>before,Activation.Preview,"есть",null);
+        partial.Compare(c=>dead.Replace("up=1031","up=invalid"),"нет");
+        Check(partial.Report.Contains("контроль не проверен") && !partial.Report.Contains("контроль исчез"));
+        // TEST: a failed handshake must never launch a diagnostic process.
+        partial.Begin(c=>{Check(c==UsbCheck.Probe);return "";},Activation.Preview,"нет",null);
+        Check(!partial.CanCompare);
+        Console.WriteLine("PASS: firmware and USB allowlists, independent control, expiry, partial reads and safe repeat comparison");
+    }
     public static void Main(){
+        ControlTests();
         Diagnostics();
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.

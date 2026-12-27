@@ -86,8 +86,14 @@ internal sealed class Activation {
 
 // FIX: only compare fixed process names and typed fields. No raw device data in the report.
 internal sealed class UsbCheck {
+    // FIX: sample the active and configured USB functions separately. Only
+    // fixed properties are read. Never request the full property list.
     public const string Probe=
         "echo boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null); echo time=$(date +%s.%3N); "+
+        "echo up=$(cut -d. -f1 /proc/uptime); echo firmware=\"$(getprop ro.build.display.id)\"; "+
+        "echo sdk=$(getprop ro.build.version.sdk); echo init=$(getprop init.svc.adbd); "+
+        "echo config=$(getprop sys.usb.config); echo configfs=$(getprop sys.usb.configfs); "+
+        "echo defaultusb=$(getprop persist.sys.usb.config); echo adb=$(settings get global adb_enabled 2>/dev/null); "+
         "echo usb=$(getprop sys.usb.state); echo charge=$(settings get global allow_charging_adb 2>/dev/null); "+
         "procs=$(ps -A -o NAME,PID 2>/dev/null | awk '$1==\"pura_single\" || $1==\"adbd\" || $1==\"com.huawei.phone.recorder\"') || procs=''; "+
         "sample() { ids=$(echo \"$procs\" | awk -v n=\"$2\" '$1==n {print $2}'); "+
@@ -102,6 +108,24 @@ internal sealed class UsbCheck {
         "if test \"$worker_cg\" = \"$adb_cg\"; then echo cgroup=same; "+
         "case \"$adb_cg\" in */pid_$ids) echo adbgroup=1;; esac; "+
         "else echo cgroup=different; fi; fi";
+
+    // FIX: independent, short-lived, idle control. No phone files, network,
+    // signal handlers or recording. Keep the PID and start tick in memory.
+    const string ControlSample=
+        "if test -r /proc/$ctrl/stat; then "+
+        "echo control=$(awk '{if ($2==\"(sleep)\" && $3!=\"Z\") print $1,$5,$6,$22; else print \"other\"}' /proc/$ctrl/stat 2>/dev/null); "+
+        "ccg=$(grep '^0::/' /proc/$ctrl/cgroup 2>/dev/null); "+
+        "if test -n \"$ccg\" && test -n \"$adb_cg\"; then "+
+        "if test \"$ccg\" = \"$adb_cg\"; then echo controlgroup=same; else echo controlgroup=different; fi; fi; "+
+        "elif test ! -d /proc/$ctrl && test -r /proc/$$/stat; then echo control=none; else echo control=unknown; fi";
+    public const string BeginProbe=Probe+"; "+
+        "if test -x /system/bin/setsid && test -x /system/bin/sleep; then "+
+        "/system/bin/setsid /system/bin/sleep 180 </dev/null >/dev/null 2>&1 & ctrl=$!; "+
+        "sleep 0.1; "+ControlSample+"; fi";
+    public static string CompareProbe(string pid){
+        if(!Regex.IsMatch(pid,@"\A[1-9][0-9]{0,6}\z"))throw new InvalidDataException("Нет PID контрольного процесса.");
+        return Probe+"; ctrl="+pid+"; "+ControlSample;
+    }
 
     // Only the reason codes emitted by awk cross USB. No raw log lines are retained or copied.
     internal static string Filter(string pid,string since,string daemon){
@@ -125,6 +149,31 @@ internal sealed class UsbCheck {
     sealed class Sample {
         internal readonly string Boot,Time,Worker,Daemon,App,Usb,Charge,Group;
         internal readonly string DaemonGroup;
+        internal readonly string Firmware,Sdk,Config,DefaultUsb,Adb,Init,ConfigFs,Control,ControlGroup,Up;
+        internal string ControlPid {
+            get {
+                if(Control.IndexOf(' ')<=0)return "";
+                string[] f=Control.Split(' ');
+                return f[0]==f[1] && f[0]==f[2]?f[0]:"";
+            }
+        }
+        static string Value(string s){return s.Length==0?"н/д":s;}
+        // FIX: only known USB tokens reach the clipboard. An unfamiliar mode
+        // must not be described as "charge only" simply because MTP is absent.
+        static string Modes(string data,string key){
+            string value=Read(data,key,"[a-z0-9_]+(,[a-z0-9_]+)*");
+            if(value.Length==0 || value.Length>100)return "н/д";
+            string[] modes=value.Split(',');
+            for(int i=0;i<modes.Length;i++){
+                switch(modes[i]){
+                    case "mtp":case "ptp":case "adb":case "hdb":case "hisuite":case "mass_storage":
+                    case "midi":case "rndis":case "ncm":case "none":case "accessory":case "audio_source":
+                    case "charging":case "manufacture":modes[i]=modes[i].ToUpperInvariant();break;
+                    default:modes[i]="?";break;
+                }
+            }
+            return string.Join(",",modes);
+        }
         static string Read(string data,string key,string format){
             var matches=Regex.Matches(data,"^"+key+"=("+format+")\\r?$",RegexOptions.Multiline);
             return matches.Count==1 ? matches[0].Groups[1].Value : "";
@@ -136,9 +185,14 @@ internal sealed class UsbCheck {
             Worker=Read(data,"worker",tuple);
             Daemon=Read(data,"adbd",tuple);
             App=Read(data,"app",tuple);
-            string usb=Read(data,"usb","[a-z_]+(,[a-z_]+)*");
-            string[] modes=usb.Split(',');
-            Usb=Array.IndexOf(modes,"mtp")>=0?"MTP":Array.IndexOf(modes,"ptp")>=0?"PTP":usb=="adb"?"ADB":"другой / неизвестно";
+            Usb=Modes(data,"usb");Config=Modes(data,"config");DefaultUsb=Modes(data,"defaultusb");
+            Firmware=Value(Read(data,"firmware",@"(?:[A-Z]{2,5}-[A-Z0-9]{2,6} )?[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,4}(?:\(C[0-9]{1,4}(?:[ERP][0-9]{1,3}){0,3}\))?"));
+            Sdk=Value(Read(data,"sdk","[0-9]{2}"));
+            Init=Value(Read(data,"init","running|stopped|stopping|restarting"));
+            Adb=Value(Read(data,"adb","0|1"));ConfigFs=Value(Read(data,"configfs","0|1"));
+            Up=Read(data,"up","[0-9]{1,10}");
+            Control=Read(data,"control","other|"+tuple);
+            ControlGroup=Read(data,"controlgroup","same|different");
             string charge=Read(data,"charge","0|1");
             Charge=charge==""?"н/д":charge;
             string group=Read(data,"cgroup","same|different");
@@ -152,7 +206,22 @@ internal sealed class UsbCheck {
                 process="PID "+f[0]+", PGID "+f[1]+", SID "+f[2]+". Отдельный сеанс: "+
                     ((f[0]==f[1] && f[0]==f[2])?"да":"нет");
             }
-            return "Связь: "+link+". Служба: "+process+".\r\nUSB: "+Usb+", allow_charging_adb: "+Charge+". Cgroup с adbd: "+Group+".";
+            return "Связь: "+link+". Служба: "+process+".\r\nCgroup с adbd: "+Group+". USB: "+Usb+
+                ".\r\nКонфигурация: "+Config+". По умолчанию: "+DefaultUsb+".\r\nADB="+Adb+", allow_charging_adb: "+Charge+
+                ", configfs="+ConfigFs+", adbd="+Init+".";
+        }
+        internal string ControlStatus(Sample now){
+            long start,end;
+            bool timed=long.TryParse(Up,out start) & long.TryParse(now.Up,out end);
+            string prefix=timed && end>=start?"Через "+(end-start)+" с — ":"";
+            if(ControlPid=="")return prefix+"контроль не запущен или не подтверждён";
+            if(prefix=="")return "контроль не проверен";
+            // Reserve five seconds for clock granularity and command latency.
+            if(end-start>=175)return prefix+"срок проверки истёк, результат контроля неизвестен";
+            if(now.Control=="none")return prefix+"контроль исчез";
+            if(now.Control=="other")return prefix+"PID занят другим процессом или процесс завершён";
+            if(now.Control=="" || now.Control.Split(' ')[0]!=ControlPid)return prefix+"контроль не проверен";
+            return prefix+(Change(Control,now.Control)=="прежний"?"контроль сохранился":"PID занят другим процессом");
         }
     }
     static string Change(string a,string b){
@@ -167,8 +236,8 @@ internal sealed class UsbCheck {
     public string Hash {get;private set;}
     public string Report {get;private set;}
     public bool CanCompare {get{return first!=null && first.Boot!="";}}
-    static Sample Take(Func<string,string> adb){
-        try{return new Sample(adb(Probe));}
+    static Sample Take(Func<string,string> adb,string command){
+        try{return new Sample(adb(command));}
         catch(InvalidOperationException){return null;}
         catch(TimeoutException){return null;}
     }
@@ -177,9 +246,13 @@ internal sealed class UsbCheck {
         string version=hash==Activation.Release?"1.4.0":hash==Activation.Previous?"1.5.0":hash==Activation.Diagnostics?"1.5.1":"1.6.0";
         string runner=reply==null?"уже работала, запуск пропущен":
             reply=="PURA_RUNNER=setsid"?"setsid":reply=="PURA_RUNNER=nohup"?"nohup":"не подтверждён";
-        initial="Pura Start USB test.2 · APK "+version+"\r\nЗапуск: "+runner+".\r\n";
-        first=Take(adb);
+        initial="Pura Start USB test.3 · APK "+version+"\r\nЗапуск: "+runner+".\r\n";
+        first=Take(adb,link=="есть"?BeginProbe:Probe);
+        if(first!=null)initial+="Прошивка: "+first.Firmware+" · API "+first.Sdk+".\r\n";
         initial+="До. "+(first==null?"Снимок недоступен.":first.Describe(link));
+        if(first!=null)initial+="\r\nПервый замер: "+(first.ControlPid==""?"контроль не запущен или не подтверждён":
+            first.ControlGroup=="same"?"контроль в группе adbd":first.ControlGroup=="different"?
+            "контроль в другой группе":"контроль запущен, группа неизвестна")+".";
         if(!CanCompare)initial+="\r\nСравнение недоступно. Нет отметки загрузки Android.";
         Report=initial;
     }
@@ -200,7 +273,7 @@ internal sealed class UsbCheck {
         return result==""?"Причина не установлена. Совпадений в доступных событиях нет.":"Возможные признаки:"+result;
     }
     public void Compare(Func<string,string> adb,string link){
-        Sample now=Take(adb);
+        Sample now=Take(adb,first.ControlPid==""?Probe:CompareProbe(first.ControlPid));
         if(now==null || now.Boot=="")throw new InvalidOperationException("Не удалось проверить загрузку. Верни USB и повтори сравнение.");
         if(first.Boot!=now.Boot){
             Report=initial+"\r\nСравнение отменено. Это другая загрузка Android или другой телефон.";
@@ -214,7 +287,7 @@ internal sealed class UsbCheck {
         else if(delta=="прежний")result="процесс прежний, "+(link=="нет"?"связи нет":link=="есть"?"связь есть":"статус Pura: "+link);
         else result="процесс сменился. "+Reason(adb);
         Report=initial+"\r\nПосле. "+now.Describe(link)+"\r\nadbd: "+Change(first.Daemon,now.Daemon)+
-            ". Процесс Pura: "+Change(first.App,now.App)+".\r\nИтог: "+result;
+            ". Процесс Pura: "+Change(first.App,now.App)+".\r\nСравнение: "+first.ControlStatus(now)+".\r\nИтог: "+result;
     }
 }
 
@@ -266,7 +339,7 @@ internal sealed class MainWindow:Form {
     Activation session;
     bool running;
     public MainWindow(){
-        Text="Pura Start · Диагностика USB · test.2";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
+        Text="Pura Start · Диагностика USB · test.3";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new Size(596,456); AutoScroll=true;
@@ -308,7 +381,7 @@ internal sealed class MainWindow:Form {
             if(result==Activation.Ready){
                 title.Text=result;
                 status.Text=session.CanCompare?
-                    "Оставь окно и главный экран Pura открытыми. Отключи кабель на 30 секунд и посмотри статус на телефоне. Верни USB и нажми «Сравнить». Для теста звонить не нужно.":
+                    "Оставь оба окна открытыми. Отключи USB на 30 секунд и запомни статус Pura. Верни кабель и нажми «Сравнить» в течение двух минут. Звонить не нужно.":
                     "Служба на связи. Не удалось собрать все данные. Скопируй отчёт и при необходимости повтори проверку.";
                 return;
             }
