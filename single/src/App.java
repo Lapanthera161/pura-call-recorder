@@ -18,6 +18,7 @@ public final class App extends Application {
     public volatile String last="—";
     public final Handler handler=new Handler(Looper.getMainLooper());
     private volatile boolean enabled;
+    ServiceJournal journal;
     // FIX: only phone numbers explicitly picked by the user persist. No log of queried callers.
     private volatile Mode mode=Mode.MANUAL;
     private volatile Map<String,String> selected=Collections.emptyMap();
@@ -70,15 +71,38 @@ public final class App extends Application {
     }
     public boolean autoRecord(boolean bound,boolean pending,String number){
         Mode active=mode;
-        if(!Session.autoRecord(active!=Mode.MANUAL,permission(),bound,pending||busy))return false;
+        boolean ready=permission();
+        if(active!=Mode.MANUAL&&!ready&&!pending&&!busy)
+            journal.add(enabled?Diagnostics.Event.AUTO_OFFLINE:Diagnostics.Event.ACCESS_OFF);
+        if(!Session.autoRecord(active!=Mode.MANUAL,ready,bound,pending||busy))return false;
         Lookup lookup=active==Mode.OUTSIDE?outside(key(number)):Lookup.ERROR;
         return active==mode && attached && !busy && (active!=Mode.OUTSIDE||readable())
             && matches(active,number,selected.keySet(),lookup);
     }
     boolean enabled(){return enabled;}
+    // FIX: attribute observations to the same binder even during reconnection.
     public boolean permission(){
         IBinder b=engine;
-        return b!=null && Session.ready(enabled,b.isBinderAlive(),b.pingBinder());
+        boolean alive=b!=null&&b.isBinderAlive();
+        boolean ping=alive&&b.pingBinder();
+        synchronized(this){
+            if(b!=engine)return false;
+            journal.observe(enabled,b!=null,alive,ping);
+            return Session.ready(enabled,alive,ping);
+        }
+    }
+    public void recordingProblem(String result){
+        if("no-shizuku".equals(result)){
+            journal.add(enabled?Diagnostics.Event.MANUAL_OFFLINE:Diagnostics.Event.ACCESS_OFF);
+            notice(enabled?"Нет связи со службой. Открой Pura → Диагностика":"Открой Pura и разреши подключение службы");
+        }else if("no-active-call".equals(result)){
+            journal.add(Diagnostics.Event.INACTIVE);
+            notice("Нужен активный звонок по SIM");
+        }else{
+            Diagnostics.Event event=Diagnostics.problem(result);
+            journal.add(event);
+            notice(event.text);
+        }
     }
     public void notice(String msg){
         last=msg;
@@ -91,6 +115,7 @@ public final class App extends Application {
     synchronized void allow(boolean ok){
         if(busy||attached||call())return;
         enabled=ok;
+        journal.observe(ok,false,false,false);
         if(!ok)save(Mode.MANUAL,selected);
         getSharedPreferences("single",0).edit().putBoolean("allow",ok).apply();
         if(ok){connect();return;}
@@ -105,18 +130,27 @@ public final class App extends Application {
         if(!Session.accept(Binder.getCallingUid(),enabled,permission(),Session.VERSION)||b==null||!b.pingBinder())
             throw new SecurityException("Pura session unavailable");
         b.linkToDeath(()->{
-            synchronized(App.this){if(engine!=b)return;engine=null;}
+            synchronized(App.this){
+                if(engine!=b)return;
+                engine=null;
+                journal.observe(enabled,false,false,false);
+            }
             handler.post(this::connect);
         },0);
         engine=b;
+        journal.observe(enabled,true,true,true);
     }
     // FIX: discovery belongs to the live server. Never start shell or networking from a UI event.
     public synchronized void connect(){
-        if(engine!=null&&!engine.isBinderAlive())engine=null;
+        if(engine!=null&&!engine.isBinderAlive()){
+            engine=null;
+            journal.observe(enabled,false,false,false);
+        }
     }
     @Override public void onCreate(){
         super.onCreate();self=this;
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
+        journal=new ServiceJournal(this,enabled);
         SharedPreferences p=getSharedPreferences("single",0);
         mode=enabled?restore(p.getString("mode",null),p.getBoolean("auto_all",false)):Mode.MANUAL;
         try{

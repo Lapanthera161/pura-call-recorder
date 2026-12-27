@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1500" android:versionName="1.5.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="1501" android:versionName="1.5.1">
  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_CONTACTS"/>
  <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false" android:theme="@style/PuraTheme">
@@ -15,6 +15,7 @@
     <data android:mimeType="text/plain"/>
    </intent-filter>
   </activity>
+  <activity android:name="local.pura.DiagnosticsActivity" android:exported="false"/>
   <activity android:name="local.pura.Player" android:exported="false"/>
   <activity android:name="local.pura.RecordingSettings" android:exported="false" android:label="Настройки записи"/>
   <!-- FIX: the phone app explicitly launches this alias. Only privileged telephony may use it. -->

@@ -28,6 +28,9 @@ assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(
 # // TEST: only optional local contact lookup, no call log or network access.
 assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS']
 assert not m.findall('queries')
+# // TEST: only the app can view the local event history.
+assert app.find("activity[@"+a+"name='local.pura.DiagnosticsActivity']").get(a+'exported')=='false'
+assert not any(k in (p/'src/ServiceJournal.java').read_text(encoding="utf-8") for k in ('getLine1Number','getSubscriberId','Log.','getSerial('))
 # // TEST: Android ignores row-level direction without this application flag.
 assert app.get(a+'supportsRtl')=='true'
 # // TEST: entry points use a private player, Android protects the quick settings service.
@@ -46,7 +49,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1500' and m.get(a+'versionName')=='1.5.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1501' and m.get(a+'versionName')=='1.5.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -69,8 +72,9 @@ if len(sys.argv)>1:
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
     assert all(t not in xml for t in ('READ_CALL_LOG','INTERNET','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
+    assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x5dc' in xml and '1.5.0' in xml
+    assert '0x5dd' in xml and '1.5.1' in xml
     assert xml.count('E: uses-permission')==1 and 'android.permission.READ_CONTACTS' in xml
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex

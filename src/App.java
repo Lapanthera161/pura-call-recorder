@@ -12,6 +12,12 @@ public final class App extends Application {
     public volatile String diagnostic="";
     // FIX: the separate Shizuku build remains manual.
     public boolean autoRecord(boolean bound,boolean pending,String number){return false;}
+    // FIX: the companion build retains the previous prompts and has no standalone journal.
+    public void recordingProblem(String result){
+        if("no-shizuku".equals(result))notice("Проверь доступ в Pura Запись и нажми снова");
+        else if("no-active-call".equals(result))notice("Нужен активный звонок по SIM");
+        else notice(result.startsWith("silence")?"Нет звукового сигнала":"Сбой записи · "+result);
+    }
     public volatile IBinder engine;
     public volatile String state="Ожидание Shizuku";
     public final Handler handler=new Handler(Looper.getMainLooper());

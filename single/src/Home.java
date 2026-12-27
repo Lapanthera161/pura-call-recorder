@@ -103,6 +103,8 @@ public class Home extends Activity {
         modeHint.setOnClickListener(v->{if(settings.isEnabled())settings.performClick();});
         s.note(l,"Файлы → Внутренняя память → Sounds → CallRecord. Имя файла может содержать номер телефона.");
         LinearLayout help=s.card(l);
+        s.action(help,"Диагностика","details",v->startActivity(new Intent(this,DiagnosticsActivity.class)));
+        s.divider(help,36);
         s.action(help,"Добавить в шторку","tiles",v->addTile());
         command=s.action(help,"Команда запуска","usb",v->instructions());
         off=s.action(help,"Отключить службу",null,v->{
@@ -110,7 +112,7 @@ public class Home extends Activity {
         });
         off.setTextColor(s.c.danger);off.setCompoundDrawables(null,null,null,null);
         s.note(l,"После перезагрузки запусти Pura Start на доверенном компьютере через USB. Затем кабель можно отсоединить.");
-        TextView version=s.note(l,"Pura Запись  1.5.0");version.setGravity(Gravity.CENTER);
+        TextView version=s.note(l,"Pura Запись  "+Session.NAME);version.setGravity(Gravity.CENTER);
         shortcut();
         if(b==null)handleShortcut(getIntent());
     }
@@ -141,7 +143,7 @@ public class Home extends Activity {
         modeHint.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
         subtitle.setText((a.paused()?"Автозапись приостановлена":auto?"Автозапись включена":"Ручная запись")+(a.attached?" · Звонилка подключена":""));
         stepText.setText(live&&a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":live?(auto?"После ответа проверь таймер. Для остановки нажми «Запись».":"С согласия собеседника нажми «Запись» после ответа. Для остановки нажми ещё раз."):a.enabled()?
-            "Запусти службу по USB. Pura сама проверит связь.":"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
+            "Запусти Pura Start по USB. События связи смотри в разделе «Диагностика».":"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(a.enabled()?"Как запустить":"Разрешить подключение");
         command.setVisibility(live?android.view.View.VISIBLE:android.view.View.GONE);

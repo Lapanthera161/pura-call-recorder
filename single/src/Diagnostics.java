@@ -1,0 +1,141 @@
+package local.pura;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+// FIX: only predefined events and timestamps. No free-form error, call or device data.
+final class Diagnostics {
+    static final int LIMIT=48;
+    enum Event {
+        SETUP("Подключение ещё не разрешено"),
+        WAITING("Подключение разрешено. Ожидание Pura Start"),
+        CONNECTED("Служба подключена"),
+        RESTORED("Связь со службой восстановлена"),
+        REOPENED("Процесс Pura запущен заново. Проверяем связь"),
+        UPDATED("Обнаружено обновление Pura. Нужен новый запуск службы"),
+        REBOOT("Обнаружена перезагрузка телефона. Нужен новый запуск службы"),
+        DISABLED("Служба отключена в Pura"),
+        USB_ON("Появилось питание по USB"),
+        USB_OFF("Питание по USB больше не определяется"),
+        DIED("Связь потеряна. Процесс службы завершился",true),
+        NO_RESPONSE("Служба не ответила на проверку связи",true),
+        AUTO_OFFLINE("Автозапись не началась. Нет связи со службой",true),
+        MANUAL_OFFLINE("Кнопка «Запись» не сработала. Нет связи со службой",true),
+        ACCESS_OFF("Запись недоступна. Подключение отключено в Pura",true),
+        INACTIVE("Звонилка не подключена или нет активного разговора",true),
+        TRANSFER("Ошибка обмена со службой при записи",true),
+        FOLDER("Не удалось создать файл в Sounds/CallRecord",true),
+        AUDIO("Не удалось открыть звук разговора",true),
+        CAPTURE("Прервалось получение звука",true),
+        ENCODER("Ошибка кодирования звука",true),
+        SILENCE("Нет звукового сигнала. Файл не сохранён",true),
+        FINISH("Не удалось завершить сохранение файла",true),
+        OTHER("Ошибка записи. Этап не определён",true);
+        final String text;
+        final boolean problem;
+        Event(String text){this(text,false);}
+        Event(String text,boolean problem){this.text=text;this.problem=problem;}
+    }
+    static Event problem(String result){
+        if(result==null)return Event.OTHER;
+        if(result.startsWith("binder-")||result.equals("connection-lost"))return Event.TRANSFER;
+        if(result.startsWith("folder-"))return Event.FOLDER;
+        if(result.startsWith("audio-"))return Event.AUDIO;
+        if(result.startsWith("capture-"))return Event.CAPTURE;
+        if(result.startsWith("encoder-"))return Event.ENCODER;
+        if(result.startsWith("silence-"))return Event.SILENCE;
+        if(result.startsWith("finish-"))return Event.FINISH;
+        return Event.OTHER;
+    }
+    static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("dd.MM.yyyy  HH:mm:ss",Locale.ROOT);
+    static final class Entry {
+        final long time;
+        final Event event;
+        Entry(long t,Event e){time=t;event=e;}
+        String stamp(){return CLOCK.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
+    }
+    private final List<Entry> entries=new ArrayList<>();
+    private int boot=-1,version=-1;
+    private boolean wasLive;
+    private enum State { OFF, WAIT, READY, LOST, FAILED }
+    private State state;
+    private boolean returning;
+    private int revision;
+    Diagnostics(String saved){
+        if(saved==null||saved.length()>8192)return;
+        String[] lines=saved.split("\n");
+        if(lines.length==0)return;
+        String[] header=lines[0].split(",");
+        if(header.length!=3)return;
+        try{
+            boot=Integer.parseInt(header[0]);version=Integer.parseInt(header[1]);wasLive="1".equals(header[2]);
+        }catch(NumberFormatException e){boot=version=-1;return;}
+        for(int i=1;i<lines.length;i++){
+            int sep=lines[i].indexOf('|');
+            if(sep<=0)continue;
+            try{
+                long t=Long.parseLong(lines[i].substring(0,sep));
+                if(t>0&&t<253402300800000L)add(t,Event.valueOf(lines[i].substring(sep+1)));
+            }catch(IllegalArgumentException ignored){}
+        }
+    }
+    void start(long t,int newBoot,int newVersion,boolean enabled){
+        boolean changedBoot=newBoot>=0&&boot>=0&&boot!=newBoot;
+        boolean updated=version>0&&version!=newVersion;
+        returning=wasLive&&enabled;
+        state=enabled?State.WAIT:State.OFF;
+        if(changedBoot&&enabled)add(t,Event.REBOOT);
+        if(updated&&enabled)add(t,Event.UPDATED);
+        if(!changedBoot&&!updated&&returning)add(t,Event.REOPENED);
+        if(version<0)add(t,enabled?Event.WAITING:Event.SETUP);
+        boot=newBoot;version=newVersion;wasLive=false;
+    }
+    // FIX: a missing binder at process startup is not evidence that the worker died.
+    void observe(long t,boolean enabled,boolean present,boolean alive,boolean ping){
+        if(!enabled){
+            if(state!=State.OFF)add(t,Event.DISABLED);
+            state=State.OFF;wasLive=false;returning=false;
+        }else if(present&&alive&&ping){
+            if(state!=State.READY)add(t,returning?Event.RESTORED:Event.CONNECTED);
+            state=State.READY;wasLive=returning=true;
+        }else if(present&&alive){
+            if(state!=State.FAILED)add(t,Event.NO_RESPONSE);
+            state=State.FAILED;wasLive=false;returning=true;
+        }else if(state==State.READY||state==State.FAILED){
+            add(t,Event.DIED);state=State.LOST;wasLive=false;returning=true;
+        }else if(state==State.OFF){
+            add(t,Event.WAITING);state=State.WAIT;
+        }
+    }
+    void add(long t,Event e){
+        if(entries.size()==LIMIT)entries.remove(0);
+        entries.add(new Entry(t,e));revision++;
+    }
+    int revision(){return revision;}
+    int size(){return entries.size();}
+    Event last(){return entries.isEmpty()?null:entries.get(size()-1).event;}
+    Entry failure(){
+        for(int i=size()-1;i>=0;i--)if(entries.get(i).event.problem)return entries.get(i);
+        return null;
+    }
+    List<Entry> newest(){
+        List<Entry> result=new ArrayList<>(entries);
+        java.util.Collections.reverse(result);
+        return result;
+    }
+    String encode(){
+        StringBuilder b=new StringBuilder().append(boot).append(',').append(version).append(',').append(wasLive?1:0);
+        for(Entry x:entries)b.append('\n').append(x.time).append('|').append(x.event.name());
+        return b.toString();
+    }
+    String report(){
+        StringBuilder b=new StringBuilder();
+        for(Entry x:newest())b.append(x.stamp()).append("  ").append(x.event.text).append('\n');
+        return b.toString();
+    }
+    void clear(){entries.clear();revision++;}
+}

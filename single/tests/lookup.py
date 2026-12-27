@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as d:
     <application android:name="local.pura.App" android:allowBackup="false">
     <activity android:name="local.pura.LookupTest" android:exported="true"/>
     </application></manifest>""")
-    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','App')]
+    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','App','Diagnostics','ServiceJournal')]
     java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic')]
     run('javac','--release','11','-encoding','UTF-8','-d',w,'-cp',jar,*java,src/'tests'/'LookupTest.java')
     run(bt/'d8.bat','--min-api','33','--lib',jar,'--output',w,*w.rglob('*.class'))

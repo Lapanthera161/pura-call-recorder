@@ -12,13 +12,15 @@ using System.Drawing;
 
 internal sealed class Activation {
     public const string Release="950aa6c9621da8540454cc994e18ca446f4f1f8005169789b917b4accf2dfa75";
+    // FIX: keep the previous official APK pinned when adding the diagnostic build.
+    public const string Previous="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702";
     public const string Preview="PREVIEW_DIGEST";
     public const string Ready="Готово к записи";
     public const string Hash="test $(am get-current-user) = 0 && pm path --user 0 com.huawei.phone.recorder | cut -c9- | xargs sha256sum | cut -c1-64";
     public const string Status="dumpsys activity com.huawei.phone.recorder/local.pura.Home | grep -Eo 'PuraSingle enabled=[^ ]+ live=[^ ]+ recording=[^ ]+' | sort -u";
     const string Home="am start -W --user 0 -n com.huawei.phone.recorder/local.pura.Home";
     public static string Start(string hash) {
-        if(hash!=Release && hash!=Preview)throw new InvalidOperationException();
+        if(hash!=Release && hash!=Previous && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
             "CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
@@ -31,7 +33,7 @@ internal sealed class Activation {
     public string Run(){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
-        if(hash!=Release && hash!=Preview)return "Нужна проверенная Pura 1.4.0 или 1.5.0 в основном профиле. Установка и права не изменены.";
+        if(hash!=Release && hash!=Previous && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0 или 1.5.1 в основном профиле. Установка и права не изменены.";
         string status=adb(Status);
         if(status==""){
             adb(Home);

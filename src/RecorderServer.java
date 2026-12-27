@@ -78,11 +78,11 @@ public final class RecorderServer extends Service {
         lastPress=now;
         if(pending){end();return;}
         if(!bound||closing||adapter==null||!adapter.isBinderAlive()||!app.call()){
-            stage="no-active-call";app.notice("Нужен активный звонок по SIM");return;
+            stage="no-active-call";app.recordingProblem(stage);return;
         }
         if(!app.permission()||app.engine==null){
             stage="no-shizuku";app.handler.post(app::connect);
-            app.notice("Проверь доступ в Pura Запись и нажми снова");return;
+            app.recordingProblem(stage);return;
         }
         scan="none";time="";stopping=false;pending=true;
         request(1,number);
@@ -134,7 +134,7 @@ public final class RecorderServer extends Service {
         pending=false;stopping=false;stage=result;app.busy=false;
         if(recording){recording=false;notifyUI(2,null);notifyUI(3,null);}
         app.getSharedPreferences("test",0).edit().putString("stage",stage).putInt("ticks",callbacks).apply();
-        if(!"saved".equals(result))app.notice(result.startsWith("silence")?"Нет звукового сигнала":"Сбой записи · "+result);
+        if(!"saved".equals(result))app.recordingProblem(result);
     }
     boolean notifyUI(int what,String value){
         Parcel in=Parcel.obtain(),out=Parcel.obtain();

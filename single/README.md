@@ -1,8 +1,8 @@
-# Pura 1.5.0 · один APK
+# Pura 1.5.1 · один APK
 
 После обновления Pura, перезагрузки телефона или остановки встроенной службы запусти её с доверенного компьютера по USB. После активации кабель и Wi-Fi для записи не нужны. [Результаты проверок](../TEST.md).
 
-[Подписанный APK 1.5.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/Pura-1.5.0.apk) · [Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.0/PuraStart-1.5.0-Windows-x64.zip) · [Первая настройка](../README.md#первая-настройка-телефона). Для Windows распакуй Platform Tools 37.0.1 рядом с PuraStart.exe. [Сборка помощника](../windows/Build.ps1) и [проверки запуска](../windows/StartTest.cs) находятся в папке `windows`.
+[Подписанный APK 1.5.1](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.1/Pura-1.5.1.apk) · [Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.1/PuraStart-1.5.1-Windows-x64.zip) · [Первая настройка](../README.md#первая-настройка-телефона). Для Windows распакуй Platform Tools 37.0.1 рядом с PuraStart.exe. [Сборка помощника](../windows/Build.ps1) и [проверки запуска](../windows/StartTest.cs) находятся в папке `windows`.
 
 ## Режимы записи
 
@@ -54,7 +54,8 @@ adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d:
 - [Bridge](src/Bridge.java), [Session](src/Session.java) и [App](src/App.java) проверяют UID вызывающего процесса, разрешение владельца и живую связь Binder. Сервер отслеживает завершение клиента и восстанавливает подключение при следующем открытии Pura. Удаление либо обновление APK завершает старый сервер при очередной проверке. После загрузки Android у этой сборки нет обработчика для запуска с правами shell.
 - [Home](src/Home.java) показывает готовность и команду. Общие [RecorderServer](../src/RecorderServer.java), [AudioWorker](../src/AudioWorker.java) и [Player](../src/Player.java) взяты из 1.1.0. Манифест не запрашивает сетевые разрешения. Полный менеджер Shizuku и автоматизация 1.1.0 в этот вариант не входят.
 - [Catalog](../src/Catalog.java) проверяет размер и SHA-256, восстанавливает только однозначные совпадения. [CatalogStore](../src/CatalogStore.java) хранит связи в приватных настройках. [RecorderServer](../src/RecorderServer.java) регистрирует завершённую запись при наличии доступа. [Player](../src/Player.java) сверяет папку, сохраняет старые названия и выводит результат поиска. [DeleteRequest](../src/DeleteRequest.java) ограничивает удаление выбранными файлами в CallRecord.
-- [Тесты](tests/) и [результаты](../TEST.md). Проверка на чистом эмуляторе запускается отдельно через `python single/tests/emulator.py`. Требуется выделенный AVD PuraSingle на порту 5582, Android 15, русский интерфейс Pura, установленная версия 1.5.0 с выключенным доступом и отсутствие Shizuku. Тест меняет состояние только на этом эмуляторе.
+- [Diagnostics](src/Diagnostics.java) хранит типы событий и время. [ServiceJournal](src/ServiceJournal.java) сохраняет журнал, отмечает питание по USB и состояние связи. [DiagnosticsActivity](src/DiagnosticsActivity.java) показывает события и копирует отчёт по запросу. [Модульные тесты](tests/DiagnosticsTest.java) и [проверка потери и восстановления связи на AVD](tests/diagnostics_emulator.py) выполняются без звонков. Для второго теста сначала запусти службу на выделенном эмуляторе PuraSingle.
+- [Тесты](tests/) и [результаты](../TEST.md). Проверка на чистом эмуляторе запускается отдельно через `python single/tests/emulator.py`. Требуется выделенный AVD PuraSingle на порту 5582, Android 15, русский интерфейс Pura, установленная версия 1.5.1 с выключенным доступом и отсутствие Shizuku. Тест меняет состояние только на этом эмуляторе.
 
 ## Исследование запуска после загрузки
 
