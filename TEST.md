@@ -1,5 +1,11 @@
 # Проверки Pura Запись
 
+## Pura Start 1.6.1
+
+На Huawei Pura 90s Pro Max (EMUI 16.0.0.158, C10) с APK 1.6.0 проверили запуск после остановки службы. EXE показал «Готово к записи». Повторный запуск сохранил тот же процесс. Без USB в диагностике осталось «Служба на связи». После возвращения кабеля идентификатор процесса совпал. Во время этой проверки звонков и перезагрузки не было.
+
+На телефоне режим RNDIS не включался. В [автотестах](https://github.com/Lapanthera161/pura-call-recorder/blob/pura-start-1.6.1/windows/StartTest.cs) ответы ADB для сетевого USB имитировались. Проверили предупреждение, повтор после смены режима, однократный запуск с RNDIS и проверку уже работающей службы. Отдельно проверили кнопки окна Windows. Результат на C10 не гарантирует сохранения службы на других прошивках.
+
 ## Проверка USB на Huawei
 
 **При подключении** отмени запрос Huawei PC Manager в [окне с ноутбуком](README.md#подключение-и-проверка-без-кабеля). Системную отладку по USB разреши только для доверенного ПК. Если запрос Huawei не появился, искать его специально не нужно.
@@ -142,7 +148,15 @@ assert table[1] == '| --- | --- | --- |' and table[2].startswith('| [1.6.0]')
 assert all(row.count('|') == 4 for row in table)
 assert 'Тестовый релиз' in table[3] and '[1.5.1]' in table[3]
 assert 'Тестовый' not in table[2] and '[Релиз]' in table[2]
-for name in ('Pura-1.6.0.apk', 'PuraStart-1.6.0-Windows-x64.zip', 'SHA256SUMS.txt'):
+# // TEST У Android и Windows собственные релизы, ссылки и контрольные суммы.
+helper = repo + '/releases/download/pura-start-1.6.1/'
+zipname = 'PuraStart-1.6.1-Windows-x64.zip'
+for section in (header, table[2], guide.split('### Pura Start для Windows', 1)[1]):
+    assert helper + zipname + ')' in section and helper + 'SHA256SUMS.txt)' in section
+    assert 'PuraStart-1.6.0-Windows-x64.zip' not in section
+assert 'Проверка RNDIS' in guide and 'Всё равно запустить' in guide
+assert repo + '/tree/pura-start-1.6.1/windows)' in index
+for name in ('Pura-1.6.0.apk', 'SHA256SUMS.txt'):
     assert release + name + ')' in header and release + name + ')' in table[2], name
 for text in (header, table[2]):
     assert repo + '/tree/v1.6.0)' in text
@@ -182,7 +196,7 @@ assert f'src="{screen}"' in warning and Path(screen).read_bytes().startswith(b'\
 assert 'RNDIS' in guide and 'Huawei PC Manager' in index
 assert '4pda.to/forum/dl/' not in guide and 'act=qms' not in guide
 if Path('single/README.md').exists():
-    assert release + 'PuraStart-1.6.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
+    assert helper + zipname + ')' in Path('single/README.md').read_text(encoding='utf-8')
 else:
     assert repo + '/blob/v1.6.0/single/README.md)' in guide
 print('OK')
