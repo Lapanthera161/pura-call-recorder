@@ -8,14 +8,12 @@
 
 - [PhonePolicyTest](single/tests/PhonePolicyTest.java) проверяет отказ при смене окна, занятом переходе, воспроизведении, непустом списке и неоднозначной стрелке. [Проверка APK](single/tests/check.py) контролирует фильтр пакета, отсутствие глобального действия «Назад», чтения текста и произвольных жестов.
 - Установка поверх 1.5.1 и последующее обновление 1.6.0 сохранили режим «Все звонки». После запуска совместимым Pura Start подтверждена связь со службой. На двух новых записях одного номера проверены метки SIM 2 и SIM 1. Физическая SIM в паре с eSIM отдельно не проверялась.
-- На этом Huawei проверены значения 0 и 1 у системной подписи автозаписи. Включение синхронизации отдельно подтвердил пользователь. Проверка не гарантирует работу перевода звонков при включённой автозаписи.
+- На этом Huawei проверены значения 0 и 1 у системной подписи автозаписи. Синхронизация включается отдельно. Проверка не гарантирует работу перевода звонков при включённой автозаписи.
 - На выделенном эмуляторе PuraSingle прошли проверки подключения, восстановления после остановки, диагностики, режимов, контактов и подсказок. Периодическая проверка обновлений при первой установке выключена. Запрос вручную получил ответ GitHub. Интервал в сутки, формат номера и сравнение версий проверены тестами. Установка новой версии по сети не выполнялась.
 - [Проверка каталога](single/tests/catalog_emulator.py) на искусственных файлах прошла на эмуляторе. Проверены восстановление названия, открытие на паузе, отмена удаления, удаление только двух выбранных файлов и возврат к чтению.
 - Выполнены тесты сборки одного APK, Windows-помощника и предыдущего варианта с Shizuku. Подпись и контрольная сумма локального APK проверены, его SHA-256 совпал с установленным на телефоне.
 
-# Проверка Pura Запись 1.5.1
-
-## Связь со службой
+## 1.5.1 · связь со службой
 
 - Сборка APK прошла тесты сессии, правил записи, старта в тишине, каталога, переходов, диагностики и манифеста. Тесты Windows проверили выбор поддерживаемого APK и обработку ответов ADB.
 - На выделенном AVD PuraSingle проверены запуск, настройки, выбор контакта и каталог с синтетическими данными. Принудительное завершение тестовой службы отобразилось один раз. После повторного запуска журнал показал восстановление. Проверены обе темы, кнопка копирования, сохранение истории после перезапуска клиента, отмена и подтверждение очистки. После перезагрузки эмулятора отмечена перезагрузка, до повторного запуска готовность отсутствовала.
@@ -195,17 +193,21 @@ if Path('single/AndroidManifest.xml').exists():
     assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
     cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
     assert cmd in guide and 'local.pura.SingleServer' in cmd
-# // TEST Публикация 1.5.0. Обе страницы должны вести на одни и те же файлы.
+# // TEST Публикация 1.6.0. Загрузки и таблица версий должны совпадать.
 repo = 'https://github.com/Lapanthera161/pura-call-recorder'
-release = repo + '/releases/download/v1.5.0/'
+release = repo + '/releases/download/v1.6.0/'
 header = guide.split('## ', 1)[0]
-assert guide.startswith('# Pura Запись · 1.5.0\n')
-for name in ('Pura-1.5.0.apk', 'PuraStart-1.5.0-Windows-x64.zip', 'SHA256SUMS.txt'):
-    assert release + name + ')' in header and release + name + ')' in index, name
-for text in (header, index):
-    assert repo + '/tree/feature/versions/1.5.0)' in text
-    assert repo + '/releases/tag/v1.5.0)' in text
-assert 'в разработке' not in index.split('| [1.5.0]')[1].splitlines()[0].lower()
+assert guide.startswith('# Pura Запись · 1.6.0\n')
+table = [s for s in index.splitlines() if s.startswith('|')]
+assert table[1] == '| --- | --- | --- |' and table[2].startswith('| [1.6.0]')
+assert all(row.count('|') == 4 for row in table)
+assert 'Тестовый релиз' in table[3] and '[1.5.1]' in table[3]
+assert 'Тестовый' not in table[2] and '[Релиз]' in table[2]
+for name in ('Pura-1.6.0.apk', 'PuraStart-1.6.0-Windows-x64.zip', 'SHA256SUMS.txt'):
+    assert release + name + ')' in header and release + name + ')' in table[2], name
+for text in (header, table[2]):
+    assert repo + '/tree/v1.6.0)' in text
+    assert repo + '/releases/tag/v1.6.0)' in text
 assert 'Записи разговоров' in guide and 'Добавить в шторку' in guide
 assert 'windows/Build.ps1' in guide and 'PuraStart.exe' in guide
 assert 'platform-tools_r37.0.1-win.zip' in guide and 'platform-tools/adb.exe' in guide
@@ -213,7 +215,11 @@ assert 'Sounds → CallRecord' in guide and 'Только чтение' in guide
 assert 'local.pura.SingleServer' in guide and 'Разрешить подключение' in guide
 assert '/tree/feature/versions/1.4.0)' in index
 assert '/releases/download/v1.4.0/Pura-1.4.0.apk)' in index
+assert 'Закрыть и открыть в Pura' in guide and 'Синхронизация с «Вызовами»' in guide
+assert 'SIM 1' in guide and 'SIM 2' in guide and 'Раз в сутки при открытии' in guide
 if Path('single/README.md').exists():
-    assert release + 'PuraStart-1.5.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
+    assert release + 'PuraStart-1.6.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
+else:
+    assert repo + '/blob/v1.6.0/single/README.md)' in guide
 print('OK')
 ```
