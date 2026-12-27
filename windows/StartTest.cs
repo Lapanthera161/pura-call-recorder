@@ -14,8 +14,9 @@ class StartTest {
             if(command=="get-state") return transport;
             if(command==Activation.Hash) return hash;
             if(command==Activation.Status) return count>0 ? after : first;
+            if(command==UsbCheck.Probe && count==0)return Clean();
             if(command==(success?UsbCheck.BeginProbe:UsbCheck.Probe))return Probe("400 400 400 955", "77 10 10 12");
-            if(command==Activation.Start(hash)) { count++; return ""; }
+            if(command.EndsWith(Activation.Start(hash))) { count++; return ""; }
             throw new Exception("Unexpected action");
         },delegate(int ms){});
         string status=launch.Run();
@@ -42,7 +43,8 @@ class StartTest {
     const string Boot="865ccb13-e796-4775-ac6d-71d26cdf48ec";
     static string Probe(string worker,string daemon) {
         return "boot="+Boot+"\ntime=1786000000.159\nworker="+worker+
-            "\nadbd="+daemon+"\napp=128 10 10 863\nusb=mtp,adb\ncharge=1\ncgroup=same\nadbgroup=1";
+            "\nadbd="+daemon+"\napp=128 10 10 863\nusb=adb\ncharge=1\ncgroup=same\nadbgroup=1"+
+            "\nconfig=adb\nadb=1\ninit=running\nprojection=inactive\ntether=not_seen";
     }
     static void CheckUsb(string runner,string before,string after,string expected,bool live) {
         bool comparing=false; int starts=0, events=0;
@@ -50,13 +52,14 @@ class StartTest {
             if(command=="get-state")return "device";
             if(command==Activation.Hash)return Activation.Previous;
             if(command==Activation.Status)return State(true,comparing?live:starts!=0,false);
+            if(!comparing && command==UsbCheck.Probe)return Clean();
             if(command==(comparing?UsbCheck.Probe:UsbCheck.BeginProbe))return comparing?after:before;
             if(command.StartsWith("{ logcat ")){
                 Check(comparing && command.Contains("1786000000.159") && command.Contains("pid=400"));
                 Check(command.Contains("daemon=77"));
                 events++;return "crash\nPRIVATE_9000000000\nscan-ok\nstop-adbd\nstop-group";
             }
-            Check(!comparing && command==Activation.Start(Activation.Previous));
+            Check(!comparing && command.EndsWith(Activation.Start(Activation.Previous)));
             starts++;return "PURA_RUNNER="+runner;
         },delegate(int ms){});
         Check(activation.Run()==Activation.Ready && starts==1);
@@ -97,10 +100,12 @@ class StartTest {
         CheckUsb("setsid",before.Replace("1786000000.159","x;PRIVATE"),before,"процесс прежний",true);
         // TEST: no automatic retry after unplug, wrong APK or failed read. Never show raw replies.
         string hash=Activation.Preview,probe=before.Replace("same","PRIVATE"),device="device";
+        bool firstProbe=true;
         var existing=new Activation(command=>{
             if(command=="get-state")return device;
             if(command==Activation.Hash)return hash;
             if(command==Activation.Status)return State(true,true,false);
+            if(command==UsbCheck.Probe && firstProbe){firstProbe=false;return Clean();}
             if(command==UsbCheck.Probe || command==UsbCheck.BeginProbe)return probe;
             throw new Exception("No launch allowed");
         },ms=>{});
@@ -122,10 +127,10 @@ class StartTest {
     // TEST: a common cgroup alone proves nothing. Distinguish shared loss, PID
     // reuse, timeouts, denied reads and a surviving independent control.
     static void ControlTests(){
-        const string extra="\nfirmware=SCA-L49 16.0.0.153(C10E6R2P3)\nsdk=36\nadb=1\ninit=running\nconfigfs=1\nconfig=hisuite,mtp,mass_storage,adb,hdb\n";
+        const string extra="\nfirmware=SCA-L49 16.0.0.153(C10E6R2P3)\nsdk=36\nconfigfs=1\ndefaultusb=hisuite,mtp,mass_storage,adb,hdb\n";
         string before=Probe("400 400 400 955","77 10 10 12")+extra+
             "up=1000\ncontrol=333 333 333 999\ncontrolgroup=same";
-        string dead=Probe("none","91 11 11 78")+extra+"up=1031\ncontrol=none";
+        string dead=Probe("none","91 11 11 78").Replace("usb=adb","usb=mtp,adb")+extra+"up=1031\ncontrol=none";
         string alive=dead.Replace("control=none","control=333 333 333 999");
         int starts=0,comparisons=0;
         string response=dead;
@@ -133,13 +138,14 @@ class StartTest {
             if(c=="get-state")return "device";
             if(c==Activation.Hash)return Activation.Preview;
             if(c==Activation.Status)return State(true,true,false);
+            if(c==UsbCheck.Probe)return Clean();
             if(c==UsbCheck.BeginProbe){starts++;return before;}
             if(c==UsbCheck.CompareProbe("333")){comparisons++;return response;}
             if(c.StartsWith("{ logcat "))return "scan-ok";
             throw new Exception("Unexpected action during diagnostic");
         },ms=>{});
         Check(activation.Run()==Activation.Ready && activation.CanCompare);
-        Check(activation.Report.Contains("test.3") && activation.Report.Contains("16.0.0.153(C10E6R2P3)") &&
+        Check(activation.Report.Contains("test.4") && activation.Report.Contains("16.0.0.153(C10E6R2P3)") &&
             activation.Report.Contains("API 36") && activation.Report.Contains("ADB=1") && activation.Report.Contains("MTP") &&
             activation.Report.Contains("контроль в группе adbd") && !activation.Report.Contains("999"));
         activation.Compare();
@@ -182,7 +188,111 @@ class StartTest {
         Check(!partial.CanCompare);
         Console.WriteLine("PASS: firmware and USB allowlists, independent control, expiry, partial reads and safe repeat comparison");
     }
+    // TEST: a charging-mode request is explicit, guarded, and issued at most once.
+    static string Clean(){
+        return Probe("none","77 10 10 12");
+    }
+    static string Network(){
+        return Clean().Replace("usb=adb","usb=rndis,adb").Replace("config=adb","config=rndis,adb")
+            .Replace("tether=not_seen","tether=active");
+    }
+    static void ChargeTests(){
+        string clean=Clean(),net=Network(),need=State(true,false,false);
+        string current=net,after=clean,hash=Activation.Preview,status=need;
+        bool networkReturned=false, disconnected=false;
+        int switches=0,starts=0,samples=0;bool drop=false,changeHash=false,changeStatus=false;
+        Func<string,string> fake=delegate(string cmd){
+            if(cmd=="get-state")return "device";
+            if(cmd==Activation.Hash)return changeHash && switches!=0?Activation.Release:hash;
+            if(cmd==Activation.Status)return changeStatus && switches!=0?State(true,true,true):starts>0?State(true,true,false):status;
+            if(cmd==UsbCheck.Probe){
+                samples++;
+                if(switches==1 && disconnected)throw new TimeoutException("PRIVATE");
+                if(switches==1 && drop){drop=false;throw new InvalidOperationException("PRIVATE");}
+                return switches==0?current:after;
+            }
+            if(cmd==UsbCheck.BeginProbe)return (networkReturned?net:after).Replace("worker=none","worker=400 400 400 955");
+            if(cmd.StartsWith("{ logcat ")){Check(starts==1);return "scan-ok";}
+            if(cmd.EndsWith(Activation.Start(Activation.Preview))){
+                Check(cmd.Contains(Boot) && cmd.Contains("getprop sys.usb.state") && cmd.Contains("getprop sys.usb.config"));
+                if(current==net && (switches==0 || samples<3))throw new Exception("Started while RNDIS was active or USB was unstable");
+                starts++;return "PURA_RUNNER=setsid";
+            }
+            if(cmd.Contains("svc usb setFunctions")){
+                Check(cmd.Contains(Boot) && cmd.Contains(Activation.Preview) && cmd.Contains("allow_charging_adb") &&
+                    cmd.Contains("recording=false") && cmd.EndsWith("svc usb setFunctions"));
+                foreach(string forbidden in new[]{"setScreenUnlockedFunctions","setprop ","settings put","tcpip","kill ","force-stop"})
+                    Check(!cmd.Contains(forbidden));
+                switches++;throw new InvalidOperationException("PRIVATE transport reset");
+            }
+            throw new Exception("Unexpected action");
+        };
+        Func<Activation> fresh=delegate(){switches=starts=samples=0;return new Activation(fake,ms=>{});};
+        drop=true;
+        var ok=fresh();
+        Check(ok.Run()==Activation.Ready && starts==1 && switches==1 && samples>=4);
+        Check(ok.Report.Contains("RNDIS,ADB") && ok.Report.Contains("раздача по USB: обнаружена") &&
+            !ok.Report.Contains("PRIVATE") && !ok.Report.Contains(Boot));
+        after=net;
+        ok.Compare();
+        Check(switches==1 && starts==1 && ok.Report.Contains("USB изменился"));
+        foreach(string value in new[]{net,clean.Replace(Boot,"175ccb13-e796-4775-ac6d-71d26cdf48ec"),
+            clean.Replace("inactive","active"), clean.Replace("not_seen","active"),clean.Replace("config=adb","config=ncm,adb"),""}){
+            after=value;
+            var fail=fresh();
+            Check(fail.Run()!=Activation.Ready && switches==1 && starts==0 && !fail.CanCompare);
+            Check(fail.Report.Contains("RNDIS") && !fail.Report.Contains("PRIVATE"));
+        }
+        after=clean;
+        changeHash=true;Check(fresh().Run()!=Activation.Ready && switches==1 && starts==0);changeHash=false;
+        changeStatus=true;Check(fresh().Run()!=Activation.Ready && switches==1 && starts==0);changeStatus=false;
+        foreach(string invalid in new[]{net.Replace("charge=1","charge=0"),net.Replace("charge=1","charge=null"),
+            net.Replace("inactive","active"),net.Replace("rndis","accessory"),net.Replace("rndis","private"),
+            net.Replace("rndis","midi"),net.Replace(Boot,"INVALID"),net.Replace("adb=1","adb=0"),
+            net.Replace("config=rndis,adb","config=adb"),net+"\nusb=adb",""}){
+            current=invalid;
+            var stop=fresh();
+            Check(stop.Run()!=Activation.Ready && starts==0 && switches==0 && !stop.CanCompare);
+        }
+        current=net;
+        foreach(string state in new[]{State(false,false,false),State(true,true,true),State(true,true,false)}){
+            status=state;Check(fresh().Run()!=Activation.Ready && switches==0 && starts==0);
+        }
+        status=need;
+        foreach(string mode in new[]{"ncm","mtp","ptp","hisuite,mtp,mass_storage,adb,hdb"}){
+            current=net.Replace("rndis,adb",mode.Contains(",")?mode:mode+",adb");
+            Check(fresh().Run()==Activation.Ready && switches==1 && starts==1);
+        }
+        current=clean;Check(fresh().Run()==Activation.Ready && switches==0 && starts==1);
+        // TEST: a stale handshake cannot spawn a duplicate or change the USB mode.
+        foreach(string value in new[]{"400 400 400 123","unknown"}){
+            current=clean.Replace("worker=none","worker="+value);
+            if(fresh().Run()==Activation.Ready || switches!=0 || starts!=0)throw new Exception("Unconfirmed worker state");
+        }
+        current=net;after=clean.Replace("worker=none","worker=400 400 400 123");
+        Check(fresh().Run()!=Activation.Ready && switches==1 && starts==0);
+        after=clean; disconnected=true;
+        var lost=fresh();
+        Check(lost.Run()!=Activation.Ready && switches==1 && starts==0 && samples==15 && !lost.Report.Contains("PRIVATE"));
+        disconnected=false; networkReturned=true;
+        var reverted=fresh();
+        Check(reverted.Run()!=Activation.Ready && switches==1 && starts==1 && !reverted.CanCompare &&
+            reverted.Report.Contains("USB изменился до отключения кабеля"));
+        // TEST: recheck the known process and screen session before either sensitive operation.
+        networkReturned=false;
+        var guarded=new Activation(cmd=>{
+            if(cmd.Contains("app_process") || cmd.Contains("svc usb setFunctions")){
+                Check(cmd.Contains("pidof pura_single") && cmd.Contains("media_projection"));
+                if(cmd.Contains("app_process"))Check(cmd.Contains("dumpsys -t 1 tethering"));
+            }
+            return fake(cmd);
+        },ms=>{});
+        switches=starts=samples=0;
+        Check(guarded.Run()==Activation.Ready && switches==1 && starts==1);
+        Console.WriteLine("PASS: test.4 charge-only request, reconnect, RNDIS, projection, safe refusal and comparison");
+    }
     public static void Main(){
+        ChargeTests();
         ControlTests();
         Diagnostics();
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);

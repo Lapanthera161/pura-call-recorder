@@ -39,7 +39,7 @@ internal sealed class Activation {
     const string Live="PuraSingle enabled=true live=true recording=false";
     const string Needed="PuraSingle enabled=true live=false recording=false";
     readonly UsbCheck check=new UsbCheck();
-    public string Report {get{return check.Report;}}
+    public string Report {get{return preparation+(check.Report==null?"":"\r\n"+check.Report);}}
     public bool CanCompare {get{return check.CanCompare;}}
     static string Link(string status){
         if(status==Live || status=="PuraSingle enabled=true live=true recording=true")return "есть";
@@ -55,7 +55,80 @@ internal sealed class Activation {
     }
     string Snapshot(string hash,string status,string runner){
         check.Begin(adb,hash,Link(status),runner);
+        if(check.UsbChanged)return "Служба ответила, но режим USB не подтвердился. Оставь кабель подключённым и скопируй отчёт.";
         return Ready;
+    }
+    // FIX: one user-initiated test. Recheck the target inside the same shell
+    // that switches USB, since "-d" alone does not pin a device across reconnects.
+    string preparation="";
+    string Block(string reason){
+        preparation+="\r\nПроверка остановлена. "+reason;
+        return reason;
+    }
+    static string Guard(string boot,string hash){
+        if(!Regex.IsMatch(boot,@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z") ||
+            !Regex.IsMatch(hash,@"\A[0-9a-f]{64}\z"))throw new InvalidDataException("Нет данных для проверки телефона.");
+        return "test \"$(cat /proc/sys/kernel/random/boot_id)\" = "+boot+
+            " && test \"$("+Hash+")\" = "+hash+
+            " && test \"$("+Status+")\" = '"+Needed+"' || exit 1; "+
+            "test -z \"$(pidof pura_single)\" && test \"$("+UsbCheck.Projection+")\" != active || exit 1; ";
+    }
+    static string Request(UsbCheck.Sample s,string hash){
+        if(!s.Switchable)throw new InvalidOperationException("Режим USB не поддерживается.");
+        return Guard(s.Boot,hash)+
+            "test \"$(settings get global allow_charging_adb)\" = 1 && "+
+            "test \"$(settings get global adb_enabled)\" = 1 && "+
+            "test \"$(getprop sys.usb.state)\" = "+s.Usb.ToLowerInvariant()+" && "+
+            "test \"$(getprop sys.usb.config)\" = "+s.Config.ToLowerInvariant()+" || exit 1; "+
+            "svc usb setFunctions";
+    }
+    const string ProjectionHint="Останови трансляцию или запись экрана на телефоне и повтори проверку.";
+    const string WorkerHint="Не удалось подтвердить остановку службы. Повторный запуск пропущен. Открой Pura и проверь состояние службы.";
+    const string NetworkHint="Осталась сетевая функция USB. Проверь «Настройки → Мобильная сеть → Личная точка доступа → Ещё → USB-модем». Выключи USB-модем и выбери «Только зарядка».";
+    string Prepare(string hash,ref string status,out string boot){
+        boot="";
+        var first=UsbCheck.Take(adb,UsbCheck.Probe);
+        preparation="Pura Start USB test.4 · Подготовка\r\n";
+        if(first==null)return Block("Не удалось прочитать режим USB. Проверь кабель и отладку.");
+        preparation+="Исходно. "+first.ModeInfo();
+        boot=first.Boot;
+        if(boot=="")return Block("Не удалось проверить загрузку телефона.");
+        if(first.Projection=="active")return Block(ProjectionHint);
+        if(status==Needed && first.Worker!="none")return Block(WorkerHint);
+        if(first.Clean)return null;
+        if(first.Charge!="1")return Block("Проверь «Для разработчиков → Разрешить отладку по ADB только при зарядке». Режим не менялся.");
+        if(status!=Needed)
+            return Block("Служба работает или её состояние неясно. USB не менялся. Проверь после штатной остановки службы.");
+        if(!first.Switchable)return Block(first.Network?NetworkHint:"Неизвестный или переходный режим USB. Выбери «Только зарядка» на телефоне и повтори.");
+        preparation+="\r\nЗапрошен режим «Только зарядка» для текущего подключения.";
+        // A mode change can close this shell before it can reply. Only fresh
+        // samples count. Never retry the mutation, even when it timed out.
+        try{adb(Request(first,hash));}
+        catch(InvalidOperationException){}
+        catch(TimeoutException){}
+        var timer=Stopwatch.StartNew();
+        UsbCheck.Sample last=null;
+        int stable=0;
+        for(int i=0;i<14 && timer.ElapsedMilliseconds<20000;i++){
+            wait(i==0?1300:750);
+            var now=UsbCheck.Take(adb,UsbCheck.Probe);
+            if(now==null || now.Boot==""){stable=0;continue;}
+            if(now.Boot!=boot)return Block("Телефон или загрузка Android изменились. Запуск отменён.");
+            last=now;
+            if(now.Projection=="active")return Block(ProjectionHint);
+            if(!now.Clean){stable=0;continue;}
+            if(++stable<2)continue;
+            preparation+="\r\nПосле переключения. "+now.ModeInfo()+"\r\nДва замера без передачи данных по USB.";
+            if(adb(Hash)!=hash)return Block("После переключения APK изменился. Запуск отменён.");
+            status=adb(Status);
+            if(status!=Needed && status!=Live)return Block("Состояние Pura изменилось. Открой её после завершения разговора.");
+            if(status==Needed && now.Worker!="none")return Block(WorkerHint);
+            return null;
+        }
+        if(last==null || stable==0 && last.Clean)
+            return Block("ADB не вернулся стабильно. Подключи телефон заново, проверь отладку и скопируй отчёт. Служба не запускалась.");
+        preparation+="\r\nПоследний доступный замер. "+last.ModeInfo();
+        return Block(last.Network?NetworkHint:"Два замера в режиме зарядки не подтверждены. Проверь режим USB на телефоне и скопируй отчёт.");
     }
     public string Run(){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
@@ -67,12 +140,19 @@ internal sealed class Activation {
             wait(900);
             status=adb(Status);
         }
-        if(status==Live)return Snapshot(hash,status,null);
         if(status.Contains("recording=true"))return "Идёт запись. Повтори после разговора.";
         if(status=="PuraSingle enabled=false live=false recording=false")
             return "В Pura нажми «Разрешить подключение», подтверди и повтори запуск.";
-        if(status!=Needed)return "Открой главный экран Pura на телефоне и повтори запуск.";
-        string runner=adb(Start(hash));
+        if(status!=Needed && status!=Live)return "Открой главный экран Pura на телефоне и повтори запуск.";
+        string boot;
+        string blocked=Prepare(hash,ref status,out boot);
+        if(blocked!=null)return blocked;
+        if(status==Live)return Snapshot(hash,status,null);
+        // FIX: refuse activation if a USB function returned after the last poll.
+        string runner=adb(Guard(boot,hash)+
+            "test \"$("+UsbCheck.Tether+")\" != active || exit 1; "+
+            "test \"$(getprop sys.usb.state)\" = adb && test \"$(getprop sys.usb.config)\" = adb || exit 1; "+
+            Start(hash));
         for(int i=0;i<8;i++){
             wait(600);
             status=adb(Status);
@@ -86,9 +166,20 @@ internal sealed class Activation {
 
 // FIX: only compare fixed process names and typed fields. No raw device data in the report.
 internal sealed class UsbCheck {
+    // FIX: keep application names, IP addresses, log lines and interface
+    // names on Android. Unknown dumpsys formats must not imply "off".
+    internal const string Projection="dumpsys -t 1 media_projection 2>/dev/null | awk '"+
+        "/^[[:space:]]*Media Projection:[[:space:]]*$/ {p=1;next} "+
+        "p && /^[[:space:]]*null[[:space:]]*$/ {print \"inactive\";exit} "+
+        "p && /uid=[0-9]+/ {print \"active\";exit} p {exit}'";
+    internal const string Tether="dumpsys -t 1 tethering 2>/dev/null | awk '"+
+        "/^[[:space:]]*Tether state:[[:space:]]*$/ {p=1;next} "+
+        "p && /^[[:space:]]*(rndis|usb|ncm)[0-9]* - TetheredState -/ {a=1} "+
+        "p && /^[[:space:]]*Upstream wanted:/ {print (a?\"active\":\"not_seen\");exit}'";
     // FIX: sample the active and configured USB functions separately. Only
     // fixed properties are read. Never request the full property list.
     public const string Probe=
+        "echo projection=$("+Projection+"); echo tether=$("+Tether+"); "+
         "echo boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null); echo time=$(date +%s.%3N); "+
         "echo up=$(cut -d. -f1 /proc/uptime); echo firmware=\"$(getprop ro.build.display.id)\"; "+
         "echo sdk=$(getprop ro.build.version.sdk); echo init=$(getprop init.svc.adbd); "+
@@ -146,7 +237,32 @@ internal sealed class UsbCheck {
             "END {if(crash) print \"crash\"; if(killed) print \"kill\"; if(low) print \"memory\"; "+
             "if(adbstop) print \"stop-adbd\"; if(groupstop) print \"stop-group\"}'";
     }
-    sealed class Sample {
+    internal sealed class Sample {
+        // FIX: USB functions are evidence about the transport, not proof
+        // of internet sharing. Only an observed tethered interface is positive.
+        internal readonly string Projection,Tether;
+        internal bool Network {get{return Tether=="active" || Regex.IsMatch(Usb+","+Config,@"(^|,)(RNDIS|NCM)(,|$)");}}
+        internal bool Clean {get{return Usb=="ADB" && Config=="ADB" && Adb=="1" && Init=="running" &&
+            Projection!="active" && Tether!="active";}}
+        internal bool Switchable {get{
+            if(Charge!="1" || Adb!="1" || Init!="running" || Usb!=Config || Projection=="active")return false;
+            bool data=false,debug=false;
+            foreach(string mode in Usb.Split(',')){
+                switch(mode){
+                case "ADB":debug=true;break;
+                case "HDB":case "HISUITE":case "MTP":case "PTP":case "MASS_STORAGE":case "RNDIS":case "NCM":data=true;break;
+                default:return false;
+                }
+            }
+            return data && debug;
+        }}
+        internal string Extras(){
+            return "Признаки MediaProjection: "+(Projection=="active"?"есть":Projection=="inactive"?"нет":"н/д")+
+                ". Активная раздача по USB: "+(Tether=="active"?"обнаружена":Tether=="not_seen"?"не обнаружена":"н/д")+".";
+        }
+        internal string ModeInfo(){
+            return "USB: "+Usb+". Конфигурация: "+Config+". Отладка при зарядке: "+Charge+". "+Extras();
+        }
         internal readonly string Boot,Time,Worker,Daemon,App,Usb,Charge,Group;
         internal readonly string DaemonGroup;
         internal readonly string Firmware,Sdk,Config,DefaultUsb,Adb,Init,ConfigFs,Control,ControlGroup,Up;
@@ -179,6 +295,8 @@ internal sealed class UsbCheck {
             return matches.Count==1 ? matches[0].Groups[1].Value : "";
         }
         public Sample(string data){
+            Projection=Read(data,"projection","active|inactive");
+            Tether=Read(data,"tether","active|not_seen");
             Boot=Read(data,"boot","[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
             Time=Read(data,"time",@"[0-9]{10}\.[0-9]{3}");
             const string tuple="none|[1-9][0-9]{0,6} [0-9]{1,7} [0-9]{1,7} [0-9]{1,18}";
@@ -208,7 +326,7 @@ internal sealed class UsbCheck {
             }
             return "Связь: "+link+". Служба: "+process+".\r\nCgroup с adbd: "+Group+". USB: "+Usb+
                 ".\r\nКонфигурация: "+Config+". По умолчанию: "+DefaultUsb+".\r\nADB="+Adb+", allow_charging_adb: "+Charge+
-                ", configfs="+ConfigFs+", adbd="+Init+".";
+                ", configfs="+ConfigFs+", adbd="+Init+".\r\n"+Extras();
         }
         internal string ControlStatus(Sample now){
             long start,end;
@@ -235,8 +353,10 @@ internal sealed class UsbCheck {
     string initial;
     public string Hash {get;private set;}
     public string Report {get;private set;}
-    public bool CanCompare {get{return first!=null && first.Boot!="";}}
-    static Sample Take(Func<string,string> adb,string command){
+    // FIX: a USB function can return between activation and the baseline.
+    public bool UsbChanged {get{return first!=null && first.Boot!="" && !first.Clean;}}
+    public bool CanCompare {get{return first!=null && first.Boot!="" && !UsbChanged;}}
+    internal static Sample Take(Func<string,string> adb,string command){
         try{return new Sample(adb(command));}
         catch(InvalidOperationException){return null;}
         catch(TimeoutException){return null;}
@@ -246,14 +366,15 @@ internal sealed class UsbCheck {
         string version=hash==Activation.Release?"1.4.0":hash==Activation.Previous?"1.5.0":hash==Activation.Diagnostics?"1.5.1":"1.6.0";
         string runner=reply==null?"уже работала, запуск пропущен":
             reply=="PURA_RUNNER=setsid"?"setsid":reply=="PURA_RUNNER=nohup"?"nohup":"не подтверждён";
-        initial="Pura Start USB test.3 · APK "+version+"\r\nЗапуск: "+runner+".\r\n";
+        initial="Pura Start USB test.4 · APK "+version+"\r\nЗапуск: "+runner+".\r\n";
         first=Take(adb,link=="есть"?BeginProbe:Probe);
         if(first!=null)initial+="Прошивка: "+first.Firmware+" · API "+first.Sdk+".\r\n";
         initial+="До. "+(first==null?"Снимок недоступен.":first.Describe(link));
         if(first!=null)initial+="\r\nПервый замер: "+(first.ControlPid==""?"контроль не запущен или не подтверждён":
             first.ControlGroup=="same"?"контроль в группе adbd":first.ControlGroup=="different"?
             "контроль в другой группе":"контроль запущен, группа неизвестна")+".";
-        if(!CanCompare)initial+="\r\nСравнение недоступно. Нет отметки загрузки Android.";
+        if(UsbChanged)initial+="\r\nUSB изменился до отключения кабеля или режим больше не подтверждён. Сравнение отменено.";
+        else if(!CanCompare)initial+="\r\nСравнение недоступно. Нет отметки загрузки Android.";
         Report=initial;
     }
     string Reason(Func<string,string> adb){
@@ -287,7 +408,8 @@ internal sealed class UsbCheck {
         else if(delta=="прежний")result="процесс прежний, "+(link=="нет"?"связи нет":link=="есть"?"связь есть":"статус Pura: "+link);
         else result="процесс сменился. "+Reason(adb);
         Report=initial+"\r\nПосле. "+now.Describe(link)+"\r\nadbd: "+Change(first.Daemon,now.Daemon)+
-            ". Процесс Pura: "+Change(first.App,now.App)+".\r\nСравнение: "+first.ControlStatus(now)+".\r\nИтог: "+result;
+            ". Процесс Pura: "+Change(first.App,now.App)+".\r\nСравнение: "+first.ControlStatus(now)+
+            (first.Usb!=now.Usb || first.Config!=now.Config?"\r\nUSB изменился между замерами.": "")+"\r\nИтог: "+result;
     }
 }
 
@@ -327,7 +449,7 @@ internal static class Usb {
             if(p.ExitCode==0)return output.Result.Trim();
             if(err.Result.Contains("unauthorized"))throw new InvalidOperationException("Разблокируй телефон и подтверди отладку только для своего ПК.");
             if(err.Result.Contains("more than one"))throw new InvalidOperationException("Оставь подключённым только один телефон по USB.");
-            throw new InvalidOperationException("Проверь USB, отладку и доступ к телефону. Если нужно, выбери «Передача файлов».");
+            throw new InvalidOperationException("Проверь кабель, отладку при зарядке, режим «Только зарядка» и состояние Pura. Повтори проверку после завершения разговора.");
         }
     }
 }
@@ -339,34 +461,43 @@ internal sealed class MainWindow:Form {
     Activation session;
     bool running;
     public MainWindow(){
-        Text="Pura Start · Диагностика USB · test.3";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
+        Text="Pura Start · Диагностика USB · test.4";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(596,456); AutoScroll=true;
+        ClientSize=new Size(620,520); AutoScroll=true;
         title.SetBounds(22,16,552,32);title.Font=new Font(Font,FontStyle.Bold);title.ForeColor=Color.FromArgb(0,92,81);
-        status.SetBounds(22,52,552,92);
+        status.SetBounds(22,52,576,104);
         report.Multiline=true;report.ReadOnly=true;report.BackColor=Color.White;
         report.ScrollBars=ScrollBars.Vertical;report.BorderStyle=BorderStyle.FixedSingle;
-        report.SetBounds(22,146,552,190);
+        report.SetBounds(22,164,576,232);
         report.AccessibleName="Отчёт USB";
         var note=new Label{Text="Отчёт остаётся в этом окне. Отправки данных нет."};
-        note.SetBounds(22,348,552,28);
-        retry.SetBounds(22,388,310,46);retry.FlatStyle=FlatStyle.Flat;retry.FlatAppearance.BorderSize=0;
+        note.SetBounds(22,408,576,28);
+        retry.SetBounds(22,448,324,46);retry.FlatStyle=FlatStyle.Flat;retry.FlatAppearance.BorderSize=0;
         retry.BackColor=title.ForeColor;retry.ForeColor=Color.White;retry.Click+=(s,e)=>Begin();
-        copy.SetBounds(344,388,230,46);copy.Text="Скопировать отчёт";copy.Enabled=false;
+        copy.SetBounds(356,448,242,46);copy.Text="Скопировать отчёт";copy.Enabled=false;
         copy.Click+=(s,e)=>{
             try{Clipboard.SetText(report.Text);copy.Text="Скопировано";}
             catch(System.Runtime.InteropServices.ExternalException){report.Focus();report.SelectAll();copy.Text="Нажми Ctrl+C";}
         };
         Controls.AddRange(new Control[]{title,status,report,note,retry,copy});
-        Shown+=(s,e)=>Begin();
+        ActiveControl=retry;
+        // FIX: opening the EXE alone never switches USB or starts a service.
+        title.Text="Проверка в режиме «Только зарядка»";
+        status.Text="Помощник запросит зарядку с ADB для текущего подключения. USB-модем и передача файлов могут прерваться. Заверши копирование и отключи трансляцию экрана. Если ПК получает интернет с телефона по USB, связь может пропасть.";
+        retry.Text=StartLabel;
+        report.Text="1. Подключи один разблокированный телефон и открой главный экран Pura. Звонить не нужно.\r\n\r\n"+
+            "2. Проверь «Отладка по USB» и «Разрешить отладку по ADB только при зарядке» в меню «Для разработчиков».\r\n\r\n"+
+            "3. Нажми кнопку внизу. Дождись первого замера, даже если USB временно отключится. Помощник не меняет режим по умолчанию. Прежний режим можно выбрать в шторке после проверки.";
     }
+    const string StartLabel="Включить зарядку с ADB и проверить";
     async void Begin(){
         if(running)return;
         bool comparing=session!=null && session.CanCompare;
         running=true;retry.Enabled=false;retry.Text="Проверяю…";copy.Enabled=false;copy.Text="Скопировать отчёт";
-        title.Text=comparing?"Сравнение без запуска службы":"Подключение Pura по USB";
-        status.Text="Оставь подключённым один телефон. Если Android запросит доступ, подтверди отладку на телефоне.";
+        title.Text=comparing?"Сравнение без запуска службы":"Проверяю режим USB и связь с Pura";
+        status.Text=comparing?"Сверяю два замера. USB и служба останутся без изменений.":
+            "Оставь кабель подключённым. При смене режима USB может временно пропасть. Подтверди отладку только для своего ПК.";
         try{
             if(!Usb.Installed())throw new InvalidDataException("Проверь комплект platform-tools рядом с PuraStart.exe. Нужна версия, использованная при сборке.");
             // FIX: reconnecting can never restart the worker in a diagnostic session.
@@ -386,13 +517,13 @@ internal sealed class MainWindow:Form {
                 return;
             }
             title.Text="Нужно действие";status.Text=result;
-        }catch(InvalidOperationException ex){status.Text=ex.Message;}
-        catch(InvalidDataException ex){status.Text=ex.Message;}
-        catch(Exception){status.Text="Не удалось подтвердить запуск. Проверь подключение и повтори.";}
+        }catch(InvalidOperationException ex){title.Text="Нужно действие";status.Text=ex.Message;}
+        catch(InvalidDataException ex){title.Text="Нужно действие";status.Text=ex.Message;}
+        catch(Exception){title.Text="Нет подтверждения";status.Text="Проверь подключение и статус в Pura. Скопируй отчёт, если он доступен.";}
         finally{
             report.Text=session==null?"":session.Report;
             copy.Enabled=report.TextLength>0;
-            retry.Text=session!=null && session.CanCompare?"Сравнить после подключения":"Повторить";
+            retry.Text=session!=null && session.CanCompare?"Сравнить после подключения":StartLabel;
             running=false;retry.Enabled=true;
         }
     }

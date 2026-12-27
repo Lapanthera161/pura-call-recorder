@@ -20,6 +20,7 @@
 
 Отдельные тестовые сборки Pura Start для Windows x64 работают с APK 1.4.0, 1.5.0, 1.5.1 и 1.6.0. Стабильный комплект 1.6.0 остаётся прежним.
 
+- [USB test.4 в этой ветке](TEST.md#pura-start-usb-test4) запрашивает зарядку с ADB по кнопке. Проверяет режим после переключения и сравнивает процессы после возврата кабеля. [Код](windows/PuraStart.cs) и [тесты](windows/StartTest.cs).
 - [USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3) добавляет версию прошивки, состояние USB и ADB, время между замерами и временный контрольный процесс. [Как проверить на C10 и C636](TEST.md#проверка-usb-на-телефоне).
 - [USB test.2](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.2) показывает способ запуска, сравнивает сеанс и процессы до и после отключения кабеля, формирует короткий локальный отчёт.
 - [C636 test.1](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.1) добавил запуск через `setsid` с резервным `nohup`.
