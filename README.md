@@ -1,8 +1,10 @@
 # Pura Запись · 1.6.0
 
-**[Скачать APK для Android](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk)** · **[Скачать Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/PuraStart-1.6.0-Windows-x64.zip)**
+**[Скачать APK для Android](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk)** · **[Скачать Pura Start 1.6.1 для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/PuraStart-1.6.1-Windows-x64.zip)**
 
-[Релиз 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.0) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt) · [Исходники 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0) · [Все версии](VERSIONS.md) · [Проверки](TEST.md)
+**Уже установлена Pura 1.6.0?** Обнови только [Pura Start для Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-1.6.1). Распакуй архив и замени `PuraStart.exe` рядом с папкой `platform-tools` версии 37.0.1. Версию 1.6.1 видно в заголовке окна. Переустанавливать APK и заново выдавать разрешения не нужно.
+
+[Релиз 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.0) · [SHA-256 APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt) · [SHA-256 Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/SHA256SUMS.txt) · [Исходники Android 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0) · [Исходники Pura Start](https://github.com/Lapanthera161/pura-call-recorder/tree/pura-start-1.6.1/windows) · [Все версии](VERSIONS.md) · [Проверки](TEST.md)
 
 Pura записывает оба голоса при обычных звонках по SIM на совместимых смартфонах Huawei. Версия 1.6.0 проверена на Pura 90s Pro Max с EMUI 16.
 
@@ -64,7 +66,7 @@ Pura записывает оба голоса при обычных звонка
 
 > Записывай разговор с согласия собеседника. Pura не уведомляет его автоматически. Служба получает права ADB, поэтому используй только проверенную сборку и свой доверенный компьютер.
 
-**Обновление с 1.5.1 или 1.5.0.** Сохрани важные записи отдельно, установи подписанный [Pura-1.6.0.apk](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk) поверх прежней Pura и запусти службу [новым Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/PuraStart-1.6.0-Windows-x64.zip). Прежний помощник не распознает новый APK. Проверь режим в «Настройках записи» Pura.
+**Обновление с 1.5.1 или 1.5.0.** Сохрани важные записи отдельно, установи подписанный [Pura-1.6.0.apk](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk) поверх прежней Pura и запусти службу [новым Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/PuraStart-1.6.1-Windows-x64.zip). Помощники для версий 1.5.x не распознают новый APK. Проверь режим в «Настройках записи» Pura.
 
 **Если уже работает родной HwCallRecorder, сохрани его.** Он использует то же имя пакета и другую подпись. После удаления прежний модуль может уже не установиться.
 
@@ -76,13 +78,13 @@ Pura записывает оба голоса при обычных звонка
 
 ### Pura Start для Windows
 
-Помощник работает в Windows x64 с .NET Framework 4.8. EXE без цифровой подписи Windows. Перед распаковкой сверь SHA-256 архива с [контрольными суммами релиза](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt).
+Помощник работает в Windows x64 с .NET Framework 4.8. EXE без цифровой подписи Windows. Перед распаковкой сверь SHA-256 архива с [контрольными суммами Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/SHA256SUMS.txt).
 
-1. Распакуй [PuraStart-1.6.0-Windows-x64.zip](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/PuraStart-1.6.0-Windows-x64.zip) в отдельную папку. Если уже есть Platform Tools 37.0.1, можно положить новый EXE рядом с существующей папкой `platform-tools` и перейти к шагу 3.
+1. Распакуй [PuraStart-1.6.1-Windows-x64.zip](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/PuraStart-1.6.1-Windows-x64.zip) в отдельную папку. Если уже есть Platform Tools 37.0.1, можно положить новый EXE рядом с существующей папкой `platform-tools` и перейти к шагу 3.
 2. Скачай [Platform Tools 37.0.1 для Windows с сервера Google](https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip) и распакуй в ту же папку. Внутри должны лежать рядом `PuraStart.exe` и папка `platform-tools` с файлом `platform-tools/adb.exe`. [Сведения и условия Google](https://developer.android.com/tools/releases/platform-tools). Другие версии инструментов не пройдут проверку этой сборки.
 3. В окне **Huawei PC Manager** с изображением ноутбука нажми **«ОТМЕНА»**. В отдельном запросе Android разреши отладку по USB только для своего доверенного ПК. Открой **PuraStart.exe**. После «Готово к записи» отсоедини кабель и через 30 секунд проверь **Pura → Диагностика → Служба на связи**.
 
-**Проверка RNDIS в сборке из этой ветки.** Помощник предупредит о сетевом режиме USB, при котором после отключения кабеля возможен обрыв. Если уже подключился к PC Manager, закончи передачу файлов, заверши соединение в PC Manager, подключи кабель заново и нажми «ОТМЕНА» в окне Huawei. Затем нажми «Повторить» на ПК. Если сетевой режим нужен, можно выбрать «Всё равно запустить» и отдельно проверить связь без кабеля. При работающей службе повторного запуска не будет. Режим USB помощник не меняет.
+**Проверка RNDIS в Pura Start 1.6.1.** Помощник предупредит о сетевом режиме USB, при котором после отключения кабеля возможен обрыв. Если уже подключился к PC Manager, закончи передачу файлов, заверши соединение в PC Manager, подключи кабель заново и нажми «ОТМЕНА» в окне Huawei. Затем нажми «Повторить» на ПК. Если сетевой режим нужен, можно выбрать «Всё равно запустить» и отдельно проверить связь без кабеля. При работающей службе повторного запуска не будет. Режим USB помощник не меняет.
 
 После перезагрузки телефона, обновления APK или остановки службы повтори только подключение по USB и шаг 3. Pura Start сверяет файлы инструментов и APK, запускает службу и проверяет её состояние. Он не устанавливает APK и не выдаёт разрешения. Поддерживаются APK 1.6.0 из этого комплекта и опубликованные 1.5.1, 1.5.0 и 1.4.0.
 

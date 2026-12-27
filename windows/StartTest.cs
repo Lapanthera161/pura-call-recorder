@@ -74,6 +74,11 @@ class StartTest {
         Console.WriteLine("PASS: RNDIS exact tokens, Huawei hint, normal MTP, retry, late mode change and live worker");
     }
     public static void Main(){
+        // TEST: users must be able to identify the Windows helper independently of the APK.
+        var binary=typeof(MainWindow).Assembly;
+        if(binary.GetName().Version.ToString()!="1.6.1.0" ||
+            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="1.6.1.0")
+            throw new Exception("Missing Pura Start 1.6.1 version");
         CheckRndis();
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.

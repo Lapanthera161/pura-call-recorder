@@ -1,5 +1,11 @@
 # Проверка Pura Запись 1.6.0
 
+## Pura Start 1.6.1
+
+На Huawei Pura 90s Pro Max (EMUI 16.0.0.158, C10) с APK 1.6.0 проверили запуск после остановки службы. EXE показал «Готово к записи». Повторный запуск сохранил тот же процесс. Без USB в диагностике осталось «Служба на связи». После возвращения кабеля идентификатор процесса совпал. Во время этой проверки звонков и перезагрузки не было.
+
+На телефоне режим RNDIS не включался. В [автотестах](https://github.com/Lapanthera161/pura-call-recorder/blob/pura-start-1.6.1/windows/StartTest.cs) ответы ADB для сетевого USB имитировались. Проверили предупреждение, повтор после смены режима, однократный запуск с RNDIS и проверку уже работающей службы. Отдельно проверили кнопки окна Windows. Результат на C10 не гарантирует сохранения службы на других прошивках.
+
 ## Подсказка при RNDIS
 
 В [тестах Pura Start](windows/StartTest.cs) перед запуском и после ответа службы проверяются активные и запрошенные функции USB. Для `RNDIS,ADB` ожидается подсказка об отмене подключения к Huawei PC Manager. Для `HISUITE,MTP,MASS_STORAGE,ADB` запуск остаётся обычным. Проверка срабатывает на отдельное имя `rndis`, в том числе в другом регистре. Системные параметры и программы на компьютере остаются без изменений.
@@ -209,7 +215,15 @@ assert table[1] == '| --- | --- | --- |' and table[2].startswith('| [1.6.0]')
 assert all(row.count('|') == 4 for row in table)
 assert 'Тестовый релиз' in table[3] and '[1.5.1]' in table[3]
 assert 'Тестовый' not in table[2] and '[Релиз]' in table[2]
-for name in ('Pura-1.6.0.apk', 'PuraStart-1.6.0-Windows-x64.zip', 'SHA256SUMS.txt'):
+# // TEST У Android и Windows собственные релизы, ссылки и контрольные суммы.
+helper = repo + '/releases/download/pura-start-1.6.1/'
+zipname = 'PuraStart-1.6.1-Windows-x64.zip'
+for section in (header, table[2], guide.split('### Pura Start для Windows', 1)[1]):
+    assert helper + zipname + ')' in section and helper + 'SHA256SUMS.txt)' in section
+    assert 'PuraStart-1.6.0-Windows-x64.zip' not in section
+assert 'Проверка RNDIS' in guide and 'Всё равно запустить' in guide
+assert repo + '/tree/pura-start-1.6.1/windows)' in index
+for name in ('Pura-1.6.0.apk', 'SHA256SUMS.txt'):
     assert release + name + ')' in header and release + name + ')' in table[2], name
 for text in (header, table[2]):
     assert repo + '/tree/v1.6.0)' in text
@@ -224,7 +238,7 @@ assert '/releases/download/v1.4.0/Pura-1.4.0.apk)' in index
 assert 'Закрыть и открыть в Pura' in guide and 'Синхронизация с «Вызовами»' in guide
 assert 'SIM 1' in guide and 'SIM 2' in guide and 'Раз в сутки при открытии' in guide
 if Path('single/README.md').exists():
-    assert release + 'PuraStart-1.6.0-Windows-x64.zip)' in Path('single/README.md').read_text(encoding='utf-8')
+    assert helper + zipname + ')' in Path('single/README.md').read_text(encoding='utf-8')
 else:
     assert repo + '/blob/v1.6.0/single/README.md)' in guide
 print('OK')

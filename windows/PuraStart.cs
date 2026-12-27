@@ -10,6 +10,12 @@ using System.Security.Cryptography;
 using System.Windows.Forms;
 using System.Drawing;
 
+// FIX: the Windows helper has its own version. The installed Pura APK stays at 1.6.0.
+[assembly: System.Reflection.AssemblyVersion("1.6.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.1.0")]
+[assembly: System.Reflection.AssemblyProduct("Pura Start")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.6.1")]
+
 internal sealed class Activation {
     public const string Release="950aa6c9621da8540454cc994e18ca446f4f1f8005169789b917b4accf2dfa75";
     // FIX: keep the previous official APK pinned when adding the diagnostic build.
@@ -111,7 +117,7 @@ internal sealed class MainWindow:Form {
     readonly Button retry=new Button(),proceed=new Button();
     bool running;
     public MainWindow(){
-        Text="Pura Start";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
+        Text="Pura Start "+Application.ProductVersion;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(245,249,248);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new Size(490,320);AutoScroll=true;

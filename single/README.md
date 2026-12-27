@@ -2,7 +2,7 @@
 
 После обновления Pura, перезагрузки телефона или остановки встроенной службы запусти её с доверенного компьютера по USB. После активации кабель и Wi-Fi для записи не нужны. [Результаты проверок](../TEST.md).
 
-[Подписанный APK 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk) · [Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/PuraStart-1.6.0-Windows-x64.zip) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt) · [Первая настройка](../README.md#первая-настройка-телефона). Для Windows распакуй Platform Tools 37.0.1 рядом с PuraStart.exe. [Сборка помощника](../windows/Build.ps1) и [проверки запуска](../windows/StartTest.cs) находятся в папке `windows`.
+[Подписанный APK 1.6.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk) · [Pura Start 1.6.1 для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/PuraStart-1.6.1-Windows-x64.zip) · [SHA-256 APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt) · [SHA-256 Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/SHA256SUMS.txt) · [Первая настройка](../README.md#первая-настройка-телефона). Для Windows распакуй Platform Tools 37.0.1 рядом с PuraStart.exe. [Сборка помощника](../windows/Build.ps1) и [проверки запуска](../windows/StartTest.cs) находятся в папке `windows`.
 
 ## Режимы записи
 
