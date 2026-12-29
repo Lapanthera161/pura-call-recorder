@@ -13,7 +13,7 @@ assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware
 contacts='com.huawei.contacts'
 recorder='com.huawei.soundrecorder'
 app='com.huawei.phone.recorder'
-assert 'versionCode=2000 ' in shell('dumpsys package '+app)
+assert 'versionCode=2100 ' in shell('dumpsys package '+app)
 def install(folder,pkg,cls,code):
  assert not shell('pm path '+pkg+' || true').strip()
  d=folder/pkg;d.mkdir()
@@ -155,7 +155,7 @@ from pathlib import Path
 src=Path("single/tests/catalog_emulator.py").resolve()
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0].replace('def launch():','def launchPura():'))
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=2000 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2100 ' in shell('dumpsys package '+pkg)
 assert not shell('ls -A '+folder+' 2>/dev/null || true').strip()
 shell('mkdir -p '+folder)
 with tempfile.TemporaryDirectory() as d:

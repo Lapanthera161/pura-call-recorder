@@ -11,10 +11,10 @@ using System.Windows.Forms;
 using System.Drawing;
 
 // FIX: the Windows helper has its own version. Keep trusted historical digests alongside the new build.
-[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Pura Start")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.1.0")]
 
 internal sealed class Activation {
     public const string Release="950aa6c9621da8540454cc994e18ca446f4f1f8005169789b917b4accf2dfa75";
@@ -28,16 +28,19 @@ internal sealed class Activation {
     public const string Build1803="5f4d7fecd01d4637132c4ac15612cea1c11b78ff94039357ed4e77c5eb63b7c2";
     // FIX: retain USB startup for the signed 1.9.0 build. Pair only the current APK.
     public const string Build1905="9e207cbb0a3aa581f80b2f2f1b11b173fd62993a15c72381250e123806f30c3f";
+    public const string Build2000="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4";
+    // FIX: same fixed command as Session.LAUNCH. Probe once, then start exactly one worker.
+    const string LAUNCH="if /system/bin/setsid /system/bin/true </dev/null >/dev/null 2>&1; then runner=setsid; elif test -x /system/bin/nohup; then runner=nohup; else exit 1; fi; CLASSPATH=\"$p\" PURA_START=$via-$runner /system/bin/$runner app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
     public const string Preview="PREVIEW_DIGEST";
     public const string Ready="Готово к записи";
     public const string Hash="test $(am get-current-user) = 0 && pm path --user 0 com.huawei.phone.recorder | cut -c9- | xargs sha256sum | cut -c1-64";
     public const string Status="dumpsys activity com.huawei.phone.recorder/local.pura.Home | grep -Eo 'PuraSingle enabled=[^ ]+ live=[^ ]+ recording=[^ ]+' | sort -u";
     const string Home="am start -W --user 0 -n com.huawei.phone.recorder/local.pura.Home";
     public static string Start(string hash) {
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Preview)throw new InvalidOperationException();
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
-            "CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
+            (hash==Preview?"via=usb; "+LAUNCH:"CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &");
     }
     readonly Func<string,string> adb;
     readonly Action<int> wait;
@@ -58,7 +61,7 @@ internal sealed class Activation {
     public string Run(bool continueOnRndis=false){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0 или 2.0.0 в основном профиле. Установка и права не изменены.";
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0 или 2.1.0 в основном профиле. Установка и права не изменены.";
         string status=adb(Status);
         if(status==""){
             adb(Home);
@@ -133,7 +136,7 @@ internal static class WifiWizard {
     }
     internal static void Verify(){
         if(!Usb.Installed()||!Valid(Usb.Run("get-state"),Usb.Run(Activation.Hash)))
-            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.0.0.");
+            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.1.0.");
     }
     static string Helper(string action){
         if(action!="point" && action!="finish" && !(action.StartsWith("pair ")&&Accept(action.Substring(5))))

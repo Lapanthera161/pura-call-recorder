@@ -120,7 +120,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2000' and m.get(a+'versionName')=='2.0.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2100' and m.get(a+'versionName')=='2.1.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -148,11 +148,12 @@ if len(sys.argv)>1:
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
     assert all(t not in xml for t in ('WRITE_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
+    assert b'PURA_START' in dex and b'usb-setsid' in dex and b'wifi-nohup' in dex
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x7d0' in xml and '2.0.0' in xml
+    assert '0x834' in xml and '2.1.0' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

@@ -50,8 +50,9 @@ final class ServiceJournal {
     synchronized java.util.List<Diagnostics.Entry> events(){return log.newest();}
     synchronized int revision(){return log.revision();}
     synchronized void clear(){log.clear();save();}
-    synchronized String report(String state){
-        return "Pura Запись "+Session.NAME+" ("+Session.VERSION+")\n"+state+"\n"+powerText()+
+    synchronized String report(String state,String launch){
+        return "Pura Запись "+Session.NAME+" ("+Session.VERSION+")\n"+state+"\n"+
+            (launch.isEmpty()?"":launch+"\n")+powerText()+
             "\nВремя телефона, от новых событий к старым\n"+log.report();
     }
 }

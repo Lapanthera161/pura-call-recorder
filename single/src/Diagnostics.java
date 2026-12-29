@@ -52,11 +52,26 @@ final class Diagnostics {
         ENCODER("Ошибка кодирования звука",true),
         SILENCE("Нет звукового сигнала. Файл не сохранён",true),
         FINISH("Не удалось завершить сохранение файла",true),
-        OTHER("Ошибка записи. Этап не определён",true);
+        OTHER("Ошибка записи. Этап не определён",true),
+        USB_SETSID("Запуск по USB · setsid"),
+        USB_NOHUP("Запуск по USB · nohup (резерв)"),
+        WIFI_SETSID("Запуск по Wi-Fi · setsid"),
+        WIFI_NOHUP("Запуск по Wi-Fi · nohup (резерв)");
         final String text;
         final boolean problem;
         Event(String text){this(text,false);}
         Event(String text,boolean problem){this.text=text;this.problem=problem;}
+    }
+    // FIX: only predefined launch pairs can reach the history and clipboard.
+    static Event launch(String code){
+        if(code==null)return null;
+        switch(code){
+            case "usb-setsid":return Event.USB_SETSID;
+            case "usb-nohup":return Event.USB_NOHUP;
+            case "wifi-setsid":return Event.WIFI_SETSID;
+            case "wifi-nohup":return Event.WIFI_NOHUP;
+            default:return null;
+        }
     }
     static Event problem(String result){
         if(result==null)return Event.OTHER;

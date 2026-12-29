@@ -43,7 +43,22 @@ assert 'mode!=AudioManager.MODE_NORMAL' in recovery and 'waiting!=this' in recov
 assert 'removeOnModeChangedListener(old)' in recovery and 'stopWaiting(a)' in recovery.split('void disable(App a){',1)[1].split('generation.incrementAndGet()',1)[0]
 assert 'onStopJob' in recovery and 'finally' in recovery and 'cleanup' in recovery
 client=(src/'LocalClient.java').read_text(encoding='utf-8')
-assert '127.0.0.1' in client and 'SingleServer' in client and 'AndroidKeyStore' in client
+# // TEST: both launchers use one identical command after checking the installed APK.
+import json, re
+session=(src/'Session.java').read_text('utf-8')
+windows=(root.parent/'windows/PuraStart.cs').read_text('utf-8')
+assert '127.0.0.1' in client and 'AndroidKeyStore' in client
+assert 'via=wifi; "+Session.LAUNCH+" sleep 1"' in client
+assert 'via=usb; "+Session.LAUNCH' in home
+def literal(src):
+    return json.loads(re.search(r'\bLAUNCH=(".*");$',src,re.M).group(1))
+launch=literal(session)
+assert launch==literal(windows) and launch.count('app_process')==1
+assert launch.index('/system/bin/setsid /system/bin/true')<launch.index('then runner=setsid;')<launch.index('then runner=nohup;')
+assert 'PURA_START=$via-$runner' in launch and '/system/bin/$runner app_process' in launch
+assert 'local.pura.SingleServer </dev/null >/dev/null 2>&1 &' in launch
+assert 'test $(am get-current-user) = 0' in client and 'sha256sum' in client
+assert 'System.getenv("PURA_START")' in (src/'SingleServer.java').read_text('utf-8')
 assert all(x not in recovery+client for x in ['getStringExtra','getDataString','getSSID(', 'allowWirelessDebugging','tcpip ', 'Log.'])
 assert 'WifiRecovery.disable' in (src/'App.java').read_text(encoding='utf-8')
 # // TEST: a standalone USB process cannot subscribe to Android's protected pairing broadcast.

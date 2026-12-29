@@ -5,6 +5,17 @@ import static local.pura.Diagnostics.Event.*;
 public final class DiagnosticsTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        // TEST: a USB cable may power a Wi-Fi session. Never infer the launcher from power.
+        Diagnostics launchLog=new Diagnostics("");
+        for(String route:new String[]{"usb","wifi"})for(String runner:new String[]{"setsid","nohup"}){
+            Diagnostics.Event event=Diagnostics.launch(route+"-"+runner);
+            expect(event!=null&&event.text.contains(route.equals("usb")?"USB":"Wi-Fi"));
+            expect(event.text.contains(runner)&&event.text.contains("резерв")==runner.equals("nohup"));
+            launchLog.add(10000,event);
+            expect(new Diagnostics(launchLog.encode()).report().contains(event.text));
+        }
+        for(String invalid:new String[]{null,"","usb","wifi-other","usb-setsid\nextra","ip-setsid"})
+            expect(Diagnostics.launch(invalid)==null);
         // TEST: distinguish the start, timer and heartbeat even if a partial file was saved.
         expect(Diagnostics.problem("dialer-missing")==DIALER);
         expect(Diagnostics.problem("call-not-ready")==CALL_NOT_READY);

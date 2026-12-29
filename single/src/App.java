@@ -14,6 +14,12 @@ public final class App extends Application {
     // FIX: counts for the last dialer connection, no numbers, names, paths or audio.
     public volatile String diagnostic="";
     public volatile IBinder engine;
+    // FIX: associate the channel with the accepted worker, never with the current USB power state.
+    private Diagnostics.Event launch;
+    synchronized String launchText(boolean live){
+        if(!live||engine==null||!engine.isBinderAlive())return "";
+        return launch==null?"Способ запуска неизвестен":launch.text;
+    }
     public volatile boolean busy,attached;
     public volatile String last="—";
     public final Handler handler=new Handler(Looper.getMainLooper());
@@ -127,32 +133,34 @@ public final class App extends Application {
         if(!ok)save(Mode.MANUAL,selected);
         getSharedPreferences("single",0).edit().putBoolean("allow",ok).apply();
         if(ok){connect();return;}
-        IBinder old=engine;engine=null;
+        IBinder old=engine;engine=null;launch=null;
         if(old!=null){
             Parcel p=Parcel.obtain();
             try{old.transact(16777115,p,null,IBinder.FLAG_ONEWAY);}catch(RemoteException ignored){}
             finally{p.recycle();}
         }
     }
-    synchronized void accept(IBinder b) throws RemoteException {
+    synchronized void accept(IBinder b,Diagnostics.Event method) throws RemoteException {
         if(!Session.accept(Binder.getCallingUid(),enabled,permission(),Session.VERSION)||b==null||!b.pingBinder())
             throw new SecurityException("Pura session unavailable");
         b.linkToDeath(()->{
             synchronized(App.this){
                 if(engine!=b)return;
-                engine=null;
+                engine=null;launch=null;
                 journal.observe(enabled,false,false,false);
             }
             handler.post(()->{connect();WifiRecovery.schedule(this,0);});
         },0);
+        launch=method;
         engine=b;
         journal.observe(enabled,true,true,true);
+        if(method!=null)journal.add(method);
         handler.post(summary::refresh);
     }
     // FIX: discovery belongs to the live server. Never start shell or networking from a UI event.
     public synchronized void connect(){
         if(engine!=null&&!engine.isBinderAlive()){
-            engine=null;
+            engine=null;launch=null;
             journal.observe(enabled,false,false,false);
         }
     }

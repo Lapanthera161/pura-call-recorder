@@ -37,7 +37,7 @@ src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=2.0.0' in shell('dumpsys package '+pkg)
+assert 'versionName=2.1.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'

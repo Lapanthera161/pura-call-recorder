@@ -21,7 +21,7 @@ class StartTest {
         string status=launch.Run();
         Check(count==starts && success==(status==Activation.Ready));
         if(transport!="device")Check(seen.Count==1);
-        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Preview) Check(seen.Count<=2);
+        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Build2000 && hash!=Activation.Preview) Check(seen.Count<=2);
     }
     // TEST: observed USB modes before and after cancelling the Huawei prompt.
     static void CheckRndis(){
@@ -103,12 +103,19 @@ class StartTest {
     [STAThread]
     public static void Main(){
         System.Windows.Forms.Application.EnableVisualStyles();
+        // TEST: check setsid before starting the single worker. Never retry a running server.
+        string selected=Activation.Start(Activation.Preview);
+        if(!selected.Contains("/system/bin/setsid /system/bin/true") ||
+           !selected.Contains("then runner=setsid;") || !selected.Contains("then runner=nohup;") ||
+           !selected.Contains("via=usb;") || !selected.Contains("PURA_START=$via-$runner") ||
+           selected.IndexOf("app_process")!=selected.LastIndexOf("app_process"))
+            {Console.Error.WriteLine("USB needs setsid with nohup fallback and launch origin");Environment.Exit(1);}
         CheckUi();
         // TEST: users must be able to identify the Windows helper independently of the APK.
         var binary=typeof(MainWindow).Assembly;
-        if(binary.GetName().Version.ToString()!="2.0.0.0" ||
-            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="2.0.0.0")
-            throw new Exception("Missing Pura Start 2.0.0 version");
+        if(binary.GetName().Version.ToString()!="2.1.0.0" ||
+            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="2.1.0.0")
+            throw new Exception("Missing Pura Start 2.1.0 version");
         CheckRndis();
         // TEST: refuse stale versions, unreadable/changed networks and invalid port or PIN.
         Check(Activation.Build1621=="8822b0bc0695119f3746fe6409b6b642603cdb856d87a3e7d4111cfe22e844fd");
@@ -120,15 +127,19 @@ class StartTest {
         // TEST: allow legacy USB launch only, never pair an outdated APK.
         Check(!WifiWizard.Valid("device",Activation.Build1701));
         Check(!WifiWizard.Valid("device",Activation.Build1905));
+        Check(!WifiWizard.Valid("device",Activation.Build2000));
+        Check(Activation.Build2000=="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4");
+        Check(Activation.Start(Activation.Build2000).Contains("nohup app_process"));
+        Console.WriteLine("PASS: verified USB route, setsid, nohup fallback, 2000 compatibility");
         Check(!WifiWizard.Valid("device",Activation.Build1803));
         Check(!WifiWizard.Valid("device",Activation.Build1621) && WifiWizard.Valid("device",Activation.Preview));
         Check(!WifiWizard.Valid("unauthorized",Activation.Preview));
-        Console.WriteLine("PASS: wireless authorization restricted to 2.0.0 and validated pairing");
+        Console.WriteLine("PASS: wireless authorization restricted to 2.1.0 and validated pairing");
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
-        // TEST: keep the exact 1.6.0 APK in the allowlist when building 2.0.0.
-        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
+        // TEST: keep the exact 1.6.0 APK in the allowlist when building 2.1.0.
+        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Build2000,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
             Test("unauthorized",v,need,yes,0,false);
             Test("offline",v,need,yes,0,false);
             Test("device",v,off,yes,0,false);

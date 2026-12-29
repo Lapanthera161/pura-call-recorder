@@ -34,6 +34,8 @@ public final class SingleServer {
                 .setPackageName("com.android.shell").build();
             Bundle extras=new Bundle();
             extras.putBinder("journal",journalSource);
+            // FIX: reoffer the worker's original launch on every reconnect. No new server arguments.
+            extras.putString("launch",System.getenv("PURA_START"));
             return (Bundle)Class.forName("android.content.IContentProvider")
                 .getMethod("call",AttributionSource.class,String.class,String.class,String.class,Bundle.class)
                 .invoke(provider,source,Session.AUTH,"offer",Integer.toString(Session.VERSION),extras);

@@ -39,7 +39,7 @@ public final class WifiSetup extends Activity {
     }
     private void instructions(){
         new AlertDialog.Builder(this).setTitle("Один раз с компьютером")
-            .setMessage("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start 2.0.0 выбери «Настроить Wi-Fi».\n\n3. Проверь точку доступа. Вернись на этот экран и нажми «Ввести код». Введи десять цифр с компьютера и заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».")
+            .setMessage("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start 2.1.0 выбери «Настроить Wi-Fi».\n\n3. Проверь точку доступа. Вернись на этот экран и нажми «Ввести код». Введи десять цифр с компьютера и заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».")
             .setPositiveButton("Понятно",null).show();
     }
     private void begin(){
@@ -85,7 +85,7 @@ public final class WifiSetup extends Activity {
         boolean granted=WifiRecovery.granted(a);
         title.setText(running?"Проверяем подключение…":WifiRecovery.summary(a));
         detail.setText(running?"Оставь Wi-Fi включённым.":WifiRecovery.detail(a));
-        hint.setText(on?"Если служба не восстановилась, используй обычный запуск по USB.":"Для первой настройки нужны Pura Start 2.0.0 для Windows и USB-кабель.");
+        hint.setText(on?"Если служба не восстановилась, используй обычный запуск по USB.":"Для первой настройки нужны Pura Start 2.1.0 для Windows и USB-кабель.");
         start.setText(on?"Проверить сейчас":granted?"Ввести код":"Как настроить с компьютером");
         pairing.setVisibility(on&&granted?View.VISIBLE:View.GONE);
         pairing.setEnabled(!running);start.setEnabled(!running);disable.setVisibility(on?View.VISIBLE:View.GONE);

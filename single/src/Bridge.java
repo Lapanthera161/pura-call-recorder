@@ -14,7 +14,7 @@ public final class Bridge extends ContentProvider {
         Bundle r=new Bundle();
         r.putBinder("connection",new IShizukuServiceConnection.Stub(){
             @Override public void connected(IBinder worker)throws RemoteException {
-                app.accept(worker);
+                app.accept(worker,Diagnostics.launch(extras==null?null:extras.getString("launch")));
                 JournalPlayback.attach(worker,extras==null?null:extras.getBinder("journal"));
             }
             @Override public void died(){} // binder death is authoritative

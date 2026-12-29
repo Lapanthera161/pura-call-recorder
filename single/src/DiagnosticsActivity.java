@@ -12,7 +12,7 @@ import java.util.List;
 public final class DiagnosticsActivity extends Activity {
     private PuraStyle s;
     private App app;
-    private TextView state,hint,power,clear;
+    private TextView state,hint,launch,power,clear;
     private LinearLayout history;
     private int revision=-1;
 
@@ -36,9 +36,11 @@ public final class DiagnosticsActivity extends Activity {
         card.setPadding(s.dp(16),s.dp(16),s.dp(16),s.dp(12));
         state=s.text(card,"",19,s.c.ink);state.setTypeface(Typeface.DEFAULT_BOLD);
         hint=s.text(card,"",15,s.c.sub);hint.setPadding(0,s.dp(6),0,s.dp(8));
+        launch=s.text(card,"",15,s.c.ink);
+        launch.setPadding(0,0,0,s.dp(5));
         power=s.text(card,"",14,s.c.sub);
         s.pill(body,"Скопировать отчёт",v->copy());
-        s.note(body,"Отчёт содержит состояние службы и время событий. Номера, контакты и звук в него не входят.");
+        s.note(body,"Отчёт содержит состояние службы, способ запуска и время событий. Номера, контакты и звук в него не входят.");
         LinearLayout title=s.box(true);title.setPadding(s.dp(15),s.dp(6),0,0);body.addView(title);
         TextView heading=s.text(title,"События",17,s.c.ink);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -62,6 +64,9 @@ public final class DiagnosticsActivity extends Activity {
         hint.setText(live?"Pura получает ответ от службы записи.":app.enabled()?
             "Если связь не восстановилась, подключи телефон к доверенному компьютеру и запусти Pura Start.":
             "На главном экране нажми «Разрешить подключение».");
+        String method=app.launchText(live);
+        launch.setText(method);
+        launch.setVisibility(method.isEmpty()?View.GONE:View.VISIBLE);
         power.setText(app.journal.powerText());
         int current=app.journal.revision();
         if(revision==current)return;
@@ -80,7 +85,7 @@ public final class DiagnosticsActivity extends Activity {
     }
     private void copy(){
         update();
-        ClipData data=ClipData.newPlainText("Диагностика Pura",app.journal.report(state.getText().toString()));
+        ClipData data=ClipData.newPlainText("Диагностика Pura",app.journal.report(state.getText().toString(),launch.getText().toString()));
         PersistableBundle extras=new PersistableBundle();
         extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
         data.getDescription().setExtras(extras);

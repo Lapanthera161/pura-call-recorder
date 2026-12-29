@@ -32,7 +32,10 @@ with tempfile.TemporaryDirectory() as d:
     probe="""    public volatile boolean testCall;
     public boolean call(){return testCall;}
     public boolean timerDelay(){
-        return journal.report("").contains("мс")&&journal.events().stream()
+        // TEST: current launch details and existing timer diagnostics must survive in the same report.
+        String method=Diagnostics.launch("wifi-nohup").text;
+        String report=journal.report("ready",method);
+        return report.contains(method)&&report.contains("мс")&&!journal.report("offline","").contains(method)&&journal.events().stream()
             .anyMatch(x->x.event==Diagnostics.Event.TIMER_DELAY&&x.duration>=3150);
     }
     public boolean controlGap(){

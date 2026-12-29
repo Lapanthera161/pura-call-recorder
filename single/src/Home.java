@@ -129,7 +129,7 @@ public final class Home extends Player {
             }).show();
     }
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
-    static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f \"$p\" || exit 1; CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'";
+    static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test $(am get-current-user) = 0 && test -f \"$p\" || exit 1; via=usb; "+Session.LAUNCH+"'";
     static void instructions(Activity host){
         TextView t=new TextView(host);t.setTextIsSelectable(true);
         PuraStyle s=new PuraStyle(host);t.setPadding(s.dp(22),s.dp(10),s.dp(22),0);
@@ -165,6 +165,8 @@ public final class Home extends Player {
     @Override protected void onPause(){dismissMenu();state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
         super.dump(prefix,fd,pw,args);
-        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic+" updates="+Updates.status());
+        boolean live=App.self.permission();
+        pw.println("PuraLaunch "+App.self.launchText(live));
+        pw.println("PuraSingle enabled="+App.self.enabled()+" live="+live+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic+" updates="+Updates.status());
     }
 }

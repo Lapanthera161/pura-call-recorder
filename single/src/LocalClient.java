@@ -73,7 +73,7 @@ final class LocalClient {
         String digest=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest()));
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); "+
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+digest+" || exit 1; "+
-            "CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 & sleep 1";
+            "via=wifi; "+Session.LAUNCH+" sleep 1";
     }
     void verifyOrStart(App a,BooleanSupplier allowed) throws Exception {
         Set<Integer> stale=new HashSet<>();

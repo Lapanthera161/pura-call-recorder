@@ -34,7 +34,7 @@ if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
 # FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
 $readme=@'
-Pura Start 2.0.0 · Windows x64, .NET Framework 4.8
+Pura Start 2.1.0 · Windows x64, .NET Framework 4.8
 
 1. Распакуй этот архив в отдельную папку. Если у тебя уже есть Platform Tools 37.0.1,
    можно заменить только PuraStart.exe рядом с папкой platform-tools.
@@ -50,8 +50,10 @@ Pura Start 2.0.0 · Windows x64, .NET Framework 4.8
    Если активен сетевой режим RNDIS, отключи связь с PC Manager, USB-модем и трансляцию экрана.
 5. Запусти PuraStart.exe. Дождись «Готово к записи», отключи кабель и через 30 секунд
    проверь «Служба на связи» в Pura → четыре точки → Диагностика.
+   В Pura 2.1.0 виден способ запуска. Основной — setsid, резервный — nohup.
+   Подключение кабеля само по себе не меняет способ запуска уже работающей службы.
 
-Необязательно, только для Pura 2.0.0. Чтобы восстанавливать службу после загрузки без ПК,
+Необязательно, только для Pura 2.1.0. Чтобы восстанавливать службу после загрузки без ПК,
 нажми «Настроить Wi-Fi» в своей защищённой сети. Проверь адрес точки по роутеру.
 Потребуется право менять системные настройки, а после сопряжения приложение сможет
 выполнять действия с правами ADB. Доверие Android к точке и ключу сохраняется отдельно.
@@ -72,7 +74,7 @@ $sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm 
 $names+='SHA256SUMS.txt'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip="$d\PuraStart-2.0.0-Windows-x64.zip"
+$zip="$d\PuraStart-2.1.0-Windows-x64.zip"
 $file=[IO.File]::Create($zip)
 try{
  $archive=[IO.Compression.ZipArchive]::new($file,[IO.Compression.ZipArchiveMode]::Create,$true,[Text.Encoding]::UTF8)

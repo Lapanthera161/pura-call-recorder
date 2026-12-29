@@ -1,4 +1,11 @@
-# Pura 2.0.0 · один APK
+# Pura 2.1.0 · тестовая сборка 2100
+
+## Карта изменений сборки 2100
+
+- [Команда в Pura](src/Home.java) и [клиент доверенного Wi-Fi](src/LocalClient.java) используют [Session.LAUNCH](src/Session.java). [Pura Start для Windows](../windows/PuraStart.cs) выполняет ту же проверку для подписанной 2100. Для совместимых предыдущих APK, включая 2000, сохранён прежний запуск по USB. Новое сопряжение в Pura Start 2.1.0 доступно только для соответствующего APK.
+- До запуска службы выполняется короткая проверка `setsid`. Если она завершилась с ошибкой или команда отсутствует, выбирается доступный `nohup`. Если недоступны обе команды, запуск прекращается. Ожидание ответа службы не вызывает повторного запуска через другой механизм.
+- [SingleServer](src/SingleServer.java) передаёт способ запуска при каждом подключении. [Bridge](src/Bridge.java) и [App](src/App.java) связывают его с принятым экземпляром службы. [Диагностика](src/DiagnosticsActivity.java) показывает текущий способ отдельно от питания по USB. При потере связи строка исчезает. [Локальный журнал](src/ServiceJournal.java) сохраняет событие подключения. [Допустимые значения](src/Diagnostics.java) не содержат адресов, имён сети и ключей.
+- Проверки охватывают [команды Windows](../windows/StartTest.cs), [совпадение команд](tests/wifi_check.py), [формат событий](tests/DiagnosticsTest.java), [смену процесса и резервный запуск](tests/diagnostics_emulator.py). [Проверка на телефоне](../TEST.md#сборка-2100).
 
 ## Карта изменений сборки 2000
 
@@ -102,7 +109,7 @@
 4. В «Моих записях» выбери папку «Внутренняя память → Sounds → CallRecord». Оригиналы M4A могут содержать номер в имени. Выбери чтение или доступ с удалением. Права можно изменить в разделе «Доступ».
 
 ```powershell
-adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f "$p" || exit 1; CLASSPATH="$p" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'
+adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test $(am get-current-user) = 0 && test -f "$p" || exit 1; via=usb; if /system/bin/setsid /system/bin/true </dev/null >/dev/null 2>&1; then runner=setsid; elif test -x /system/bin/nohup; then runner=nohup; else exit 1; fi; CLASSPATH="$p" PURA_START=$via-$runner /system/bin/$runner app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'
 ```
 
 ## Карта варианта

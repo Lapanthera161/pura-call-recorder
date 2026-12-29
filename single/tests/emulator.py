@@ -33,9 +33,11 @@ def verify(enabled,live):
 def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert not shell('pm list packages moe.shizuku.privileged.api').strip()
-assert 'versionName=2.0.0' in shell('dumpsys package com.huawei.phone.recorder')
+assert 'versionName=2.1.0' in shell('dumpsys package com.huawei.phone.recorder')
 src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
-cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
+import json
+launcher=json.loads(re.search(r'\bLAUNCH=(".*");$',(pathlib.Path(__file__).resolve().parents[1]/'src/Session.java').read_text(encoding="utf-8"),re.M).group(1))
+cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"').replace('"+Session.LAUNCH+"',launcher)
 def server():return shell('pidof pura_single || true').strip()
 def rejected():
     # // TEST: a cold app_process can still be exiting after the first second.
