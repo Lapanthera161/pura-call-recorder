@@ -13,7 +13,7 @@ Assert-SingleStep 'dependencies'
 $d='work\single-'+[guid]::NewGuid().ToString('N').Substring(0,8)
 New-Item -ItemType Directory -Path "$d\out" | Out-Null
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
-$java+=@('PhonePolicy','PhoneBridge','Logic','Tracks','ContactNames','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
+$java+=@('PhonePolicy','PhoneBridge','Logic','Tracks','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
 javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\DiagnosticsTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java

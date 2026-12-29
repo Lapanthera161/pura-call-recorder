@@ -7,6 +7,20 @@ public final class CatalogTest {
     public static void main(String[] args)throws Exception{
         // TEST: names are transient, no changes to the caller, alias, or filename.
         Tracks saved=Tracks.parse("89990001234_20261222133000.m4a");
+        // TEST: a direction belongs to one uniquely matched, answered SIM call.
+        long start=saved.startMillis();
+        check(start>0);
+        check(saved.direction(0,"+7 999 000-12-34",start-8000,82,2,82324)==2);
+        check(saved.direction(0,"89990001234",start-19000,18,1,18900)==1);
+        check(saved.direction(0,"+79990001235",start,18,1,18900)==0);
+        check(saved.direction(0,"+79990001234",start+3000,18,1,18900)==0);
+        check(saved.direction(0,"+79990001234",start-125000,18,1,18900)==0);
+        check(saved.direction(0,"+79990001234",start-3000,0,1,1500)==0);
+        check(saved.direction(0,"+79990001234",start-3000,18,3,18900)==0);
+        check(saved.direction(0,"+79990001234",start-3000,82,2,6200)==0);
+        check(saved.direction(2,"+79990001234",start-3000,18,1,18900)==-1);
+        check(saved.direction(-1,"+79990001234",start-3000,18,1,18900)==-1);
+        check(Tracks.parse("unknown_20261222133000.m4a").direction(0,"unknown",start,18,1,18900)==0);
         check(saved.matches("ОЛЬГА","Смета","Ольга С."));
         check(saved.matches("смета","Смета","Ольга С."));
         check(saved.matches("999 000","Смета","Ольга С."));

@@ -29,6 +29,49 @@ public final class Player extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     // FIX: a display-only option, never used for recording policy, filenames, sharing or logs.
     private static final int NAMES=102;
+    private static final int DIRECTIONS=103;
+    private CancellationSignal directions;
+    private boolean canReadCalls(){
+        return checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private boolean directionsAllowed(){
+        return App.CATALOG&&titles.getBoolean("directions",false)&&canReadCalls();
+    }
+    private void changeDirections(boolean enabled){
+        if(enabled&&!canReadCalls()){
+            new AlertDialog.Builder(this).setTitle("Направление звонка")
+                .setMessage("Для значков входящих и исходящих Pura сверит номер, время и длительность с журналом вызовов на телефоне. Доступ необязателен. Запись и воспроизведение работают и без него.")
+                .setNegativeButton("Отмена",null)
+                .setPositiveButton("Продолжить",(d,w)->requestPermissions(new String[]{android.Manifest.permission.READ_CALL_LOG},DIRECTIONS)).show();
+            return;
+        }
+        titles.edit().putBoolean("directions",enabled).apply();
+        refreshDirections();
+    }
+    private void clearDirections(){
+        if(directions!=null){directions.cancel();directions=null;}
+        for(Row r:all)r.direction=0;
+    }
+    private void refreshDirections(){
+        // FIX: no call history on disk. A stopped activity or revoked grant invalidates every row.
+        clearDirections();adapter.notifyDataSetChanged();
+        if(!foreground||folder==null||all.isEmpty()||!directionsAllowed())return;
+        directions=new CancellationSignal();
+        for(Row row:all)if(row.durationMs>0)lookupDirection(row);
+    }
+    private void lookupDirection(Row row){
+        CancellationSignal signal=directions;
+        if(signal==null||!foreground||row.durationMs<=0)return;
+        people.execute(()->{
+            if(signal.isCanceled()||!directionsAllowed())return;
+            int kind=CallDirections.lookup(getContentResolver(),row.track,row.durationMs,signal);
+            if(kind==0||signal.isCanceled())return;
+            ui.post(()->{
+                if(signal!=directions||!foreground||!directionsAllowed()||isDestroyed())return;
+                row.direction=kind;adapter.notifyDataSetChanged();
+            });
+        });
+    }
     private final ExecutorService people=Executors.newSingleThreadExecutor();
     private Map<String,String> labels=Collections.emptyMap();
     private CancellationSignal lookup;
@@ -47,6 +90,11 @@ public final class Player extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==DIRECTIONS){
+            boolean granted=results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&canReadCalls();
+            changeDirections(granted);
+            if(!granted)App.self.notice("Нет доступа к журналу. Значки направления выключены");
+        }
         if(code==NAMES){
             boolean granted=results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&canReadNames();
             changeNames(granted);
@@ -103,6 +151,8 @@ public final class Player extends Activity {
         final Tracks track;
         final Uri uri;
         String length="…",line="";
+        long durationMs;
+        int direction;
         final String original,file,key,hash;
         Row(Uri tree,String original,String file,String hash){
             this.original=original;this.file=file;this.hash=hash;track=Tracks.parse(original);
@@ -276,7 +326,20 @@ public final class Player extends Activity {
                 String person=contact(r);
                 phone.setTypeface(Typeface.DEFAULT);phone.setText(person.isEmpty()?r.track.number:person);phone.setTextColor(selected?GREEN:INK);
                 phone.setTextDirection(person.isEmpty()?View.TEXT_DIRECTION_LTR:View.TEXT_DIRECTION_FIRST_STRONG);
-                ((TextView)col.getChildAt(1)).setText(App.CATALOG?r.track.clock()+(r.line.isEmpty()?"":"   ·   "+r.line):r.track.caption);
+                TextView stamp=(TextView)col.getChildAt(1);
+                String caption=App.CATALOG?r.track.clock()+(r.line.isEmpty()?"":"   ·   "+r.line):r.track.caption;
+                stamp.setText(caption);
+                android.graphics.drawable.Drawable badge=null;
+                String description=caption;
+                if(r.direction==1||r.direction==2){
+                    boolean incoming=r.direction==1;
+                    badge=icon(incoming?"incoming":"outgoing");
+                    badge.setTint(SUB);
+                    description=(incoming?"Входящий":"Исходящий")+", "+caption;
+                }
+                stamp.setContentDescription(description);
+                stamp.setCompoundDrawablePadding(dp(6));
+                stamp.setCompoundDrawablesRelativeWithIntrinsicBounds(badge,null,null,null);
                 TextView alias=(TextView)col.getChildAt(2);
                 String name=titles.getString(r.key,"");alias.setText(name);
                 alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
@@ -336,7 +399,8 @@ public final class Player extends Activity {
         if(App.CATALOG){
             boolean write=writable();
             String[] options={write?"Оставить только чтение":"Разрешить удаление","Отключить доступ","Сбросить каталог",
-                namesAllowed()?"Скрыть имена из контактов":"Показать имена из контактов"};
+                namesAllowed()?"Скрыть имена из контактов":"Показать имена из контактов",
+                directionsAllowed()?"Скрыть направление звонков":"Показать направление звонков"};
             new AlertDialog.Builder(this).setTitle(write?"CallRecord · чтение и удаление":"CallRecord · только чтение")
                 .setItems(options,(dialog,i)->{
                     if(i==0){
@@ -347,7 +411,8 @@ public final class Player extends Activity {
                         }else requestWrite(null);
                     }else if(i==1)disconnect();
                     else if(i==2)resetCatalog();
-                    else changeNames(!namesAllowed());
+                    else if(i==3)changeNames(!namesAllowed());
+                    else changeDirections(!directionsAllowed());
                 }).setNegativeButton("Отмена",null).show();
             return;
         }
@@ -428,7 +493,7 @@ public final class Player extends Activity {
         closeTrack();load();
     }
     private void load(){
-        clearNames();
+        clearNames();clearDirections();
         final int g=++generation;
         catalogHint="";
         release();
@@ -484,7 +549,7 @@ public final class Player extends Activity {
             Collections.sort(found,(a,b)->a.track.compareTo(b.track));
             ui.post(()->{
                 if(g!=generation)return;
-                catalogHint=summary;all.addAll(found);filter();refreshNames();
+                catalogHint=summary;all.addAll(found);filter();refreshNames();refreshDirections();
                 if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
                 if(current!=null){
                     for(Row r:rows)if(r.uri.equals(current)){select(r,position);return;}
@@ -494,13 +559,15 @@ public final class Player extends Activity {
             for(Row r:found){
                 if(g!=generation)return;
                 String length="—";
+                long measured=0;
                 try(MediaMetadataRetriever mr=new MediaMetadataRetriever()){
                     mr.setDataSource(this,r.uri);
                     String ms=mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-                    if(ms!=null)length=Logic.clock(Long.parseLong(ms)/1000);
+                    if(ms!=null){measured=Long.parseLong(ms);length=Logic.clock(measured/1000);}
                 }catch(Exception ignored){}
                 String text=length;
-                ui.post(()->{if(g==generation){r.length=text;adapter.notifyDataSetChanged();}});
+                long durationMs=measured;
+                ui.post(()->{if(g==generation){r.length=text;r.durationMs=durationMs;lookupDirection(r);adapter.notifyDataSetChanged();}});
             }
         });
     }
@@ -710,6 +777,7 @@ public final class Player extends Activity {
             String value="Выбрано — "+marked.size();
             if(marked.size()==1){
                 Row r=marked.get(0);value=r.track.number+"\n"+r.track.caption+"\nДлительность  "+r.length;
+                if(r.direction==1||r.direction==2)value+=r.direction==1?"\nВходящий":"\nИсходящий";
                 if(!r.line.isEmpty())value+="\n"+r.line;
                 if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
             }
@@ -819,14 +887,14 @@ public final class Player extends Activity {
     @Override protected void onResume(){
         super.onResume();foreground=true;
         if(!java.util.Objects.equals(saved(),folder))load();
-        else refreshNames();
+        else{refreshNames();refreshDirections();}
     }
     @Override protected void onPause(){foreground=false;pause();super.onPause();}
     @Override protected void onStop(){
-        clearNames();generation++;release();unregisterReceiver(unplug);super.onStop();
+        clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
     }
     @Override protected void onDestroy(){
-        clearNames();people.shutdownNow();generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
+        clearNames();clearDirections();people.shutdownNow();generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle b){
         b.putString("query",search.getText().toString());
@@ -834,6 +902,11 @@ public final class Player extends Activity {
         super.onSaveInstanceState(b);b.putParcelable("track",current);b.putInt("offset",position);
     }
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
+        if(App.CATALOG){
+            int incoming=0,outgoing=0;
+            for(Row r:rows){if(r.direction==1)incoming++;if(r.direction==2)outgoing++;}
+            pw.println("PuraDirections enabled="+directionsAllowed()+" incoming="+incoming+" outgoing="+outgoing);
+        }
         pw.println("Pura100 library="+(folder!=null)+" items="+rows.size()+" ready="+ready+
           " playing="+(ready&&media.isPlaying())+" position="+position+" duration="+(ready?duration:0));
     }

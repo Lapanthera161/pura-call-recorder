@@ -44,6 +44,19 @@ final class Tracks implements Comparable<Tracks> {
         return caption.substring(0,10);
     }
     String clock(){return caption.substring(caption.length()-8);}
+    // FIX: CallLog.DATE may include dialing. Match an answered call by the entire
+    // number, a bounded start window and the actual recording duration. Never guess.
+    long startMillis(){
+        java.util.List<ZoneOffset> offsets=ZoneId.systemDefault().getRules().getValidOffsets(date);
+        return offsets.size()==1?date.toInstant(offsets.get(0)).toEpochMilli():-1;
+    }
+    int direction(int match,String raw,long callStart,long seconds,int type,long audioMs){
+        if(match<0||type<1||type>2||seconds<1||seconds>86400||audioMs<=0||!isCaller(raw))return match;
+        long start=startMillis();
+        if(start<=0||callStart<start-120000||callStart>start+1000)return match;
+        if(Math.abs(seconds*1000-audioMs)>2000)return match;
+        return match==0?type:-1;
+    }
     // FIX: ambiguous labels fall back to the full number. Keep titles independent.
     static String contactLabel(String previous,String value){
         if(value==null)return "";

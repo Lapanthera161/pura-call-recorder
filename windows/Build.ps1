@@ -1,3 +1,4 @@
+﻿# FIX: keep this file UTF-8 with BOM for Windows PowerShell 5.1.
 param([Parameter(Mandatory=$true)][string]$Apk,[Parameter(Mandatory=$true)][string]$PlatformTools)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
@@ -59,6 +60,7 @@ $names=@('PuraStart.exe','Прочти меня.txt','Google Platform Tools 37.0
 $sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$name}
 [IO.File]::WriteAllLines("$d\SHA256SUMS.txt",[string[]]$sums,[Text.UTF8Encoding]::new($false))
 $names+='SHA256SUMS.txt'
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip="$d\PuraStart-1.6.2-Windows-x64.zip"
 $file=[IO.File]::Create($zip)

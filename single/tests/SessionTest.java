@@ -3,14 +3,15 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,1620));
-        expect(!Session.accept(2000,false,false,1620));
-        expect(!Session.accept(2000,true,true,1620));
+        expect(!Session.accept(1000,true,false,1621));
+        expect(!Session.accept(2000,false,false,1621));
+        expect(!Session.accept(2000,true,true,1621));
         expect(!Session.accept(2000,true,false,1501));
         expect(!Session.accept(2000,true,false,1500));
         expect(!Session.accept(2000,true,false,1400));
         expect(!Session.accept(2000,true,false,1600));
-        expect(Session.accept(2000,true,false,1620));
+        expect(!Session.accept(2000,true,false,1620));
+        expect(Session.accept(2000,true,false,1621));
         // TEST: only the same bound session can complete a late, explicit command.
         Object ui=new Object();
         Logic.StartGate start=new Logic.StartGate(100,4,ui);

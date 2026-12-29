@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys, subprocess, zipfile, xml.etree.ElementTree as ET
 p=Path(__file__).resolve().parents[1]
+# // TEST: Windows PowerShell 5.1 needs a BOM to parse the Russian filenames and ZIP readme.
+assert (p.parent/'windows/Build.ps1').read_bytes().startswith(b'\xef\xbb\xbf')
 a='{http://schemas.android.com/apk/res/android}'
 m=ET.parse(p/'AndroidManifest.xml').getroot()
 app=m.find('application')
@@ -25,8 +27,8 @@ for night in (False,True):
         x,y=sorted([colors[fg],colors[bg]])
         assert (y+.05)/(x+.05)>=4.5,(fg,bg)
 assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(encoding="utf-8")
-# // TEST: only optional local contact lookup and GitHub update check.
-assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.INTERNET']
+# // TEST: optional contacts, optional read-only call history, GitHub update check.
+assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.READ_CALL_LOG','android.permission.INTERNET']
 updates=(p/'src/Updates.java').read_text(encoding="utf-8")
 assert 'getBoolean("daily",false)' in updates and 'setInstanceFollowRedirects(false)' in updates
 assert 'api.github.com/repos/' in updates and 'Lapanthera161/pura-call-recorder' in updates
@@ -81,14 +83,22 @@ actions={x.get(a+'name') for x in home.findall("intent-filter/action")}
 assert actions=={'android.intent.action.MAIN','android.intent.action.SEND','android.intent.action.PROCESS_TEXT'}
 assert {x.get(a+'mimeType') for x in home.findall("intent-filter/data")}=={'text/plain'}
 assert "getPrimaryClip(" not in (p/'src/Home.java').read_text(encoding="utf-8")
-assert "READ_CALL_LOG" not in (p/'AndroidManifest.xml').read_text(encoding='utf-8')
+assert 'getBoolean("directions",false)&&canReadCalls()' in player
+assert 'signal!=directions||!foreground||!directionsAllowed()' in player
+assert 'stamp.setCompoundDrawablesRelativeWithIntrinsicBounds(badge,null,null,null)' in player
+directions=(p.parent/'src/CallDirections.java').read_text(encoding='utf-8')
+assert 'Calls.NUMBER,Calls.DATE,Calls.DURATION,Calls.TYPE' in directions
+assert not any(k in directions for k in ('Log.d(', '.insert(', '.update(', '.delete(', 'SharedPreferences','openConnection'))
+for name in ('incoming','outgoing'):
+    assert ET.parse(p.parent/'res/drawable'/('pura_'+name+'.xml')).getroot().get(a+'width')=='16dp'
+assert all('CallLog' not in f.read_text(encoding='utf-8') for f in (p/'src').glob('*.java'))
 alias=app.find('activity-alias')
 assert alias.get(a+'name')=='com.android.phone.recorder.autorecord.AutoRecordCall'
 assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1620' and m.get(a+'versionName')=='1.6.2'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1621' and m.get(a+'versionName')=='1.6.2'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -109,14 +119,15 @@ if len(sys.argv)>1:
             assert t in dex,t
         assert b'moe.shizuku.privileged.api' not in dex
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
-    assert all(t not in xml for t in ('READ_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
+    assert all(t not in xml for t in ('WRITE_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x654' in xml and '1.6.2' in xml
-    assert xml.count('E: uses-permission')==2 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
+    assert '0x655' in xml and '1.6.2' in xml
+    assert xml.count('E: uses-permission')==3 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
+    assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex
     assert b'local/pura/JournalTile;' in dex and 'android.permission.BIND_QUICK_SETTINGS_TILE' in xml
