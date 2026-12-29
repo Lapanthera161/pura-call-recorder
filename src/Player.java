@@ -205,6 +205,7 @@ public final class Player extends Activity {
         String length="…",line="";
         long durationMs;
         int direction;
+        boolean group;
         final String original,file,key,hash;
         Row(Uri tree,String original,String file,String hash){
             this.original=original;this.file=file;this.hash=hash;track=Tracks.parse(original);
@@ -212,6 +213,57 @@ public final class Player extends Activity {
             // FIX: titles saved by older versions were keyed by the original tree URI.
             key=CatalogStore.uri(tree,original).toString();
         }
+    }
+    private FrameLayout stage;
+    private LinearLayout library;
+    private RecordingView detail;
+    private Row detailed;
+    private boolean restoreDetail;
+    private float speed=1f;
+    private String who(Row r){
+        String person=contact(r);
+        return r.group?"Конференция":person.isEmpty()?r.track.number:person;
+    }
+    String detailTitle(){
+        Row r=detailed;
+        String t=titles.getString(r.key,"");
+        return t.isEmpty()?who(r):t;
+    }
+    // FIX: show a second surface for the selected URI without reopening a paused or playing track.
+    private void openDetail(Row r){
+        if(!App.CATALOG||detail!=null||!rows.contains(r))return;
+        if(!r.uri.equals(current)||media==null)select(r,0);
+        if(media==null)return;
+        search.clearFocus();
+        getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(),0);
+        detailed=r;
+        detail=new RecordingView(this,colors,r.uri,r.hash,titles);
+        stage.addView(detail,-1,-1);library.setVisibility(View.GONE);
+        detail.requestApplyInsets();
+        if(ready)detail.ready(duration);
+        detail.sync(position);detail.playing(playing);
+        detail.setRate(speed);
+    }
+    private void hideDetail(){
+        if(detail==null)return;
+        detail.dispose();stage.removeView(detail);detail=null;detailed=null;
+        library.setVisibility(View.VISIBLE);adapter.notifyDataSetChanged();
+    }
+    boolean setSpeed(float rate){
+        if(!ready)return false;
+        try{
+            if(media.isPlaying())media.setPlaybackParams(media.getPlaybackParams().setSpeed(rate));
+            speed=rate;return true;
+        }catch(RuntimeException problem){App.self.notice("Скорость недоступна");return false;}
+    }
+    void detailAction(String name){
+        if(detail==null||inCall()||!all.contains(detailed))return;
+        pause();
+        Row row=detailed;
+        if(name.equals("Удалить")){askDelete(Collections.singletonList(row));return;}
+        if(name.equals("Сведения")){details(Collections.singletonList(row));return;}
+        if(name.equals("Отправить")){confirmShare(Collections.singletonList(row));return;}
+        if(name.equals("Переименовать"))rename(row);
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private LinearLayout box(boolean horizontal){
@@ -257,7 +309,8 @@ public final class Player extends Activity {
         LinearLayout root=box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(colors==null?0xfff1f3f5:colors.paper);
         root.setOnApplyWindowInsetsListener((v,in)->{Insets s=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(s.left+dp(15),s.top+dp(6),s.right+dp(15),s.bottom+dp(6));return in;});
-        setContentView(root);
+        stage=new FrameLayout(this);library=root;stage.addView(root,-1,-1);setContentView(stage);
+        restoreDetail=App.CATALOG&&b!=null&&b.getBoolean("detail");
         // FIX: request dark icons against the light status bar, including edge-to-edge EMUI.
         int darkIcons=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
             |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -376,7 +429,11 @@ public final class Player extends Activity {
                 LinearLayout col=(LinearLayout)summary.getChildAt(0);
                 TextView phone=(TextView)col.getChildAt(0);
                 String person=contact(r);
-                phone.setTypeface(Typeface.DEFAULT);phone.setText(person.isEmpty()?r.track.number:person);phone.setTextColor(selected?GREEN:INK);
+                phone.setTypeface(Typeface.DEFAULT);phone.setText(who(r));phone.setTextColor(selected?GREEN:INK);
+                android.graphics.drawable.Drawable group=r.group?icon("group"):null;
+                if(group!=null)group.setTint(selected?GREEN:INK);
+                phone.setCompoundDrawablePadding(dp(7));
+                phone.setCompoundDrawablesRelativeWithIntrinsicBounds(group,null,null,null);
                 phone.setTextDirection(person.isEmpty()?View.TEXT_DIRECTION_LTR:View.TEXT_DIRECTION_FIRST_STRONG);
                 TextView stamp=(TextView)col.getChildAt(1);
                 String caption=App.CATALOG?r.track.clock()+(r.line.isEmpty()?"":"   ·   "+r.line):r.track.caption;
@@ -416,6 +473,7 @@ public final class Player extends Activity {
                 summary.setStateDescription(selected?"Развёрнуто":"Свёрнуто");
                 summary.setOnClickListener(v->{
                     if(!marked.isEmpty()){mark(r);return;}
+                    if(App.CATALOG){openDetail(r);return;}
                     if(r.uri.equals(current))closeTrack();
                     else select(r,0);
                 });
@@ -563,6 +621,7 @@ public final class Player extends Activity {
             if(!JournalPolicy.match(first.file,first.file,first.file,first.hash,hash))return null;
             Row row=new Row(tree,first.file,first.file,hash);
             row.line=CatalogStore.line(this,row.original,hash);
+            row.group=CatalogStore.conference(this,row.original,hash);
             return row;
         }catch(IOException|RuntimeException unavailable){return null;}
     }
@@ -627,6 +686,7 @@ public final class Player extends Activity {
                     }else{
                         Row row=new Row(tree,original,file,hash);
                         row.line=CatalogStore.line(this,original,hash);
+                        row.group=CatalogStore.conference(this,original,hash);
                         found.add(row);
                     }
                 }
@@ -662,12 +722,14 @@ public final class Player extends Activity {
                 if(current!=null){
                     for(Row r:rows)if(r.uri.equals(current)){
                         if(media==null)select(r,position);
+                        if(restoreDetail){restoreDetail=false;openDetail(r);}
                         else if(r==early)list.setSelectionFromTop(rows.indexOf(r),0);
                         return;
                     }
                     closeTrack();
                 }
             });
+            long[] intervals=null;
             for(Row r:found){
                 if(g!=generation)return;
                 String length="—";
@@ -679,7 +741,16 @@ public final class Player extends Activity {
                 }catch(Exception ignored){}
                 String text=length;
                 long durationMs=measured;
-                ui.post(()->{if(g==generation){r.length=text;r.durationMs=durationMs;lookupDirection(r);adapter.notifyDataSetChanged();}});
+                boolean group=r.group;
+                if(App.CATALOG&&!group&&r.original.startsWith("unknown_")&&durationMs>0){
+                    if(intervals==null)intervals=Conference.recent();
+                    if(g==generation)group=CatalogStore.markConference(this,r.original,r.hash,durationMs,intervals);
+                }
+                boolean isGroup=group;
+                ui.post(()->{if(g==generation){
+                    r.length=text;r.durationMs=durationMs;lookupDirection(r);
+                    if(r.group!=isGroup){r.group=isGroup;filter();}else adapter.notifyDataSetChanged();
+                }});
             }
         });
     }
@@ -695,6 +766,7 @@ public final class Player extends Activity {
     }
     private void playing(boolean on){
         playing=on;
+        if(detail!=null)detail.playing(on);
         if(current==null)return;
         ImageButton button=list.findViewWithTag(current);
         if(button!=null)paintControl(button,on);
@@ -705,7 +777,7 @@ public final class Player extends Activity {
     private void select(Row r,int offset){select(r,offset,false);}
     private void select(Row r,int offset,boolean fromControl){select(r,offset,fromControl,null);}
     private void select(Row r,int offset,boolean fromControl,JournalEntry target){
-        release();current=r.uri;position=offset;playWhenReady=fromControl;
+        release();current=r.uri;position=offset;playWhenReady=fromControl;speed=1f;
         info.setVisibility(View.VISIBLE);
         info.setText("Открываю…");panel.setVisibility(View.VISIBLE);
         int index=rows.indexOf(r);
@@ -724,6 +796,7 @@ public final class Player extends Activity {
                     duration=p.getDuration();
                     if(duration<=0){failure();return;}
                     ready=true;enabled(true);bar.setMax(duration);
+                    if(detail!=null)detail.ready(duration);
                     info.setVisibility(View.GONE);
                     total.setText(Logic.clock(duration/1000));
                     if(offset>0&&offset<duration)jump(offset);else display(0);
@@ -745,12 +818,13 @@ public final class Player extends Activity {
         }catch(Exception e){failure();}
     }
     private void display(int pos){
+        if(detail!=null)detail.sync(pos);
         position=pos;if(!drag){time.setText(Logic.clock(pos/1000));bar.setProgress(pos);}
     }
     private void failure(){
-        release();enabled(false);info.setVisibility(View.VISIBLE);info.setText("Файл недоступен. Обнови список.");
+        hideDetail();release();enabled(false);info.setVisibility(View.VISIBLE);info.setText("Файл недоступен. Обнови список.");
     }
-    private void jump(int pos){
+    void jump(int pos){
         if(!ready)return;
         try{
             ended=false;
@@ -764,6 +838,7 @@ public final class Player extends Activity {
     private void dropFocus(){
         if(focus!=null){AudioFocusRequest old=focus;focus=null;audio.abandonAudioFocusRequest(old);}
     }
+    void pauseDetail(){pause();}
     private void pause(){
         waitingForFocus=null;playWhenReady=false;
         ui.removeCallbacks(tick);
@@ -780,7 +855,7 @@ public final class Player extends Activity {
         playWhenReady=false;playing(false);
     }
     private void closeTrack(){
-        release();current=null;position=0;panel.setVisibility(View.GONE);adapter.notifyDataSetChanged();
+        restoreDetail=false;hideDetail();release();current=null;position=0;panel.setVisibility(View.GONE);adapter.notifyDataSetChanged();
     }
     private final Runnable tick=new Runnable(){
         public void run(){
@@ -788,12 +863,16 @@ public final class Player extends Activity {
             try{
                 if(!foreground||inCall()){pause();return;}
                 if(media.isPlaying()){
-                    display(media.getCurrentPosition());ui.postDelayed(this,200);
+                    int at=media.getCurrentPosition();
+                    if(detail!=null&&detail.editing&&at>=detail.right){pause();jump(detail.left);return;}
+                    int next=detail==null?at:detail.next(at);
+                    if(next!=at)jump(next);else display(at);
+                    ui.postDelayed(this,detail!=null?60:200);
                 }
             }catch(RuntimeException e){failure();}
         }
     };
-    private void toggle(){
+    void toggle(){
         if(!ready||!foreground)return;
         try{
             if(media.isPlaying()){pause();return;}
@@ -807,7 +886,10 @@ public final class Player extends Activity {
                 dropFocus();App.self.notice("Звук сейчас занят");return;
             }
             if(Tracks.sendSeek(started,true,position))media.seekTo(position,MediaPlayer.SEEK_CLOSEST);
-            media.start();started=true;playing(true);ui.postDelayed(tick,120);
+            media.start();started=true;
+            if(speed!=1f)try{media.setPlaybackParams(media.getPlaybackParams().setSpeed(speed));}
+            catch(RuntimeException unsupported){speed=1f;if(detail!=null)detail.setRate(speed);}
+            playing(true);ui.postDelayed(tick,60);
         }catch(RuntimeException e){failure();}
     }
     // FIX: keep a filtered view in newest-first order. Selection is restricted to that view.
@@ -821,18 +903,19 @@ public final class Player extends Activity {
     private Map<String,Row> pendingDelete;
     private static final int REMOVE=100;
     private void filter(){
+        if(detail!=null&&!detail.editing)detail.title.setText(detailTitle());
         rows.clear();
         String q=search.getText().toString();
         for(Row r:all){
             if(!callerFilter.isEmpty()&&!r.track.isCaller(callerFilter))continue;
-            if(r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
+            if((r.group&&"конференция".contains(q.trim().toLowerCase(java.util.Locale.ROOT)))||r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
                 ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
         }
         message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
             "Записей — "+rows.size()+"   ·   Сначала новые")+(q.isEmpty()?catalogHint:""));
         adapter.notifyDataSetChanged();
     }
-    private android.graphics.drawable.Drawable icon(String name){
+    android.graphics.drawable.Drawable icon(String name){
         android.graphics.drawable.Drawable image=getDrawable(getResources().getIdentifier("pura_"+name,"drawable",getPackageName())).mutate();
         if(colors!=null&&!"marked".equals(name)&&!"empty".equals(name)){
             image.setTint("pause".equals(name)?GREEN:"search".equals(name)?SUB:INK);
@@ -876,13 +959,20 @@ public final class Player extends Activity {
         selection();
     }
     @Override public void onBackPressed(){
+        if(detail!=null){
+            if(detail.editing)detail.editor(false);else hideDetail();
+            return;
+        }
         if(!marked.isEmpty()){marked.clear();selection();}
         else if(getIntent().hasExtra("journalId")&&isTaskRoot())finishAndRemoveTask();
         else super.onBackPressed();
     }
     private void rename(){
         if(marked.size()!=1)return;
-        Row row=marked.get(0);String key=row.key;
+        rename(marked.get(0));
+    }
+    private void rename(Row row){
+        String key=row.key;
         EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Название");
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(70)});
         name.setText(titles.getString(key,""));name.selectAll();
@@ -894,11 +984,12 @@ public final class Player extends Activity {
                 marked.clear();selection();filter();
             }).show();
     }
-    private void details(){
+    private void details(){details(marked);}
+    private void details(java.util.List<Row> marked){
             if(marked.isEmpty())return;
             String value="Выбрано — "+marked.size();
             if(marked.size()==1){
-                Row r=marked.get(0);value=r.track.number+"\n"+r.track.caption+"\nДлительность  "+r.length;
+                Row r=marked.get(0);value=(r.group?"Конференция":r.track.number)+"\n"+r.track.caption+"\nДлительность  "+r.length;
                 if(r.direction==1||r.direction==2)value+=r.direction==1?"\nВходящий":"\nИсходящий";
                 if(!r.line.isEmpty())value+="\n"+r.line;
                 if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
@@ -906,7 +997,8 @@ public final class Player extends Activity {
             new AlertDialog.Builder(this).setTitle("Сведения").setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null).show();
 
     }
-    private void confirmShare(){
+    private void confirmShare(){confirmShare(marked);}
+    private void confirmShare(java.util.List<Row> marked){
         if(marked.isEmpty())return;
         ArrayList<Uri> files=new ArrayList<>();for(Row r:marked)files.add(r.uri);
         new AlertDialog.Builder(this).setTitle("Отправить записи?")
@@ -940,7 +1032,8 @@ public final class Player extends Activity {
         Uri tree=DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR);
         return file.equals(DocumentsContract.buildDocumentUriUsingTree(tree,id));
     }
-    private void askDelete(){
+    private void askDelete(){askDelete(marked);}
+    private void askDelete(java.util.List<Row> marked){
         if(marked.isEmpty()||inCall())return;
         Map<String,Row> ids=new HashMap<>();
         for(Row r:marked)ids.put(DocumentsContract.getDocumentId(r.uri),r);
@@ -993,7 +1086,7 @@ public final class Player extends Activity {
                         if(DocumentsContract.deleteDocument(getContentResolver(),uri)){
                             removed++;
                             if(App.CATALOG)CatalogStore.forget(this,row.original);
-                            titles.edit().remove(row.key).apply();
+                            titles.edit().remove(row.key).remove("tags/"+row.hash).apply();
                         }
                     }catch(Exception ignored){}
                     final int count=removed;
@@ -1013,18 +1106,21 @@ public final class Player extends Activity {
     }
     @Override protected void onPause(){journal=null;foreground=false;pause();super.onPause();}
     @Override protected void onStop(){
-        clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
+        restoreDetail=detail!=null;hideDetail();clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
     }
     @Override protected void onDestroy(){
         clearNames();clearDirections();people.shutdownNow();generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle b){
+        b.putBoolean("detail",detail!=null||restoreDetail);
         b.putString("query",search.getText().toString());
         b.putBoolean("latest",latest);b.putString("caller",callerFilter);
         super.onSaveInstanceState(b);b.putParcelable("track",current);b.putInt("offset",position);
     }
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
         if(App.CATALOG){
+            int groups=0;for(Row r:rows)if(r.group)groups++;
+            pw.println("PuraPlayer groups="+groups+" detail="+(detail!=null)+" wave="+(detail!=null&&detail.peaks!=null)+" rate="+speed);
             int incoming=0,outgoing=0;
             for(Row r:rows){if(r.direction==1)incoming++;if(r.direction==2)outgoing++;}
             pw.println("PuraDirections enabled="+directionsAllowed()+" incoming="+incoming+" outgoing="+outgoing);

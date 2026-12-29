@@ -3,6 +3,7 @@ package com.android.phone.recorder;
 import android.os.*;
 import local.pura.App;
 import java.lang.reflect.Field;
+import java.util.concurrent.*;
 
 // TEST: isolated test APK with two in-process binder doubles and a simulated SIM state.
 // The production service is never registered and no audio worker is included.
@@ -13,10 +14,24 @@ public final class DialerTest {
     static void check(boolean value,String what){if(!value)throw new AssertionError(what);}
     static final class Audio extends Binder {
         int starts,stops;
-        long start;
+        long start,last,maxGap;
+        boolean simulateGuard,expired;
+        final CountDownLatch gap=new CountDownLatch(1);
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("local.pura.v3");
-            if(what==1){starts++;start=SystemClock.elapsedRealtime();}
+            long now=SystemClock.elapsedRealtime();
+            if(simulateGuard&&last>0){
+                maxGap=Math.max(maxGap,now-last);
+                // TEST: mirror only the existing 3 s silence-of-control safeguard, never capture audio.
+                if(maxGap>=3000){
+                    expired=true;
+                    out.writeNoException();out.writeString("saved");out.writeLong(start);out.writeString("unknown_20100102030405.m4a");
+                    out.writeInt(0);out.writeInt(0);out.writeLong(0);out.writeInt(1);
+                    gap.countDown();return true;
+                }
+            }
+            last=now;
+            if(what==1){starts++;start=now;}
             if(what==3)stops++;
             out.writeNoException();out.writeString(what==3?"saved":"active");
             out.writeLong(start);out.writeString("");out.writeInt(what==3?0:1);return true;
@@ -24,12 +39,13 @@ public final class DialerTest {
     }
     static final class Ui extends Binder {
         boolean failIndicator;
-        int failures,ticks;
+        int failures,ticks,delaySecondTick;
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("com.android.phone.recorder.IRecordServiceAdapter");
             if(what==3&&in.readInt()!=0&&failIndicator)return false;
             if(what==2&&in.readString()!=null){
                 ticks++;
+                if(ticks==2&&delaySecondTick>0)SystemClock.sleep(delaySecondTick);
                 if(failures>0){failures--;return false;}
             }
             out.writeNoException();return true;
@@ -48,7 +64,7 @@ public final class DialerTest {
         app.testCall=true;s.poll();check(audio.starts==1&&app.busy,"delayed start");
         ui.failures=1;audio.start-=7000;s.poll();s.poll();
         check(audio.stops==0&&ui.ticks==3&&app.busy,"timer recovered at 7s");
-        app.testCall=false;s.poll();check(audio.stops==1&&!app.busy,"hangup");
+        app.testCall=false;s.poll();check(audio.stops==1&&!app.busy&&!app.heartbeatStop(),"hangup");
         s=fixture(app,ui);long t=SystemClock.elapsedRealtime();
         s.toggle("unknown",t,0,ui);s.toggle("unknown",t+50,0,ui);
         app.testCall=true;s.poll();check(audio.starts==1,"cancelled");
@@ -61,6 +77,20 @@ public final class DialerTest {
         s=fixture(app,ui);s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);
         set(s,"bound",false);s.poll();
         check(audio.stops==4&&!app.busy,"detached");
+        // TEST: block the second timer callback on the real serial poller with a SIM still active.
+        Audio control=new Audio();control.simulateGuard=true;app.engine=control;
+        Ui delayed=new Ui();delayed.delaySecondTick=3150;
+        RecorderServer sim=fixture(app,delayed);
+        Field field=RecorderServer.class.getDeclaredField("serial");field.setAccessible(true);
+        ScheduledExecutorService queue=(ScheduledExecutorService)field.get(sim);
+        try{
+            queue.submit(()->sim.toggle("unknown",SystemClock.elapsedRealtime(),0,delayed)).get(2,TimeUnit.SECONDS);
+            queue.scheduleWithFixedDelay(sim::poll,180,200,TimeUnit.MILLISECONDS);
+            check(control.gap.await(7,TimeUnit.SECONDS),"no control gap");
+            queue.submit(()->{}).get(2,TimeUnit.SECONDS);
+            check(app.heartbeatStop()&&control.expired&&control.stops==0&&control.maxGap>=3000,"missed confirmation");
+            check(app.testCall&&!app.busy&&app.permission()&&control.isBinderAlive(),"recording stopped, service alive");
+        }finally{queue.shutdownNow();}
         app.testCall=false;
     }
 }

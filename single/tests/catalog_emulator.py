@@ -36,7 +36,7 @@ src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=1.8.0' in shell('dumpsys package '+pkg)
+assert 'versionName=1.9.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'
@@ -71,6 +71,9 @@ assert 'TestAlias' in a and '89990001234' in a and any('Связано по со
 tap("89990001234")
 time.sleep(.9)
 assert 'ready=true playing=false' in shell('dumpsys activity top')
+assert 'detail=true' in shell('dumpsys activity top')
+shell('input keyevent BACK')
+time.sleep(.4)
 # // TEST: a theme change may recreate the activity, but must never trigger playback.
 for value in ('yes','no'):
  shell('cmd uimode night '+value)

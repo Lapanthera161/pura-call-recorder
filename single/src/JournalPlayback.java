@@ -22,6 +22,24 @@ final class JournalPlayback {
     static void enableList(Context c,boolean value){prefs(c).edit().putBoolean("journal_list",value).apply();}
     static void enable(Context c,boolean value){prefs(c).edit().putBoolean("journal_play",value).apply();}
     static void attach(IBinder engine,IBinder binder){probe=binder;owner=engine;}
+    // FIX: separate read-only query on the bound service, no arguments or telephone numbers.
+    static long[] conferenceWindows(){
+        App a=App.self;
+        IBinder service=probe;
+        if(a==null||!a.enabled()||a.engine==null||a.engine!=owner||service==null)return new long[0];
+        Parcel in=Parcel.obtain(),out=Parcel.obtain();
+        try{
+            in.writeInterfaceToken(TOKEN);
+            if(!service.transact(3,in,out,0))return new long[0];
+            out.readException();
+            int n=out.readInt();
+            if(n<=0||n>64||(n&1)!=0||out.dataAvail()!=n*8||probe!=service||!a.enabled())return new long[0];
+            long[] times=new long[n];
+            for(int i=0;i<n;i++)times[i]=out.readLong();
+            return times;
+        }catch(Exception e){return new long[0];}
+        finally{in.recycle();out.recycle();}
+    }
     static boolean available(App app){
         return (opted(app)||list(app))&&app.enabled()&&app.engine!=null&&app.engine==owner&&probe!=null
             &&probe.isBinderAlive()&&!app.busy&&!app.attached&&!app.call();
@@ -82,12 +100,18 @@ final class JournalPlayback {
         final AtomicBoolean running=new AtomicBoolean();
         Source(Context shell,int uid){this.shell=shell;this.uid=uid;}
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags) {
-            if((what!=1&&what!=2)||out==null||Binder.getCallingUid()!=uid)return false;
+            if((what!=1&&what!=2&&what!=3)||out==null||Binder.getCallingUid()!=uid)return false;
             in.enforceInterface(TOKEN);
             if(in.dataAvail()!=0||!running.compareAndSet(false,true))return false;
             long ident=Binder.clearCallingIdentity();
             try{
                 out.writeNoException();
+                if(what==3){
+                    long[] times=Conference.parse(readSnapshot("telecom"));
+                    out.writeInt(times.length);
+                    for(long time:times)out.writeLong(time);
+                    return true;
+                }
                 if(what==2){
                     AudioManager am=shell.getSystemService(AudioManager.class);
                     boolean idle=am!=null&&am.getMode()==AudioManager.MODE_NORMAL&&!am.isMusicActive();
@@ -151,14 +175,24 @@ final class JournalPlayback {
             int offset=(int)(state.getPosition()+elapsed*Math.max(0,Math.min(2,state.getPlaybackSpeed())));
             out.writeInt(5);out.writeString(name);out.writeInt(offset);out.writeLong(now);return true;
         }
-        // FIX: only two fixed Android services. Anonymous pipes, bounded reads, never save a dump.
+        // FIX: fixed service names, no client-provided strings or arguments. Never persist snapshots.
         private static String readService(boolean media)throws Exception{
+            String text=readSnapshot(media?"media.player":"activity");
+            if(text==null)return null;
+            try(Reader input=new StringReader(text)){
+                if(media)return JournalPolicy.track(input);
+                if(JournalPolicy.menu(input))return "menu";
+                input.reset();
+                return JournalPolicy.origin(input)?"yes":null;
+            }
+        }
+        private static String readSnapshot(String name)throws Exception{
             IBinder service=(IBinder)Class.forName("android.os.ServiceManager").getMethod("getService",String.class)
-                .invoke(null,media?"media.player":"activity");
+                .invoke(null,name);
             if(service==null)return null;
             ParcelFileDescriptor[] ends=ParcelFileDescriptor.createPipe();
             try(ParcelFileDescriptor sink=ends[1];ParcelFileDescriptor source=ends[0]){
-                service.dumpAsync(sink.getFileDescriptor(),media?new String[0]:new String[]{"activities",PKG});
+                service.dumpAsync(sink.getFileDescriptor(),"activity".equals(name)?new String[]{"activities",PKG}:new String[0]);
                 sink.close();
                 long until=SystemClock.elapsedRealtime()+720;
                 byte[] chunk=new byte[16384];
@@ -173,12 +207,7 @@ final class JournalPlayback {
                     if(data.size()+count>2097152)return null;
                     data.write(chunk,0,count);
                 }
-                try(Reader input=new StringReader(data.toString("UTF-8"))){
-                    if(media)return JournalPolicy.track(input);
-                    if(JournalPolicy.menu(input))return "menu";
-                    input.reset();
-                    return JournalPolicy.origin(input)?"yes":null;
-                }
+                return data.toString("UTF-8");
             }
         }
     }

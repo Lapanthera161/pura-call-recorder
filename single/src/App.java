@@ -153,6 +153,7 @@ public final class App extends Application {
     }
     @Override public void onCreate(){
         super.onCreate();self=this;
+        Conference.source=JournalPlayback::conferenceWindows;
         WifiRecovery.recoverPending(this);
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
         journal=new ServiceJournal(this,enabled);

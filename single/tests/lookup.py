@@ -25,16 +25,17 @@ with tempfile.TemporaryDirectory() as d:
     <application android:name="local.pura.App" android:allowBackup="false">
     <activity android:name="local.pura.LookupTest" android:exported="true"/>
     </application></manifest>""")
-    # // TEST: replace only the SIM audio mode in a temporary test copy.
+    # // TEST: simulate the SIM audio mode and expose the last event type in a temporary test copy.
     code=(src/'src'/'App.java').read_text(encoding='utf-8')
     start=code.index('    public boolean call(){')
     end=code.index('\n    }',start)+6
-    (w/'App.java').write_text(code[:start]+'    public boolean testCall; public boolean call(){return testCall;}'+code[end:],encoding='utf-8')
+    (w/'App.java').write_text(code[:start]+'    public boolean testCall; public boolean call(){return testCall;} public boolean heartbeatStop(){return journal.events().get(0).event==Diagnostics.Event.HEARTBEAT_STOP;}'+code[end:],encoding='utf-8')
     java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
-    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer')]
+    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
     # // TEST: synthetic call/lookup harness has no network or system settings access.
     (w/'WifiRecovery.java').write_text('package local.pura; final class WifiRecovery {static void recoverPending(App a){} static void disable(App a){} static void schedule(App a,int n){}}')
-    java+=[w/'WifiRecovery.java',w/'App.java',src/'tests'/'DialerTest.java']
+    (w/'JournalPlayback.java').write_text('package local.pura; final class JournalPlayback {static long[] conferenceWindows(){return new long[0];}}')
+    java+=[w/'JournalPlayback.java',w/'WifiRecovery.java',w/'App.java',src/'tests'/'DialerTest.java']
     run('javac','--release','11','-encoding','UTF-8','-d',w,'-cp',jar,*java,src/'tests'/'LookupTest.java')
     run(bt/'d8.bat','--min-api','33','--lib',jar,'--output',w,*w.rglob('*.class'))
     apk=w/'test.apk'
@@ -46,11 +47,11 @@ with tempfile.TemporaryDirectory() as d:
     adb('install','--no-incremental','-g',apk)
     try:
         adb('shell','am','start','-W','-n',pkg+'/local.pura.LookupTest')
-        for _ in range(18):
+        for _ in range(32):
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
-                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop')
+                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall with live service')
                 break
             if 'FAIL' in state:raise AssertionError(state)
         else:raise AssertionError('No lookup result')

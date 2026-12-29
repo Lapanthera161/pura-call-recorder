@@ -15,11 +15,15 @@ New-Item -ItemType Directory -Path "$d\out" | Out-Null
 python single\wifi_deps.py $d
 Assert-SingleStep 'pinned Wi-Fi dependencies'
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
-$java+=@('PhonePolicy','PhoneBridge','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
+$java+=@('PhonePolicy','PhoneBridge','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','Conference','AudioTools','ClipPolicy','RecordingView','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
 Assert-SingleStep 'compile tests'
+java -cp "$d;$d\out" local.pura.PlayerFeaturesTest
+Assert-SingleStep 'conference and audio'
+python single\tests\player_features.py
+Assert-SingleStep 'player features'
 java -cp "$d;$d\out" local.pura.WifiPolicyTest
 Assert-SingleStep 'wifi'
 python single\tests\wifi_check.py
@@ -44,8 +48,10 @@ java -cp "$d;$d\out" local.pura.PhonePolicyTest
 Assert-SingleStep 'SIM and Huawei settings'
 java -cp "$d;$d\out" local.pura.ReleasePolicyTest
 Assert-SingleStep 'update check'
+# FIX: keep d8.bat below cmd.exe's command length limit even in a long worktree.
 $files=@(Get-ChildItem -LiteralPath "$d\out" -Recurse -Filter '*.class').FullName
-& "$bin\d8.bat" --min-api 33 --lib $jar --output $d $files lib\aidl.jar "$d\libadb.jar" "$d\spake.jar" "$d\bc.jar" "$d\conscrypt.jar"
+[IO.File]::WriteAllLines((Join-Path $PWD "$d\classes.txt"),[string[]]$files,[Text.UTF8Encoding]::new($false))
+& "$bin\d8.bat" --min-api 33 --lib $jar --output $d "@$d\classes.txt" lib\aidl.jar "$d\libadb.jar" "$d\spake.jar" "$d\bc.jar" "$d\conscrypt.jar"
 Assert-SingleStep 'dex'
 & "$bin\aapt2.exe" compile --dir res -o "$d\res.zip"
 Assert-SingleStep 'resources'
@@ -55,7 +61,7 @@ python single\wifi_deps.py $d package
 Assert-SingleStep 'APK and notices'
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-1.8.0.apk'
+$apk='work\Pura-1.9.0.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -64,7 +70,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-1.8.0-unsigned.apk'
+    $apk='work\Pura-1.9.0-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

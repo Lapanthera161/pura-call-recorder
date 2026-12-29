@@ -26,7 +26,7 @@ public final class RecorderButton extends AccessibilityService {
     private final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
     private int generation,observed=-1;
     private long opened,closing;
-    private boolean reading,heard;
+    private boolean reading,heard,menuRejected;
     private JournalPlayback.Choice chosen;
     private int seek;
     private final Runnable probe=this::probeJournal;
@@ -46,7 +46,7 @@ public final class RecorderButton extends AccessibilityService {
         if(!validJournal())return;
         boolean sound=playing();
         heard|=sound;
-        boolean menu=JournalPolicy.quiet(SystemClock.elapsedRealtime()-opened,JournalPlayback.list(this),heard,sound);
+        boolean menu=!menuRejected&&JournalPolicy.quiet(SystemClock.elapsedRealtime()-opened,JournalPlayback.list(this),heard,sound);
         if(reading||(!menu&&(!sound||!JournalPlayback.opted(this)))){retryJournal();return;}
         int key=generation;
         reading=true;
@@ -59,7 +59,12 @@ public final class RecorderButton extends AccessibilityService {
                 reading=false;
                 if(key!=generation||!validJournal())return;
                 if(choice==null){
-                    if(menu&&!playing()){disarm();return;}
+                    // FIX: Play requests a result even before Huawei has a playing audio session.
+                    // Never retry it as a menu. Wait for actual sound within the original deadline.
+                    if(menu){
+                        if(!JournalPlayback.opted(this)){disarm();return;}
+                        menuRejected=true;
+                    }
                     retryJournal();return;
                 }
                 chosen=choice;closeAndOpen();
@@ -85,7 +90,7 @@ public final class RecorderButton extends AccessibilityService {
                 &&"com.android.soundrecorder.RecordListActivity".equals(e.getClassName())
                 &&(JournalPlayback.opted(this)||JournalPlayback.list(this))&&unlocked()){
             if(observed==window&&validJournal())return;
-            disarm();heard=false;observed=window;opened=SystemClock.elapsedRealtime();
+            disarm();heard=false;menuRejected=false;observed=window;opened=SystemClock.elapsedRealtime();
             JournalPlayback.status="window";ui.post(probe);
         }
         phase="event";

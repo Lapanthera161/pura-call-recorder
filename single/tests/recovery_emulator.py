@@ -17,7 +17,7 @@ def shell(command):
 def guard():
     assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
     assert shell('getprop ro.boot.qemu')=='1' and shell('getprop ro.hardware')=='ranchu'
-    assert 'versionCode=1803 ' in shell('dumpsys package com.huawei.phone.recorder')
+    assert 'versionCode=1901 ' in shell('dumpsys package com.huawei.phone.recorder')
 
 def live():
     return shell('pidof pura_single || true').isdigit()

@@ -13,7 +13,7 @@ assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware
 contacts='com.huawei.contacts'
 recorder='com.huawei.soundrecorder'
 app='com.huawei.phone.recorder'
-assert 'versionCode=1803 ' in shell('dumpsys package '+app)
+assert 'versionCode=1901 ' in shell('dumpsys package '+app)
 def install(folder,pkg,cls,code):
  assert not shell('pm path '+pkg+' || true').strip()
  d=folder/pkg;d.mkdir()
@@ -52,10 +52,14 @@ public class DialtactsActivity extends Activity {
   stale.setActive(true);
   stale.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(3,0,1f,android.os.SystemClock.elapsedRealtime()).build());
   LinearLayout box=new LinearLayout(this);box.setOrientation(1);setContentView(box);
-  for(int n=0;n<4;n++){
+  for(int n=0;n<5;n++){
    final int id=n;
    Button btn=new Button(this);btn.setText("Fixture "+n);
-   btn.setOnClickListener(v->startActivity(new Intent().setClassName("com.huawei.soundrecorder","com.android.soundrecorder.RecordListActivity").putExtra("which",id)));
+   btn.setOnClickListener(v->{
+    Intent target=new Intent().setClassName("com.huawei.soundrecorder","com.android.soundrecorder.RecordListActivity").putExtra("which",id);
+    // TEST: requestCode=103 marks a Play from Contacts even while its recording is still loading.
+    if(id==4)startActivityForResult(target,103);else startActivity(target);
+   });
    box.addView(btn,-1,240);
   }
  }
@@ -78,7 +82,11 @@ public class RecordListActivity extends Activity {
   LinearLayout box=new LinearLayout(this);box.setId(id("call_record_list_fragment_id"));root.addView(box,-1,-1);
   ListView rows=new ListView(this);rows.setId(android.R.id.list);box.addView(rows,-1,-1);
   int which=getIntent().getIntExtra("which",0);
-  if(which<1||which>3)return;
+  if(which==4){
+   new Handler(Looper.getMainLooper()).postDelayed(()->{if(!isFinishing()&&!isDestroyed())begin(2);},1050);
+  }else if(which>=1&&which<=3)begin(which);
+ }
+ void begin(int which){
   try {
    if(which==3){
     which=1;
@@ -120,9 +128,9 @@ def press(n):
 def check():
  print(shell('dumpsys activity service com.huawei.phone.recorder/local.pura.RecorderButton |grep PuraButton; dumpsys activity com.huawei.phone.recorder/local.pura.Player |grep Pura100 || true'))
 def top():return shell('dumpsys activity activities |grep topResumedActivity |head -1')
-def verify(n):
+def verify(n,delayed=False):
     assert contacts+'/' in top(),top()
-    press(n)
+    press(4 if delayed else n)
     for i in range(12):
         time.sleep(.28)
         if app+'/local.pura.Player' not in top():continue
@@ -147,7 +155,7 @@ from pathlib import Path
 src=Path("single/tests/catalog_emulator.py").resolve()
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0].replace('def launch():','def launchPura():'))
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=1803 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=1901 ' in shell('dumpsys package '+pkg)
 assert not shell('ls -A '+folder+' 2>/dev/null || true').strip()
 shell('mkdir -p '+folder)
 with tempfile.TemporaryDirectory() as d:
@@ -190,6 +198,8 @@ try:
  shell("input keyevent BACK")
  time.sleep(.6)
  verify(2)
+ verify(2,delayed=True)
+ print('PASS: delayed playback resolves to the requested recording')
  assert 'NoAudio' in shell("dumpsys media_session")
  press(3)
  time.sleep(3.6)

@@ -33,6 +33,18 @@ public final class CatalogStore {
         }
         return "";
     }
+    // FIX: remember only a verified recording identity, never participants or a call timeline.
+    static synchronized boolean conference(Context c,String name,String hash){
+        return name.startsWith("unknown_")&&hash!=null&&indexedOriginal(c,name,hash)
+            &&hash.equals(prefs(c).getString("group/"+name,null));
+    }
+    static synchronized boolean markConference(Context c,String name,String hash,long duration,long[] windows){
+        Tracks track=Tracks.parse(name);
+        if(track==null||!name.startsWith("unknown_")||!indexedOriginal(c,name,hash)
+                ||!Conference.matches(windows,track.startMillis(),duration))return false;
+        prefs(c).edit().putString("group/"+name,hash).apply();
+        return true;
+    }
     static Uri uri(Uri tree,String name){
         if(!Catalog.safe(name))throw new IllegalArgumentException();
         return DocumentsContract.buildDocumentUriUsingTree(tree,Tracks.DIR+"/"+name);
@@ -55,6 +67,13 @@ public final class CatalogStore {
                     synchronized(CatalogStore.class){
                         SharedPreferences p=prefs(app);
                         if(!p.contains(name))p.edit().putString(name,hash).apply();
+                    }
+                    if(name.startsWith("unknown_")){
+                        try(android.media.MediaMetadataRetriever meta=new android.media.MediaMetadataRetriever()){
+                            meta.setDataSource(app,file);
+                            long duration=Long.parseLong(meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+                            markConference(app,name,hash,duration,Conference.recent());
+                        }
                     }
                 }
                 return;
@@ -87,6 +106,6 @@ public final class CatalogStore {
         app.getSharedPreferences("titles",Context.MODE_PRIVATE).edit().clear().apply();
     }
     static synchronized void forget(Context app,String original){
-        prefs(app).edit().remove(original).remove("line/"+original).apply();
+        prefs(app).edit().remove(original).remove("line/"+original).remove("group/"+original).apply();
     }
 }

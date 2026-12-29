@@ -41,7 +41,7 @@ def verify(enabled,live):
 def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert not shell('pm list packages moe.shizuku.privileged.api').strip()
-assert 'versionName=1.8.0' in shell('dumpsys package com.huawei.phone.recorder')
+assert 'versionName=1.9.0' in shell('dumpsys package com.huawei.phone.recorder')
 src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
 cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
 def server():return shell('pidof pura_single || true').strip()
