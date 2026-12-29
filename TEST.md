@@ -24,7 +24,7 @@
 
 Для [первой настройки](README.md#первая-настройка-телефона) в EMUI нужны два разных переключателя. Проверь «Отладка по USB» и «Разрешить отладку по ADB только при зарядке» в меню «Для разработчиков». Отдельно укажи, какой режим подключения ты выбрал в уведомлении USB. По одному названию режима нельзя определить состояние переключателей.
 
-Снимки в [памятке](docs/Pura-1.6.0-Setup-RU.pdf) сделаны на EMUI 16. На экране «USB-подключение» была отметка «Только зарядка», хотя в системном свойстве `sys.usb.state` оставался `mtp`. Это наблюдение на одном устройстве. Статус на снимке «Диагностика» зафиксирован до отключения кабеля.
+В [инструкции 1.6.2](docs/Pura-1.6.2-Setup-RU.pdf) использованы шесть снимков EMUI 16 из [памятки 1.6.0](docs/Pura-1.6.0-Setup-RU.pdf). На экране «USB-подключение» была отметка «Только зарядка», хотя в системном свойстве `sys.usb.state` оставался `mtp`. Это наблюдение на одном устройстве. Статус на снимке «Диагностика» зафиксирован до отключения кабеля.
 
 1. В [стабильной версии](README.md#подключение-и-проверка-без-кабеля) запусти службу, открой **Pura → Диагностика** и проверь «Служба на связи» до отключения и через 30 секунд без кабеля. Звонок не нужен.
 2. В 1.6.2 при обрыве нажми «Скопировать отчёт» в разделе «Диагностика» на телефоне. Укажи параметры отладки и момент потери связи. Проверь текст перед отправкой. Аудио, номера телефонов, серийный номер и полные системные журналы присылать не нужно.
@@ -203,8 +203,22 @@ for step in steps:
 for name in ('emui-debugging', 'emui-startup', 'emui-usb-mode', 'pura-ready', 'pura-diagnostics'):
     path = 'docs/images/' + name + '.png'
     assert f'src="{path}"' in setup and Path(path).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), name
-pdf = 'docs/Pura-1.6.0-Setup-RU.pdf'
-assert pdf in header and pdf in index and Path(pdf).read_bytes().startswith(b'%PDF-')
+# // TEST Памятка 1.6.2 должна вести на файлы релиза и открываться по ссылкам в обеих инструкциях.
+pdf = 'docs/Pura-1.6.2-Setup-RU.pdf'
+assert pdf in index and pdf in Path('TEST.md').read_text(encoding='utf-8').split(chr(96)*3+'python')[0]
+# // TEST Скачивание PDF из того же выпуска и описание функций именно сборки 1621.
+pdf_url = release + Path(pdf).name
+assert pdf_url + ')' in header and pdf_url + ')' in table[2], 'PDF в релизе 1.6.2'
+changes = guide.split('## Что нового в 1.6.2', 1)[1].split('## ', 1)[0]
+for phrase in ('1,2 секунды', 'таймер', 'имени', '↙', '↗', '1621', pdf):
+    assert phrase in changes, phrase
+data = Path(pdf).read_bytes()
+assert data.startswith(b'%PDF-') and data.rstrip().endswith(b'%%EOF')
+for target in (release + 'Pura-1.6.2.apk', release + zipname, release + 'SHA256SUMS.txt',
+               'https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip'):
+    assert target.encode('ascii') in data, target
+assert b'pura-start-c636-test' not in data and b'PuraStart-1.6.1-' not in data
+assert Path('docs/Pura-1.6.0-Setup-RU.pdf').is_file()
 # // TEST Различаем запрос подключения Huawei и системную отладку до запуска EXE.
 warning = setup.split('### Подключение и проверка без кабеля', 1)[1].split('Запусти **`PuraStart.exe`**', 1)[0]
 for phrase in ('Huawei PC Manager', '«ОТМЕНА»', '«ПОДКЛЮЧИТЬ»', 'Разрешить отладку по USB?', '«Разрешить»', 'доверенного ПК'):
