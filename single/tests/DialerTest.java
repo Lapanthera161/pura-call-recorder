@@ -17,6 +17,7 @@ public final class DialerTest {
         volatile long start,last,maxGap;
         volatile boolean simulateGuard,expired;
         volatile boolean slowControl;
+        volatile String fileNumber;
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("local.pura.v3");
             long now=SystemClock.elapsedRealtime();
@@ -31,7 +32,7 @@ public final class DialerTest {
                 }
             }
             last=now;
-            if(what==1){starts++;start=now;}
+            if(what==1){starts++;start=now;fileNumber=in.readString();}
             if(what==2){
                 polls++;
                 if(slowControl){slowControl=false;SystemClock.sleep(1100);}
@@ -80,9 +81,11 @@ public final class DialerTest {
         Audio audio=new Audio();app.engine=audio;
         Ui ui=new Ui();RecorderServer s=fixture(app,null);
         app.testCall=false;
-        s.toggle("unknown",SystemClock.elapsedRealtime(),0,null);
+        // TEST: preserve the dialer number even when the saved contact uses a different prefix.
+        s.toggle("89990001234",SystemClock.elapsedRealtime(),0,null);
         set(s,"adapter",ui);s.poll();check(audio.starts==0,"early");
         app.testCall=true;s.poll();drain(s);check(audio.starts==1&&app.busy,"delayed start");
+        check("89990001234".equals(audio.fileNumber),"domestic number rewritten");
         ui.failures=1;audio.start-=7000;s.poll();drain(s);s.poll();drain(s);
         check(audio.stops==0&&ui.ticks==3&&app.busy,"timer recovered at 7s");
         app.testCall=false;s.poll();check(audio.stops==1&&!app.busy&&!app.heartbeatStop(),"hangup");
@@ -90,11 +93,13 @@ public final class DialerTest {
         s.toggle("unknown",t,0,ui);s.toggle("unknown",t+50,0,ui);
         app.testCall=true;s.poll();check(audio.starts==1,"cancelled");
         s=fixture(app,ui);ui.failIndicator=true;
-        s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);drain(s);
+        s.toggle("+79990001234",SystemClock.elapsedRealtime(),0,ui);drain(s);
+        check("+79990001234".equals(audio.fileNumber),"international number rewritten");
         check(audio.stops==2&&!app.busy,"missing indicator");
         s=fixture(app,ui);ui.failIndicator=false;ui.failures=3;
         s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);drain(s);s.poll();drain(s);s.poll();drain(s);
         check(audio.stops==3&&!app.busy,"timer timeout");
+        check("unknown".equals(audio.fileNumber),"hidden caller rewritten");
         s=fixture(app,ui);s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);
         set(s,"bound",false);s.poll();
         check(audio.stops==4&&!app.busy,"detached");

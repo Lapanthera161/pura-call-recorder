@@ -110,6 +110,8 @@ public final class SettingsHub extends Activity {
         s.divider(access,36);
         folder=description(access,s.action(access,"Папка CallRecord","history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true))));
+        // FIX: Huawei decides whether to show Play before Pura receives any playback request.
+        s.note(page,"Значок ▶ показывает Huawei. Если контакт сохранён с +7, при наборе через 8 значка может не быть. Для следующего звонка набери номер с +7. Уже сделанную запись ищи в Pura → Мои записи.");
         TextView why=s.note(page,"Зачем нужен доступ");
         why.setTypeface(Typeface.DEFAULT_BOLD);why.setTextColor(s.c.ink);
         s.note(page,"Huawei сначала открывает «Диктофон». Служба проверяет структуру его окна, нажимает стрелку «Назад» и открывает Pura. Она не читает текст и не выполняет жестов.");

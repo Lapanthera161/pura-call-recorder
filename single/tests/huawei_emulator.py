@@ -19,6 +19,8 @@ click('Переходы из вызовов')
 def switches():
     return [n.get("checked") for n in view() if n.get("class")=="android.widget.Switch"]
 expect('Плеер из журнала вызовов','Список из меню «Вызовы»','Специальные возможности','не читает текст')
+# // TEST: users can find the fallback before granting access to the Recorder.
+expect('Значок ▶','через 8','+7','Мои записи')
 assert switches()==['false','false']
 click('Плеер из журнала вызовов')
 assert switches()==['true','false']

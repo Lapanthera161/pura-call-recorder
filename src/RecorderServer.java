@@ -140,6 +140,7 @@ public final class RecorderServer extends Service {
         activeBinding=binding;lastControl=maxGap=maxTimer=0;
         activeUi=ui;timer=new Logic.TimerGuard();retrying=false;
         scan="none";time="";stopping=false;pending=true;
+        // FIX: keep the original prefix. Renaming a file cannot fix Huawei's contact-to-call comparison.
         request(1,number);
     }
     void stopFor(String reason){

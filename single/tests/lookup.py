@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
-                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall, continued recording, delay report, manual stop and hangup while blocked, 8 s deadline, separate control delay')
+                print('PASS: original 8, +7 and hidden caller retained, contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall, continued recording, delay report, manual stop and hangup while blocked, 8 s deadline, separate control delay')
                 break
             if 'FAIL' in state:raise AssertionError(state)
         else:raise AssertionError('No lookup result')

@@ -6,6 +6,9 @@ public final class JournalTest {
         // TEST: a shared number is an exact filter. Never broaden it to a substring.
         Tracks r=Tracks.parse("+79990001234_20261221132001.m4a");
         ok(r.isCaller("8 (999) 000-12-34"));
+        // TEST: a complete +7 number finds an original saved with 8. This does not control Huawei's icon.
+        Tracks local=Tracks.parse("89990001234_20261221132001.m4a");
+        ok(local.isCaller("+7 (999) 000-12-34")&&!local.isCaller("+79990001235"));
         ok(!r.isCaller("0001234"));
         ok(!r.isCaller("79990001235"));
         ok(!r.isCaller("Без номера"));

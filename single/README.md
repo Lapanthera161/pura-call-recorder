@@ -1,5 +1,11 @@
 # Pura 1.9.0 · один APK
 
+## Карта изменений сборки 1905
+
+- [Настройки переходов](src/SettingsHub.java) объясняют, почему при несовпадении форматов 8 и +7 штатный значок может отсутствовать. Служба [RecorderButton](src/RecorderButton.java) получает событие уже после нажатия. Она не рисует кнопки в звонилке.
+- [Logic.number](../src/Logic.java) очищает форматирование. [RecorderServer.tryStart](../src/RecorderServer.java) передаёт исходный префикс в [AudioWorker](../src/AudioWorker.java). Номер и метка времени в имени сохраняются по правилам 1.8.0. Вариант 1904 с заменой префикса исключён. [Tracks.isCaller](../src/Tracks.java) сопоставляет 8 и +7 локально при поиске по полному номеру. Записи в телефонной книге и системном журнале Pura не изменяет.
+- [Снимок экрана](../docs/ui/transitions1905.png) · [Исходники библиотеки Wi-Fi](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.9.0/spake2-android-2.2.1-source.zip) · [Проверка передачи номера](tests/DialerTest.java) · [Поиск в обе стороны](tests/JournalTest.java) · [Экран переходов](tests/huawei_emulator.py) · [Результаты](../TEST.md) · [Инструкция, стр. 8](../docs/Pura-1.9.0-Setup-RU.pdf).
+
 ## Карта изменений сборки 1903
 
 - [SettingsHub](src/SettingsHub.java) открывает внутренний экран «Переходы из вызовов». Ключи настроек плеера и списка в [JournalPlayback](src/JournalPlayback.java) сохранены. Переход в системные настройки выполняется по нажатию. Права не выдаются автоматически.
