@@ -1,5 +1,15 @@
 # Проверки Pura Запись
 
+## Pura 1.6.2
+
+**Сборка 1621.** На Huawei Pura 90s Pro Max с EMUI 16.0.0.158 C10 проверили обновление поверх сборки 1620 и запуск через Pura Start 1.6.2. После включения показа направления и выдачи разрешения на журнал правильно определились два входящих и один исходящий звонок. Для этой проверки использовали существующие записи. На эмуляторе отдельно проверили обе темы, отсутствие доступа, неоднозначное совпадение и отключение значков.
+
+**Настройки отладки.** На этом телефоне после выключения «Разрешить отладку по ADB только при зарядке» связь со службой пропала без перезагрузки. После возврата переключателя понадобился [повторный запуск с компьютера](README.md#повторный-запуск). Об отключении обычной USB-отладки и всего режима разработчика с таким же результатом сообщил другой пользователь. Точный механизм завершения процесса при смене каждого параметра не проверяли.
+
+**Звонки на сборке 1620.** На той же прошивке с подключённым USB проверили автозапись при ответе через баннер и на полном экране. Обе записи сохранились. Исходящий звонок записался на 82,3 секунды. Имена появились после включения опции в «Моих записях». На эмуляторе проверили задержку команды, пропуск обновления таймера на седьмой секунде и завершение звонка. Это не исключает редкие обрывы на других устройствах.
+
+**Файлы релиза.** Подпись APK совпала с 1.6.0. Проверены восемь наборов тестов Java, состав APK, проверка версии и RNDIS в Pura Start. В ZIP четыре файла в корне. Контрольные суммы скачанных файлов совпали с локальными. [Подробности по сборкам](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.6.2/TEST.md) · [Релиз](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.2)
+
 ## Pura Start 1.6.1
 
 На Huawei Pura 90s Pro Max (EMUI 16.0.0.158, C10) с APK 1.6.0 проверили запуск после остановки службы. EXE показал «Готово к записи». Повторный запуск сохранил тот же процесс. Без USB в диагностике осталось «Служба на связи». После возвращения кабеля идентификатор процесса совпал. Во время этой проверки звонков и перезагрузки не было.
@@ -17,8 +27,9 @@
 Снимки в [памятке](docs/Pura-1.6.0-Setup-RU.pdf) сделаны на EMUI 16. На экране «USB-подключение» была отметка «Только зарядка», хотя в системном свойстве `sys.usb.state` оставался `mtp`. Это наблюдение на одном устройстве. Статус на снимке «Диагностика» зафиксирован до отключения кабеля.
 
 1. В [стабильной версии](README.md#подключение-и-проверка-без-кабеля) запусти службу, открой **Pura → Диагностика** и проверь «Служба на связи» до отключения и через 30 секунд без кабеля. Звонок не нужен.
-2. При обрыве повтори проверку с [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3). Оставь выбранный режим USB прежним. В течение двух минут после первого замера подключи кабель обратно и нажми **«Сравнить после подключения»** в том же окне Windows. Дождись строки «Итог», затем нажми «Скопировать отчёт». Сравнение не перезапускает службу.
-3. Проверь текст перед отправкой. Нужны отчёт **из Windows** со строками «До» и «После» и статус **на телефоне без кабеля**. Аудио, номера телефонов, серийный номер и полные системные журналы присылать не нужно.
+2. В 1.6.2 при обрыве нажми «Скопировать отчёт» в разделе «Диагностика» на телефоне. Укажи параметры отладки и момент потери связи. Проверь текст перед отправкой. Аудио, номера телефонов, серийный номер и полные системные журналы присылать не нужно.
+
+**Архивная проверка с APK 1.6.0.** В [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3) для сравнения нужно в течение двух минут после первого замера подключить кабель обратно и нажать **«Сравнить после подключения»** в том же окне Windows. Сравнение не перезапускает службу. Для 1.6.2 этот помощник не подходит.
 
 Помощник test.3 проверяет, сохранился ли вместе со службой отдельный контрольный процесс. Он просто ждёт три минуты и завершается сам. Если время проверки истекло или контроль недоступен, учитывай только остальные поля. Компьютер не видит телефон в промежутке между замерами.
 
@@ -138,29 +149,36 @@ if Path('single/AndroidManifest.xml').exists():
     assert 'Sounds → CallRecord' in guide and 'Команда запуска' in guide
     cmd = Path('single/README.md').read_text(encoding='utf-8').split('```powershell\n')[1].splitlines()[0]
     assert cmd in guide and 'local.pura.SingleServer' in cmd
-# // TEST Публикация 1.6.0. Загрузки и таблица версий должны совпадать.
+# // TEST Публикация 1.6.2. Обе загрузки и контрольные суммы из одного релиза.
 repo = 'https://github.com/Lapanthera161/pura-call-recorder'
-release = repo + '/releases/download/v1.6.0/'
+release = repo + '/releases/download/v1.6.2/'
 header = guide.split('## ', 1)[0]
-assert guide.startswith('# Pura Запись · 1.6.0\n')
+assert guide.startswith('# Pura Запись · 1.6.2\n') and '1621' in header
 table = [s for s in index.splitlines() if s.startswith('|')]
-assert table[1] == '| --- | --- | --- |' and table[2].startswith('| [1.6.0]')
+assert table[1] == '| --- | --- | --- |' and table[2].startswith('| [1.6.2]')
 assert all(row.count('|') == 4 for row in table)
-assert 'Тестовый релиз' in table[3] and '[1.5.1]' in table[3]
+assert '[1.6.0]' in table[3] and '/download/pura-start-1.6.1/' in table[3]
+assert 'Тестовый релиз' in table[4] and '[1.5.1]' in table[4]
 assert 'Тестовый' not in table[2] and '[Релиз]' in table[2]
-# // TEST У Android и Windows собственные релизы, ссылки и контрольные суммы.
-helper = repo + '/releases/download/pura-start-1.6.1/'
-zipname = 'PuraStart-1.6.1-Windows-x64.zip'
+zipname = 'PuraStart-1.6.2-Windows-x64.zip'
 for section in (header, table[2], guide.split('### Pura Start для Windows', 1)[1]):
-    assert helper + zipname + ')' in section and helper + 'SHA256SUMS.txt)' in section
-    assert 'PuraStart-1.6.0-Windows-x64.zip' not in section
+    assert release + zipname + ')' in section and release + 'SHA256SUMS.txt)' in section
+    assert 'PuraStart-1.6.0-Windows-x64.zip' not in section and 'PuraStart-1.6.1-Windows-x64.zip' not in section
 assert 'Проверка RNDIS' in guide and 'Всё равно запустить' in guide
-assert repo + '/tree/pura-start-1.6.1/windows)' in index
-for name in ('Pura-1.6.0.apk', 'SHA256SUMS.txt'):
+assert repo + '/tree/v1.6.2/windows)' in index
+for name in ('Pura-1.6.2.apk', 'SHA256SUMS.txt'):
     assert release + name + ')' in header and release + name + ')' in table[2], name
 for text in (header, table[2]):
-    assert repo + '/tree/v1.6.0)' in text
-    assert repo + '/releases/tag/v1.6.0)' in text
+    assert repo + '/tree/v1.6.2)' in text
+    assert repo + '/releases/tag/v1.6.2)' in text
+# // TEST После отключения отладки нужен явный запуск. Доступ к журналу добровольный.
+assert 'Если больше не пользуешься отладкой, её можно выключить' not in guide
+for item in ('Для разработчиков', 'Отладка по USB', 'Разрешить отладку по ADB только при зарядке',
+             'не запускает службу', 'Pura Start 1.6.2'):
+    assert item in header, item
+assert 'Показать имена из контактов' in guide and 'Показать направление звонков' in guide
+assert 'Pura не читает журнал звонков' not in guide
+assert 'READ_CALL_LOG' in guide and '↙' in guide and '↗' in guide
 assert 'Записи разговоров' in guide and 'Добавить в шторку' in guide
 assert 'windows/Build.ps1' in guide and 'PuraStart.exe' in guide
 assert 'platform-tools_r37.0.1-win.zip' in guide and 'platform-tools/adb.exe' in guide
@@ -195,9 +213,6 @@ screen = 'docs/images/huawei-pc-manager.png'
 assert f'src="{screen}"' in warning and Path(screen).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
 assert 'RNDIS' in guide and 'Huawei PC Manager' in index
 assert '4pda.to/forum/dl/' not in guide and 'act=qms' not in guide
-if Path('single/README.md').exists():
-    assert helper + zipname + ')' in Path('single/README.md').read_text(encoding='utf-8')
-else:
-    assert repo + '/blob/v1.6.0/single/README.md)' in guide
+assert repo + '/blob/v1.6.2/single/README.md)' in guide
 print('OK')
 ```
