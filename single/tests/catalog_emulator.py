@@ -7,7 +7,7 @@ if not __debug__:
 def adb(*args):
  return subprocess.check_output(['adb','-s','emulator-5582',*args],timeout=18).decode('utf-8','replace')
 def shell(cmd):return adb('shell',cmd)
-def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
+def launch():shell('am start -W --activity-clear-top -n com.huawei.phone.recorder/local.pura.Home')
 assert adb("emu","avd","name").splitlines()[0]=="PuraSingle" and shell("getprop ro.boot.qemu").strip()=="1"
 def ui():
  for i in range(4):
@@ -26,7 +26,7 @@ src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=1.6.2' in shell('dumpsys package '+pkg)
+assert 'versionName=1.7.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'

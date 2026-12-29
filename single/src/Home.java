@@ -10,7 +10,7 @@ import android.content.*;
 
 public class Home extends Activity {
     private PuraStyle s;
-    private TextView state,stepText,subtitle,modeHint,settings,off,command;
+    private TextView state,stepText,subtitle,modeHint;
     private Button connect;
     private Updates updates;
     private int dp(int d){return s.dp(d);}
@@ -22,13 +22,8 @@ public class Home extends Activity {
     private void shortcut(){
         try{
             android.content.pm.ShortcutManager sm=getSystemService(android.content.pm.ShortcutManager.class);
-            // FIX: fast path to a working player, never auto-start sound.
-            if(sm.getDynamicShortcuts().stream().noneMatch(s->"latest".equals(s.getId()))){
-                sm.pushDynamicShortcut(new android.content.pm.ShortcutInfo.Builder(this,"latest")
-                    .setShortLabel("Последняя запись").setRank(0)
-                    .setIcon(android.graphics.drawable.Icon.createWithResource(this,android.R.drawable.ic_media_play))
-                    .setIntent(new android.content.Intent(this,Home.class).setAction(LATEST)).build());
-            }
+            // FIX: keep old pinned links working, retire the duplicate dynamic entry.
+            sm.removeDynamicShortcuts(java.util.Collections.singletonList("latest"));
             if(sm.getDynamicShortcuts().stream().noneMatch(s->"calls".equals(s.getId()))){
                 sm.pushDynamicShortcut(new android.content.pm.ShortcutInfo.Builder(this,"calls")
                     .setShortLabel("Записи звонков")
@@ -55,19 +50,6 @@ public class Home extends Activity {
             else startActivity(new Intent(this,Player.class).putExtra("caller",n));
             finish();
         }
-    }
-    private void addTile(){
-        String manual="Открой изменение значков в панели управления и найди «Записи разговоров»";
-        try{
-            getSystemService(android.app.StatusBarManager.class).requestAddTileService(
-                new ComponentName(this,JournalTile.class),"Записи разговоров",
-                android.graphics.drawable.Icon.createWithResource(this,getResources().getIdentifier("pura_calls","drawable",getPackageName())),
-                getMainExecutor(),result->{
-                    if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)App.self.notice("Значок добавлен");
-                    else if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)App.self.notice("Значок уже добавлен");
-                    else if(result<0||result>=1000)App.self.notice(manual);
-                });
-        }catch(RuntimeException unsupported){App.self.notice(manual);}
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);handleShortcut(i);}
     @Override public void onCreate(Bundle b){
@@ -96,64 +78,29 @@ public class Home extends Activity {
         LinearLayout records=s.card(l);
         s.action(records,"Мои записи","history",v->library(false));
         s.divider(records,36);
-        s.action(records,"Последняя запись","calls",v->library(true));
+        s.action(records,"Настройки","tune",v->startActivity(new Intent(this,SettingsHub.class)));
         s.divider(records,36);
-        settings=s.action(records,"Настройки записи","tune",v->startActivity(new Intent(this,RecordingSettings.class)));
-        settings.setMinHeight(dp(44));settings.setPadding(0,dp(12),0,dp(2));
-        modeHint=s.text(records,"",14,s.c.sub);modeHint.setPadding(dp(36),0,0,dp(12));
-        modeHint.setOnClickListener(v->{if(settings.isEnabled())settings.performClick();});
-        s.note(l,"Файлы → Внутренняя память → Sounds → CallRecord. Папку создаёт служба при первой попытке записи. Имя файла может содержать номер.");
-        LinearLayout help=s.card(l);
-        s.action(help,"Диагностика","details",v->startActivity(new Intent(this,DiagnosticsActivity.class)));
-        s.divider(help,36);
-        s.action(help,"Добавить в шторку","tiles",v->addTile());
-        command=s.action(help,"Команда запуска","usb",v->instructions());
-        off=s.action(help,"Отключить службу",null,v->{
-            if(!App.self.attached&&!App.self.busy&&!App.self.call()){App.self.allow(false);update();}
-        });
-        off.setTextColor(s.c.danger);off.setCompoundDrawables(null,null,null,null);
-        // FIX: explain EMUI background control separately from activating the audio worker.
-        LinearLayout huawei=s.card(l);
-        s.action(huawei,"Автозапуск и энергосбережение","tune",v->powerHelp());
-        s.divider(huawei,36);
-        s.action(huawei,"Кнопка в «Диктофоне»","history",v->recorderHelp());
-        s.divider(huawei,36);
-        updates=new Updates(this,s,huawei);
-        s.note(l,"После перезагрузки запусти Pura Start на доверенном компьютере через USB. Затем кабель можно отсоединить.");
+        s.action(records,"Диагностика","details",v->startActivity(new Intent(this,DiagnosticsActivity.class)));
+        modeHint=s.note(l,"");
+        updates=new Updates(this,s,null);
         TextView version=s.note(l,"Pura Запись  "+Session.NAME);version.setGravity(Gravity.CENTER);
         shortcut();
         if(b==null)handleShortcut(getIntent());
     }
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
     static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f \"$p\" || exit 1; CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'";
-    private void powerHelp(){
-        new android.app.AlertDialog.Builder(this).setTitle("Ручное управление запуском")
-            .setMessage("1. Открой Настройки → Приложения → Диспетчер запуска. Если пункта нет, найди «Запуск приложений» в поиске настроек.\n\n2. Найди Pura Запись и выключи автоматическое управление только для неё.\n\n3. В ручном управлении включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме». Подтверди выбор.\n\nЭто помогает сохранить связь в фоне. После перезагрузки снова запусти Pura Start через USB.")
-            .setNegativeButton("Закрыть",null).setPositiveButton("Открыть настройки",(d,w)->{
-                try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
-                catch(RuntimeException e){App.self.notice("Открой системные настройки вручную");}
-            }).show();
-    }
-    private void recorderHelp(){
-        new android.app.AlertDialog.Builder(this).setTitle("Кнопка в «Диктофоне»")
-            .setMessage("Необязательно. На пустом экране «Вызовы» появится кнопка «Закрыть и открыть в Pura». Одним нажатием ты закроешь пустое окно стрелкой «Назад» и откроешь свои записи без воспроизведения. Пока играет звук, кнопка недоступна.\n\nДля этого нужно вручную включить «Pura · Кнопка в Диктофоне» в специальных возможностях. Система даёт службе доступ к интерфейсу. Pura проверяет только структуру экрана диктофона, не читает текст и не выполняет жестов.\n\nОтключить можно там же. Если система ограничивает доступ, используй плитку в шторке.")
-            .setNegativeButton("Закрыть",null).setPositiveButton("Спец. возможности",(d,w)->{
-                try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
-                catch(RuntimeException e){App.self.notice("Открой специальные возможности в настройках");}
-            }).show();
-    }
-    void instructions(){
-        TextView t=new TextView(this);t.setTextIsSelectable(true);
-        t.setPadding(dp(22),dp(10),dp(22),0);
+    static void instructions(Activity host){
+        TextView t=new TextView(host);t.setTextIsSelectable(true);
+        PuraStyle s=new PuraStyle(host);t.setPadding(s.dp(22),s.dp(10),s.dp(22),0);
         t.setText("Подключи только этот телефон к доверенному ПК и подтверди отладку по USB. В Windows открой Pura Start. Если используешь Android Platform Tools вручную, выполни в PowerShell команду ниже.\n\n"+CMD+"\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах.");
-        ScrollView scroll=new ScrollView(this);scroll.addView(t);
-        new android.app.AlertDialog.Builder(this).setTitle("Запуск через USB").setView(scroll)
+        ScrollView scroll=new ScrollView(host);scroll.addView(t);
+        new android.app.AlertDialog.Builder(host).setTitle("Запуск через USB").setView(scroll)
             .setPositiveButton("Закрыть",null).setNeutralButton("Скопировать команду",(d,w)->
-                getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Pura",CMD))).show();
+                host.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Pura",CMD))).show();
     }
     void action(){
         App a=App.self;
-        if(a.enabled()){a.connect();instructions();return;}
+        if(a.enabled()){a.connect();instructions(this);return;}
         new android.app.AlertDialog.Builder(this).setTitle("Подключать службу записи?")
             .setMessage("Служба получает права ADB после запуска с доверенного компьютера. Во время обычного звонка кнопка «Запись» сохранит оба голоса в Sounds/CallRecord. Заранее получи согласие собеседника. Pura не предупреждает его автоматически.")
             .setNegativeButton("Отмена",null).setPositiveButton("Разрешить",(d,w)->{
@@ -164,17 +111,13 @@ public class Home extends Activity {
         App a=App.self;boolean live=a.permission();
         state.setText(live?"Готово к записи":a.enabled()?"Нужен запуск службы":"Настройка записи");
         boolean auto=a.mode()!=RecordingRules.Mode.MANUAL&&!a.paused();
-        modeHint.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
-        subtitle.setText((a.paused()?"Автозапись приостановлена":auto?"Автозапись включена":"Ручная запись")+(a.attached?" · Звонилка подключена":""));
+        modeHint.setText("Автозапуск по Wi-Fi · "+WifiRecovery.summary(a));
+        subtitle.setText((a.paused()?"Автозапись приостановлена":auto?a.mode().label:"Ручная запись")+(a.attached?" · Звонилка подключена":""));
         stepText.setText(live&&a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":live?(auto?"После ответа проверь таймер. Для остановки нажми «Запись».":"С согласия собеседника нажми «Запись» после ответа. Для остановки нажми ещё раз."):a.enabled()?
-            "Запусти Pura Start по USB. События связи смотри в разделе «Диагностика».":"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
+            (WifiRecovery.enabled(a)?WifiRecovery.detail(a)+"\nМожно запустить через USB.":"Запусти Pura Start по USB. События связи смотри в разделе «Диагностика»."):"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(a.enabled()?"Как запустить":"Разрешить подключение");
-        command.setVisibility(live?android.view.View.VISIBLE:android.view.View.GONE);
-        off.setVisibility(a.enabled()?android.view.View.VISIBLE:android.view.View.GONE);
-        boolean idle=!a.busy&&!a.attached&&!a.call();
-        settings.setEnabled(idle);
-        off.setEnabled(idle);connect.setEnabled(idle);
+        connect.setEnabled(!a.busy&&!a.attached&&!a.call());
     }
     private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};
     @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();updates.onResume();}

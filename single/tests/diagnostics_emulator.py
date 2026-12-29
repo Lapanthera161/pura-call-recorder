@@ -9,7 +9,7 @@ def shell(cmd):return adb('shell',cmd)
 def guard():
     assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
     assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware').strip()=='ranchu'
-    assert 'versionName=1.6.2' in shell('dumpsys package com.huawei.phone.recorder')
+    assert 'versionName=1.7.0' in shell('dumpsys package com.huawei.phone.recorder')
 def view():
     for _ in range(4):
         xml=adb('exec-out','uiautomator','dump','/dev/tty')

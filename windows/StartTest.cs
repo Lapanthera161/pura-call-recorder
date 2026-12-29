@@ -21,7 +21,7 @@ class StartTest {
         string status=launch.Run();
         Check(count==starts && success==(status==Activation.Ready));
         if(transport!="device")Check(seen.Count==1);
-        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Preview) Check(seen.Count<=2);
+        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Preview) Check(seen.Count<=2);
     }
     // TEST: observed USB modes before and after cancelling the Huawei prompt.
     static void CheckRndis(){
@@ -73,18 +73,58 @@ class StartTest {
         Check(activation.Run(true)==late && starts==1);
         Console.WriteLine("PASS: RNDIS exact tokens, Huawei hint, normal MTP, retry, late mode change and live worker");
     }
+    // TEST: exercise the real form offscreen. Synthetic numbers only. Never invoke ADB.
+    static void CheckUi(){
+        Check(MainWindow.Remaining(0)==90 && MainWindow.Remaining(999)==90 &&
+              MainWindow.Remaining(1000)==89 && MainWindow.Remaining(90000)==0 &&
+              MainWindow.Remaining(120000)==0);
+        foreach (bool dark in new[]{false,true})foreach(int dpi in new[]{96,144,192}){
+            using(var win=new MainWindow(dark,dpi)){
+                win.ShowReady();
+                Check(win.LayoutValid(false));
+                win.ShowPair("1234567890",41);
+                // TEST: a short laptop screen must keep every line and the finish action reachable.
+                win.LimitHeight(455);
+                Check(win.LayoutValid(true) && win.AutoScroll && win.AutoScrollMinSize.Height>win.ClientSize.Height);
+                Check(win.LayoutValid(true));
+                Check(win.CodeText=="12345 67890" && win.CountText=="0:41");
+                win.ShowPair("0123456789",9);
+                Check(win.CodeText=="01234 56789" && win.CountText=="0:09");
+                win.ShowMessage("Проверь подключение Huawei",Activation.NetworkHint,false,true);
+                Check(win.CodeText=="" && win.LayoutValid(false));
+                win.ShowMessage("Проверь связь без кабеля",Activation.NetworkLive,false,false);
+                Check(win.LayoutValid(false));
+                win.ShowReady();
+                Check(win.LayoutValid(false));
+            }
+        }
+        Console.WriteLine("PASS: Pura light/dark, 100/150/200% DPI, code, expiry, clearing and USB warnings");
+    }
+    [STAThread]
     public static void Main(){
+        System.Windows.Forms.Application.EnableVisualStyles();
+        CheckUi();
         // TEST: users must be able to identify the Windows helper independently of the APK.
         var binary=typeof(MainWindow).Assembly;
-        if(binary.GetName().Version.ToString()!="1.6.2.0" ||
-            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="1.6.2.0")
-            throw new Exception("Missing Pura Start 1.6.2 version");
+        if(binary.GetName().Version.ToString()!="1.7.0.0" ||
+            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="1.7.0.0")
+            throw new Exception("Missing Pura Start 1.7.0 version");
         CheckRndis();
+        // TEST: refuse stale versions, unreadable/changed networks and invalid port or PIN.
+        Check(Activation.Build1621=="8822b0bc0695119f3746fe6409b6b642603cdb856d87a3e7d4111cfe22e844fd");
+        Check(!WifiWizard.Accept("02:00:00:00:00:00") && !WifiWizard.Accept("22:22:22:22:22:22;exit"));
+        Check(!WifiWizard.Accept("ff:ff:ff:ff:ff:ff") && WifiWizard.Accept("10:11:12:ab:cd:ef"));
+        // TEST: one ten-digit ticket, no port or command accepted.
+        Check(WifiWizard.Pairing("0123456789") && !WifiWizard.Pairing("123456") && !WifiWizard.Pairing("123456 33333"));
+        Check(!WifiWizard.Pairing("0123456789\n") && !WifiWizard.Pairing("0123456789;exit"));
+        Check(!WifiWizard.Valid("device",Activation.Build1621) && WifiWizard.Valid("device",Activation.Preview));
+        Check(!WifiWizard.Valid("unauthorized",Activation.Preview));
+        Console.WriteLine("PASS: wireless authorization restricted to 1.7.0 and validated pairing");
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
-        // TEST: keep the exact 1.6.0 APK in the allowlist when building 1.6.2.
-        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
+        // TEST: keep the exact 1.6.0 APK in the allowlist when building 1.7.0.
+        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
             Test("unauthorized",v,need,yes,0,false);
             Test("offline",v,need,yes,0,false);
             Test("device",v,off,yes,0,false);

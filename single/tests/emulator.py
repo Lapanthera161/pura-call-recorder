@@ -12,6 +12,12 @@ def layout():
     raise AssertionError('No complete UI tree')
 def click(label):
     xml=layout()
+    if label in ("Настройки записи","Отключить службу") and "Мои записи" in xml:
+        click("Настройки")
+        xml=layout()
+    if label=="Мои записи" and label not in xml:
+        shell("input keyevent BACK")
+        xml=layout()
     ui=ET.fromstring(xml[:xml.index('</hierarchy>')+12])
     node=next((x for x in ui.iter('node') if x.get('text','').casefold()==label.casefold()
                and (label!='Все звонки' or x.get('checkable')=='true')),None)
@@ -27,7 +33,7 @@ def click(label):
 def verify(enabled,live):
     wanted='PuraSingle enabled=%s live=%s recording=false'%(str(enabled).lower(),str(live).lower())
     for i in range(24):
-        if wanted in shell('dumpsys activity top'):
+        if wanted in shell('dumpsys activity com.huawei.phone.recorder/local.pura.Home'):
             print('PASS',wanted,flush=True)
             return
         time.sleep(.4)
@@ -35,7 +41,7 @@ def verify(enabled,live):
 def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert not shell('pm list packages moe.shizuku.privileged.api').strip()
-assert 'versionName=1.6.2' in shell('dumpsys package com.huawei.phone.recorder')
+assert 'versionName=1.7.0' in shell('dumpsys package com.huawei.phone.recorder')
 src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
 cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
 def server():return shell('pidof pura_single || true').strip()
@@ -66,7 +72,7 @@ print('PASS: one process only')
 def mode(value):
     expected='recording=false auto='+str(value).lower()
     for _ in range(10):
-        if expected in shell('dumpsys activity top'): return
+        if expected in shell('dumpsys activity com.huawei.phone.recorder/local.pura.Home'): return
         time.sleep(.2)
     raise AssertionError(expected)
 mode(False)
@@ -117,7 +123,7 @@ assert '89990001234' in layout()
 click('Добавить')
 enable()
 mode(True)
-assert 'mode=SELECTED' in shell('dumpsys activity top')
+assert 'mode=SELECTED' in shell('dumpsys activity com.huawei.phone.recorder/local.pura.Home')
 assert 'android.permission.READ_CONTACTS: granted=true' not in shell('dumpsys package com.huawei.phone.recorder')
 click('Настройки записи')
 if '+79990001234' not in layout():
@@ -131,7 +137,7 @@ shell('pm grant com.huawei.phone.recorder android.permission.READ_CONTACTS')
 choose('Нет в контактах')
 enable()
 mode(True)
-assert 'mode=OUTSIDE' in shell('dumpsys activity top')
+assert 'mode=OUTSIDE' in shell('dumpsys activity com.huawei.phone.recorder/local.pura.Home')
 print('PASS: selected number, saved list, contact permission and outside mode',flush=True)
 # // TEST: entry via the same activity used by the privileged AutoRecordCall alias.
 click('Настройки записи')

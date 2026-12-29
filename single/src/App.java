@@ -117,6 +117,7 @@ public final class App extends Application {
         if(busy||attached||call())return;
         if(!ok&&summary.opted())summary.change(false);
         enabled=ok;
+        if(!ok)WifiRecovery.disable(this);
         journal.observe(ok,false,false,false);
         if(!ok)save(Mode.MANUAL,selected);
         getSharedPreferences("single",0).edit().putBoolean("allow",ok).apply();
@@ -137,7 +138,7 @@ public final class App extends Application {
                 engine=null;
                 journal.observe(enabled,false,false,false);
             }
-            handler.post(this::connect);
+            handler.post(()->{connect();WifiRecovery.schedule(this,0);});
         },0);
         engine=b;
         journal.observe(enabled,true,true,true);
@@ -152,6 +153,7 @@ public final class App extends Application {
     }
     @Override public void onCreate(){
         super.onCreate();self=this;
+        WifiRecovery.recoverPending(this);
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);
         journal=new ServiceJournal(this,enabled);
         summary=new HuaweiSync(this);

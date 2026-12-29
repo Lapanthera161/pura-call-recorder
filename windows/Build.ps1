@@ -25,6 +25,8 @@ foreach($file in $map.Keys){
 $flags=@('/nologo','/utf8output','/codepage:65001','/optimize+','/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
 & $compiler @flags /target:exe /main:StartTest "/out:$d\StartTest.exe" "$d\PuraStart.cs" "$PSScriptRoot\StartTest.cs"
 if($LASTEXITCODE){throw 'Windows compile'}
+
+# // TEST: run offscreen light and dark form measurements at 96, 144 and 192 DPI.
 & "$d\StartTest.exe"
 if($LASTEXITCODE){throw 'Windows tests'}
 & $compiler @flags /target:winexe "/out:$d\PuraStart.exe" "$d\PuraStart.cs"
@@ -32,7 +34,7 @@ if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
 # FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
 $readme=@'
-Pura Start 1.6.2 · Windows x64, .NET Framework 4.8
+Pura Start 1.7.0 · Windows x64, .NET Framework 4.8
 
 1. Распакуй этот архив в отдельную папку. Если у тебя уже есть Platform Tools 37.0.1,
    можно заменить только PuraStart.exe рядом с папкой platform-tools.
@@ -49,7 +51,14 @@ Pura Start 1.6.2 · Windows x64, .NET Framework 4.8
 5. Запусти PuraStart.exe. Дождись «Готово к записи», отключи кабель и через 30 секунд
    проверь «Служба на связи» в Pura → Диагностика.
 
-После перезагрузки, обновления APK или потери связи со службой повтори запуск.
+Необязательно, только для Pura 1.7.0. Чтобы восстанавливать службу после загрузки без ПК,
+нажми «Настроить Wi-Fi» в своей защищённой сети. Проверь адрес точки по роутеру.
+Потребуется право менять системные настройки, а после сопряжения приложение сможет
+выполнять действия с правами ADB. Доверие Android к точке и ключу сохраняется отдельно.
+Пока настройка идёт, оставь кабель подключённым. Не передавай код и не публикуй его.
+Введи десять цифр на телефоне. Нажми «Завершить» на ПК и проверь отключение отладки
+по Wi-Fi. Для отмены отключи автозапуск в Pura и нажми «Отозвать доступ» в Pura Start.
+Без настроенного Wi-Fi после перезагрузки повтори запуск через USB.
 Во время использования Pura на некоторых прошивках нужно оставлять все три переключателя включёнными.
 Когда закончишь пользоваться Pura, отключи отладку.
 '@
@@ -62,7 +71,7 @@ $sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm 
 $names+='SHA256SUMS.txt'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip="$d\PuraStart-1.6.2-Windows-x64.zip"
+$zip="$d\PuraStart-1.7.0-Windows-x64.zip"
 $file=[IO.File]::Create($zip)
 try{
  $archive=[IO.Compression.ZipArchive]::new($file,[IO.Compression.ZipArchiveMode]::Create,$true,[Text.Encoding]::UTF8)

@@ -25,13 +25,14 @@ final class Updates {
         return ReleasePolicy.newer(tag,Session.NAME)?tag:"";
     }
     private void refresh(){
+        if(label==null)return;
         String tag=available();
         label.setText(tag.isEmpty()?"Обновления":"Доступна Pura "+tag.substring(1));
     }
     Updates(Activity host,PuraStyle style,LinearLayout card){
         this.host=host;
         store=host.getSharedPreferences("updates",Context.MODE_PRIVATE);
-        label=style.action(card,"Обновления","details",v->show());
+        label=card==null?null:style.action(card,"Обновления","details",v->show());
         refresh();
     }
     void onResume(){

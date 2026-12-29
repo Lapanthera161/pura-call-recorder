@@ -28,7 +28,7 @@ for night in (False,True):
         assert (y+.05)/(x+.05)>=4.5,(fg,bg)
 assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(encoding="utf-8")
 # // TEST: optional contacts, optional read-only call history, GitHub update check.
-assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.READ_CALL_LOG','android.permission.INTERNET']
+assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.READ_CALL_LOG','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.ACCESS_WIFI_STATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WRITE_SECURE_SETTINGS']
 updates=(p/'src/Updates.java').read_text(encoding="utf-8")
 assert 'getBoolean("daily",false)' in updates and 'setInstanceFollowRedirects(false)' in updates
 assert 'api.github.com/repos/' in updates and 'Lapanthera161/pura-call-recorder' in updates
@@ -59,7 +59,7 @@ tap=button.split('private void closeAndOpen(){',1)[1].split('\n    }',1)[0]
 assert tap.index('eligible(')<tap.index('PhonePolicy.close(')<tap.index('arrow.performAction(AccessibilityNodeInfo.ACTION_CLICK)')<tap.index('ui.postDelayed(open')
 assert button.count('startActivity(')==1 and 'isMusicActive()' in button
 assert 'Закрыть и открыть в Pura' in button
-assert 'Диспетчер запуска' in (p/'src/Home.java').read_text(encoding="utf-8")
+assert 'Диспетчер запуска' in (p/'src/SettingsHub.java').read_text(encoding="utf-8")
 assert 'getBoolean("on",false)' in (p/'src/HuaweiSync.java').read_text(encoding="utf-8")
 # // TEST: a standalone app_process has no TelephonyServiceManager by default.
 server=(p/'src/SingleServer.java').read_text(encoding="utf-8")
@@ -98,7 +98,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1621' and m.get(a+'versionName')=='1.6.2'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1701' and m.get(a+'versionName')=='1.7.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -106,8 +106,13 @@ assert app.find('service').get(a+'permission')=='android.permission.MODIFY_PHONE
 assert not any(x.get(a+'exported')=='true' and x.get(a+'name')!='local.pura.Home' and not x.get(a+'permission') for x in app)
 assert app.find("activity[@"+a+"name='local.pura.Player']").get(a+'exported')=='false'
 src='\n'.join(f.read_text(encoding="utf-8") for f in (p/'src').glob('*.java'))
-for bad in ('Runtime.getRuntime','ProcessBuilder','adb_wifi_enabled','Settings.Global.put','AutoStart.send','MANAGE_DEBUGGING','setGlobalSetting','AudioRecord','startForegroundService'):
+for bad in ('Runtime.getRuntime','ProcessBuilder','AutoStart.send','MANAGE_DEBUGGING','setGlobalSetting','AudioRecord','startForegroundService'):
     assert bad not in src,bad
+# // TEST: only the opt-in task may change the wireless flag. Never toggle developer or USB debugging.
+for f in (p/'src').glob('*.java'):
+    data=f.read_text('utf-8')
+    if f.name!='WifiRecovery.java':assert 'Settings.Global.put' not in data and 'adb_wifi_enabled' not in data
+    assert 'Settings.Global.putInt(' not in data.replace('Settings.Global.putInt(a.getContentResolver(),WIRELESS,','')
 assert 'Binder.getCallingUid()' in src and 'linkToDeath' in src and 'pingBinder()' in src
 if len(sys.argv)>1:
     path=sys.argv[1]
@@ -125,12 +130,12 @@ if len(sys.argv)>1:
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x655' in xml and '1.6.2' in xml
-    assert xml.count('E: uses-permission')==3 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
+    assert '0x6a5' in xml and '1.7.0' in xml
+    assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex
     assert b'local/pura/JournalTile;' in dex and 'android.permission.BIND_QUICK_SETTINGS_TILE' in xml
     assert b'local/pura/RecordingRules;' in dex and b'local/pura/RecordingSettings;' in dex
-    assert xml.count('E: provider')==1 and xml.count('E: service')==3
+    assert xml.count('E: provider')==1 and xml.count('E: service')==4
 print('PASS: standalone manifest, narrow bridge, fixed update URL, no manager, private player')

@@ -390,6 +390,9 @@ public final class Player extends Activity {
         bottom=box(true);root.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         pick=action(bottom,"Выбрать CallRecord",true,v->choose());
         forget=action(bottom,"Доступ",false,v->access());
+        // FIX: settings opens the same permission chooser without changing grants or playing sound.
+        if(b==null&&App.CATALOG&&getIntent().getBooleanExtra("manageAccess",false))
+            forget.post(()->{if(!isFinishing()&&!isDestroyed()){if(folder==null)choose();else access();}});
         latest=b==null?getIntent().getBooleanExtra("latest",false):b.getBoolean("latest");
         if(b!=null){current=b.getParcelable("track",Uri.class);position=b.getInt("offset");}
     }

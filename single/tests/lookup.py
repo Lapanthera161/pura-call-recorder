@@ -32,7 +32,9 @@ with tempfile.TemporaryDirectory() as d:
     (w/'App.java').write_text(code[:start]+'    public boolean testCall; public boolean call(){return testCall;}'+code[end:],encoding='utf-8')
     java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
     java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer')]
-    java+=[w/'App.java',src/'tests'/'DialerTest.java']
+    # // TEST: synthetic call/lookup harness has no network or system settings access.
+    (w/'WifiRecovery.java').write_text('package local.pura; final class WifiRecovery {static void recoverPending(App a){} static void disable(App a){} static void schedule(App a,int n){}}')
+    java+=[w/'WifiRecovery.java',w/'App.java',src/'tests'/'DialerTest.java']
     run('javac','--release','11','-encoding','UTF-8','-d',w,'-cp',jar,*java,src/'tests'/'LookupTest.java')
     run(bt/'d8.bat','--min-api','33','--lib',jar,'--output',w,*w.rglob('*.class'))
     apk=w/'test.apk'
