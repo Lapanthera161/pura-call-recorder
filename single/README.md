@@ -1,5 +1,10 @@
 # Pura 1.9.0 · один APK
 
+## Карта изменений сборки 1903
+
+- [SettingsHub](src/SettingsHub.java) открывает внутренний экран «Переходы из вызовов». Ключи настроек плеера и списка в [JournalPlayback](src/JournalPlayback.java) сохранены. Переход в системные настройки выполняется по нажатию. Права не выдаются автоматически.
+- [Имя службы](AndroidManifest.xml) и [пояснение](../res/values/pura_recorder_access.xml) описывают обе функции. Компонент [RecorderButton](src/RecorderButton.java) и фильтр [Диктофона Huawei](../res/xml/pura_recorder_access.xml) прежние. [Проверка меню](tests/huawei_emulator.py) · [Два перехода](tests/journal_emulator.py) · [Инструкция](../docs/Pura-1.9.0-Setup-RU.pdf).
+
 ## Карта изменений сборки 1902
 
 - [RecorderServer](../src/RecorderServer.java) сохраняет опрос состояния разговора и управление записью в одной очереди. Вторая очередь обслуживает индикатор, обновление таймера и его сброс. Одновременно ожидается один ответ. Просроченный ответ не меняет состояние следующего звонка.

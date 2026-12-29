@@ -13,9 +13,28 @@ time.sleep(.65)
 click('Диспетчер запуска Huawei')
 expect('Косвенный запуск','Диспетчер запуска','Работа в фоновом режиме','Pura Start')
 click("Закрыть")
-click('Кнопка в «Диктофоне»')
-assert "спец. возможности" in expect('Необязательно').casefold()
-click('Закрыть')
+# // TEST: one entry and two independent, reversible choices. Never grant accessibility in this test.
+assert 'Кнопка в «Диктофоне»' not in expect('Переходы из вызовов')
+click('Переходы из вызовов')
+def switches():
+    return [n.get("checked") for n in view() if n.get("class")=="android.widget.Switch"]
+expect('Плеер из журнала вызовов','Список из меню «Вызовы»','Специальные возможности','не читает текст')
+assert switches()==['false','false']
+click('Плеер из журнала вызовов')
+assert switches()==['true','false']
+click('Список из меню «Вызовы»')
+assert switches()==['true','true']
+shell('input keyevent BACK')
+expect('Плеер и список')
+click('Переходы из вызовов')
+assert switches()==['true','true']
+click('Плеер из журнала вызовов')
+assert switches()==['false','true']
+click('Список из меню «Вызовы»')
+assert switches()==['false','false']
+shell('input keyevent BACK')
+expect('Переходы из вызовов')
+print('PASS: one entry, explanations, independent opt-in, return and opt-out',flush=True)
 shell('input swipe 530 1700 530 230 420')
 time.sleep(.6)
 click('Обновления')

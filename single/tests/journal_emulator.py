@@ -13,7 +13,7 @@ assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware
 contacts='com.huawei.contacts'
 recorder='com.huawei.soundrecorder'
 app='com.huawei.phone.recorder'
-assert 'versionCode=1902 ' in shell('dumpsys package '+app)
+assert 'versionCode=1903 ' in shell('dumpsys package '+app)
 def install(folder,pkg,cls,code):
  assert not shell('pm path '+pkg+' || true').strip()
  d=folder/pkg;d.mkdir()
@@ -155,7 +155,7 @@ from pathlib import Path
 src=Path("single/tests/catalog_emulator.py").resolve()
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0].replace('def launch():','def launchPura():'))
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=1902 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=1903 ' in shell('dumpsys package '+pkg)
 assert not shell('ls -A '+folder+' 2>/dev/null || true').strip()
 shell('mkdir -p '+folder)
 with tempfile.TemporaryDirectory() as d:
@@ -164,7 +164,8 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-loglevel','error','-y','-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t',str(9+3*i),'-c:a','aac',str(tone)],check=True)
     name='12345_20261221123'+str(i)+'00.m4a'
     adb('push',str(tone),folder+'/'+name)
-shell("am start -W -n "+app+"/local.pura.Home")
+# // TEST: previous settings tests may have left a nested screen above Home.
+shell("am start -W --activity-clear-top -n "+app+"/local.pura.Home")
 time.sleep(.8)
 for label in ['Мои записи','Выбрать CallRecord','Только чтение','Use this folder','Allow']:
  tap(label)
@@ -173,13 +174,12 @@ assert 'items=2' in shell('dumpsys activity '+pkg+'/local.pura.Player')
 shell('input keyevent BACK')
 time.sleep(.5)
 tap("Настройки")
+# // TEST: both transitions work from a common settings page with the same service.
+tap('Переходы из вызовов')
 tap('Плеер из журнала вызовов')
-tap('Включить')
-time.sleep(.6)
-shell('input keyevent BACK')
-time.sleep(.6)
 tap('Список из меню «Вызовы»')
-tap('Включить')
+assert [x.get("checked") for x in ui() if x.get("class")=="android.widget.Switch"]==["true","true"]
+shell("input keyevent BACK")
 time.sleep(.6)
 print("PASS: synthetic originals and opt-in")
 shell('input keyevent BACK')

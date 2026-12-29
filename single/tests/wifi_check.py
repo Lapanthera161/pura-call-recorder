@@ -16,7 +16,7 @@ assert {x.get(a+'name') for x in r.findall('intent-filter/action')}=={'android.i
 job=app.find("service[@"+a+"name='local.pura.WifiRecovery$Job']")
 assert job.get(a+'permission')=='android.permission.BIND_JOB_SERVICE'
 hub=(src/'SettingsHub.java').read_text(encoding='utf-8')
-assert all(x in hub for x in ['WifiSetup.class','RecordingSettings.class','Player.class','Обновлен','Диспетчер запуска','Диктофоне'])
+assert all(x in hub for x in ['WifiSetup.class','RecordingSettings.class','Player.class','Обновлен','Диспетчер запуска','Переходы из вызовов','Диктофон'])
 recovery=(src/'WifiRecovery.java').read_text(encoding='utf-8')
 assert 'getBoolean("opt",false)' in recovery and 'TRANSPORT_WIFI' in recovery and 'setRequiredNetwork' in recovery
 # // TEST: a ready normal job was held by the EMUI scheduler until Pura was opened.

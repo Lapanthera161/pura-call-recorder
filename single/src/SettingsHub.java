@@ -9,7 +9,8 @@ import android.widget.*;
 // FIX: keep phone settings and the player as their own destinations, with one entry for all preferences.
 public final class SettingsHub extends Activity {
     private PuraStyle s;
-    private TextView mode,wifi,stop,record,journal,library;
+    private TextView mode,wifi,stop,record,summary,permission,folder,ready;
+    private Switch journal,library;
     private Updates updates;
     private int dp(int d){return s.dp(d);}
     static LinearLayout screen(Activity owner,PuraStyle s,String title){
@@ -30,6 +31,7 @@ public final class SettingsHub extends Activity {
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);s=new PuraStyle(this);
+        if(getIntent().getBooleanExtra("transitions",false)){transitions();return;}
         LinearLayout list=screen(this,s,"Настройки");
         LinearLayout calls=s.card(list);
         record=s.action(calls,"Настройки записи","calls",v->startActivity(new Intent(this,RecordingSettings.class)));
@@ -45,11 +47,8 @@ public final class SettingsHub extends Activity {
         s.divider(service,36);
         s.action(service,"Команда запуска","usb",v->Home.instructions(this));
         LinearLayout other=s.card(list);
-        journal=description(other,s.action(other,"Плеер из журнала вызовов","history",v->journalHelp()));
-        s.divider(other,36);
-        library=description(other,s.action(other,"Список из меню «Вызовы»","calls",v->libraryHelp()));
-        s.divider(other,36);
-        s.action(other,"Кнопка в «Диктофоне»","history",v->recorderHelp());
+        summary=description(other,s.action(other,"Переходы из вызовов","history",v->
+            startActivity(new Intent(this,SettingsHub.class).putExtra("transitions",true))));
         s.divider(other,36);
         s.action(other,"Добавить в шторку","tiles",v->addTile());
         s.divider(other,36);
@@ -64,6 +63,7 @@ public final class SettingsHub extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();App a=App.self;
+        if(journal!=null){journalStatus();return;}
         record.setEnabled(!a.attached&&!a.busy&&!a.call());
         mode.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
         wifi.setText(WifiRecovery.summary(a));
@@ -92,49 +92,55 @@ public final class SettingsHub extends Activity {
                 catch(RuntimeException e){App.self.notice("Открой системные настройки вручную");}
             }).show();
     }
+    // FIX: the accessibility component and both preference keys survive upgrades.
+    private void transitions(){
+        LinearLayout page=screen(this,s,"Переходы из вызовов");
+        LinearLayout choices=s.card(page);
+        journal=option(choices,"Плеер из журнала вызовов",
+            "Нажми ▶ у звонка. Если запись найдена точно, она продолжит играть в Pura.");
+        s.divider(choices,0);
+        library=option(choices,"Список из меню «Вызовы»",
+            "Четыре точки → «Записи разговоров». Вместо пустого списка откроются «Мои записи» без звука.");
+        ready=s.note(page,"");
+        LinearLayout access=s.card(page);
+        permission=description(access,s.action(access,"Специальные возможности","tune",v->{
+            try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
+            catch(RuntimeException e){App.self.notice("Открой специальные возможности в настройках");}
+        }));
+        s.divider(access,36);
+        folder=description(access,s.action(access,"Папка CallRecord","history",v->
+            startActivity(new Intent(this,Player.class).putExtra("manageAccess",true))));
+        TextView why=s.note(page,"Зачем нужен доступ");
+        why.setTypeface(Typeface.DEFAULT_BOLD);why.setTextColor(s.c.ink);
+        s.note(page,"Huawei сначала открывает «Диктофон». Служба проверяет структуру его окна, нажимает стрелку «Назад» и открывает Pura. Она не читает текст и не выполняет жестов.");
+        s.note(page,"На пустом экране «Вызовы» может остаться кнопка ручного перехода. Чтобы убрать и её, отключи службу в специальных возможностях. Для записи звонков этот доступ не нужен.");
+    }
+    private Switch option(LinearLayout card,String title,String hint){
+        Switch sw=new Switch(this);
+        sw.setText(title);sw.setTextSize(17);sw.setTextColor(s.c.ink);
+        sw.setMinHeight(dp(48));sw.setSwitchPadding(dp(12));sw.setShowText(false);
+        sw.setPadding(0,dp(9),0,dp(2));card.addView(sw,-1,-2);
+        TextView help=s.text(card,hint,14,s.c.sub);help.setPadding(0,0,dp(12),dp(13));
+        help.setOnClickListener(v->sw.performClick());
+        sw.setOnClickListener(v->{
+            if(sw==journal)JournalPlayback.enable(this,sw.isChecked());
+            else JournalPlayback.enableList(this,sw.isChecked());
+            journalStatus();
+        });
+        return sw;
+    }
     private void journalStatus(){
-        String active=JournalPlayback.folder(this)==null?"Выбери папку CallRecord":
-            !RecorderButton.connected?"Включи службу в специальных возможностях":
-            !JournalPlayback.available(App.self)?"Ожидание службы Pura":"Включён";
-        journal.setText(JournalPlayback.opted(this)?active:"Выключен");
-        library.setText(JournalPlayback.list(this)?active:"Выключен");
-    }
-    private void libraryHelp(){
-        boolean on=JournalPlayback.list(this);
-        new android.app.AlertDialog.Builder(this).setTitle("Список из меню «Вызовы»")
-            .setMessage("При выборе «Вызовы» → четыре точки → «Записи разговоров» Pura проверит, что открыт пустой список и нет звука. Служба «Pura · Кнопка в Диктофоне» нажмёт стрелку «Назад» и откроет «Мои записи» без воспроизведения. Если переход не распознан, останется обычная кнопка.\n\nДля отдельного звонка есть независимая настройка «Плеер из журнала вызовов».")
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton(on?"Выключить":"Включить",(d,w)->{
-                JournalPlayback.enableList(this,!on);
-                journalStatus();
-                if(!on)setupJournal();
-            }).setNeutralButton(on?"Проверить":null,(d,w)->setupJournal()).show();
-    }
-    private void journalHelp(){
-        boolean on=JournalPlayback.opted(this);
-        new android.app.AlertDialog.Builder(this).setTitle("Плеер из журнала вызовов")
-            .setMessage("При нажатии ▶ в журнале Pura проверит окно «Диктофона» и активную запись в папке CallRecord. При точном совпадении служба нажмёт стрелку «Назад» в «Диктофоне» и откроет эту запись в «Моих записях». Первые секунды могут прозвучать в Huawei.\n\nНужны служба Pura, доступ на чтение папки и «Pura · Кнопка в Диктофоне» в специальных возможностях. Служба проверяет структуру окна без чтения текста. Имя файла и позиция нужны только для перехода.")
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton(on?"Выключить":"Включить",(d,w)->{
-                JournalPlayback.enable(this,!on);
-                journalStatus();
-                if(!on)setupJournal();
-            })
-            .setNeutralButton(on?"Проверить":null,(d,w)->setupJournal()).show();
-    }
-    private void setupJournal(){
-        if(JournalPlayback.folder(this)==null){
-            startActivity(new Intent(this,Player.class).putExtra("manageAccess",true));return;
-        }
-        if(!RecorderButton.connected){recorderHelp();return;}
-        App.self.notice(JournalPlayback.available(App.self)?"Настройка сохранена":"Проверь службу Pura после разговора");
-    }
-    private void recorderHelp(){
-        new android.app.AlertDialog.Builder(this).setTitle("Кнопка в «Диктофоне»")
-            .setMessage("Необязательно. На пустом экране «Вызовы» появится кнопка «Закрыть и открыть в Pura». Одним нажатием ты закроешь пустое окно стрелкой «Назад» и откроешь свои записи без воспроизведения. Пока играет звук, кнопка недоступна. Для автоматических переходов отдельно включи плеер или список в настройках Pura.\n\nДля этого нужно вручную включить «Pura · Кнопка в Диктофоне» в специальных возможностях. Система даёт службе доступ к интерфейсу. Pura проверяет только структуру экрана диктофона, не читает текст и не выполняет жестов.\n\nОтключить можно там же. Если система ограничивает доступ, используй плитку в шторке.")
-            .setNegativeButton("Закрыть",null).setPositiveButton("Спец. возможности",(d,w)->{
-                try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
-                catch(RuntimeException e){App.self.notice("Открой специальные возможности в настройках");}
-            }).show();
+        boolean play=JournalPlayback.opted(this),list=JournalPlayback.list(this);
+        String modes=play&&list?"Плеер и список":play?"Только плеер":list?"Только список":"Переходы выключены";
+        boolean connected=RecorderButton.connected,read=JournalPlayback.folder(this)!=null;
+        String next=!play&&!list?"":!connected?"Включи службу в специальных возможностях":
+            !read?"Разреши чтение папки CallRecord":!JournalPlayback.available(App.self)?
+            (App.self.call()||App.self.attached?"Дождись завершения вызова":"Проверь службу записи в Pura"):"";
+        if(summary!=null){summary.setText(next.isEmpty()?modes:modes+" · "+next);return;}
+        journal.setChecked(play);library.setChecked(list);
+        permission.setText(connected?"Служба Pura подключена":"Включи «Pura · Переходы из вызовов»");
+        folder.setText(read?"Чтение разрешено":"Выбери Sounds → CallRecord. Достаточно чтения");
+        ready.setText(!next.isEmpty()?next:play||list?"Переходы готовы":"Можно включить один переход или оба");
+        ready.setTextColor(!next.isEmpty()?s.c.accent:s.c.sub);
     }
 }

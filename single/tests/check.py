@@ -47,6 +47,14 @@ assert 'ContactNames' not in (p/'src/App.java').read_text(encoding='utf-8')
 # // TEST: opt-in shortcut restricted to Huawei Recorder, no interaction with other apps.
 service=app.find("service[@"+a+"name='local.pura.RecorderButton']")
 assert service.get(a+'permission')=='android.permission.BIND_ACCESSIBILITY_SERVICE'
+# // TEST: one settings entry, same opt-in service identity and both independent preferences.
+assert service.get(a+'label')=='Pura · Переходы из вызовов'
+hub=(p/'src/SettingsHub.java').read_text(encoding="utf-8")
+assert 'Переходы из вызовов' in hub and 'Кнопка в «Диктофоне»' not in hub
+assert 'JournalPlayback.enable(' in hub and 'JournalPlayback.enableList(' in hub
+assert 'ACTION_ACCESSIBILITY_SETTINGS' in hub and 'не читает текст' in hub
+assert app.find("activity[@"+a+"name='local.pura.SettingsHub']").get(a+'exported')=='false'
+
 config=ET.parse(p.parent/'res/xml/pura_recorder_access.xml').getroot()
 assert config.get(a+'packageNames')=='com.huawei.soundrecorder'
 assert config.get(a+'canPerformGestures')=='false'
@@ -101,7 +109,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1902' and m.get(a+'versionName')=='1.9.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1903' and m.get(a+'versionName')=='1.9.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -133,7 +141,7 @@ if len(sys.argv)>1:
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x76e' in xml and '1.9.0' in xml
+    assert '0x76f' in xml and '1.9.0' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.
