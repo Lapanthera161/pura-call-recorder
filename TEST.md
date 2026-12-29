@@ -1,5 +1,32 @@
 # Проверки Pura Запись
 
+## Pura 2.0.0 · сборка 2000
+
+[Карта проекта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/README.md) · [Подробный отчёт](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/TEST.md) · [Релиз](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.0.0)
+
+**Huawei Pura 90s Pro Max, EMUI 16.** Обновление поверх 1.9.0 (1905) прошло без очистки данных. У установленного APK совпали подпись с предыдущей версией и SHA-256 с локальным файлом. Pura Start 2.0.0 запустил службу по USB. Приложение сохранило ручной режим, доступ к каталогу, разрешения на контакты и журнал, службу переходов. Проверены открытие раздела «О приложении» и список на главном экране.
+
+**Проверка владельцем устройства.** Через «Сведения → Все записи номера» открылись записи из обеих групп, набранных через 8 и через +7. Проверка не подтверждает изменения штатной кнопки ▶ в Huawei. Переход по ▶ на этой сборке проверен на эмуляторе.
+
+**Перезагрузка без компьютера на EMUI 16 (C10).** На телефоне уже был настроен автозапуск через доверенный Wi-Fi. После перезагрузки и ввода PIN телефон подключился к той же сети. Pura вручную не открывали, USB был отключён. Служба запустилась примерно через 54 секунды от начала загрузки. До открытия приложения во время звонка по SIM нажали штатную кнопку «Запись». Таймер запустился, получился файл M4A длительностью 33,45 с. При прослушивании пользователь подтвердил оба голоса. Только после этого подключили USB. Беспроводная отладка при проверке была выключена. Время запуска на других устройствах может отличаться.
+
+[Инструкция для сборки 2000](docs/Pura-2.0.0-Setup-RU.pdf) · [Проверка комплекта релиза](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/release2000.py)
+
+### Автоматические проверки
+
+- [Сборка APK](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/Build.ps1), [прежняя сборка](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/Build.ps1) и [помощник Windows](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/windows/Build.ps1) прошли локальные проверки. Проверены версии, подпись, перечень разрешений, соответствие APK и помощника, состав ZIP и встроенные контрольные суммы. Новых разрешений нет.
+- [Поиск](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/tests/TracksTest.java) до исправления не находил второй формат по части номера. [Контакты](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/LookupTest.java) проверены в обоих направлениях на тестовом справочнике. [Каталог](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/catalog_emulator.py) показывает обе формы и исключает соседний номер, не переименовывая файлы. Проверены восстановление каталога, групповое удаление тестовых данных и отзыв доступа на запись.
+- [Главный экран](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/emulator.py), [диагностика](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/diagnostics_emulator.py) и [настройки](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/huawei_emulator.py) проверены на одноразовых эмуляторах. Проверены оба оформления, порядок меню, отказ от остановки службы, защита от внешних параметров, сохранение режима и ручная проверка стабильных релизов. Снимки в README сделаны на окончательной сборке с вымышленными номерами.
+- [Плеер](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/player_emulator.py) сохраняет позицию при переходе между строкой и волной. Пройдены тесты обрезки копии, меток и скорости. [Направления](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/direction_emulator.py) учитывают разные префиксы и скрываются при неоднозначности. [Журнал](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/journal_emulator.py) открыл нужную запись пять раз, в том числе при задержке звука. Переход к списку не включил воспроизведение.
+- [Тест звонилки](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/lookup.py) подтвердил продолжение записи при задержке таймера на 3150 мс, обработку ручной остановки и отбоя. Контроль подтверждений не отключён.
+- [Автозапуск](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.0.0/single/tests/recovery_emulator.py) проверен с тремя перезагрузками эмулятора, при доступной сети, при позднем включении Wi-Fi и при появлении сети во время имитации разговора. В последнем случае запуск отложен до отбоя. Во всех трёх случаях служба восстановилась до открытия Pura, беспроводная отладка выключилась.
+
+## Pura 1.9.0 · сборка 1905
+
+[Отчёт о предварительном выпуске](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.9.0/TEST.md) · [Инструкция](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.9.0/Pura-1.9.0-Setup-RU.pdf)
+
+На EMUI 16 (C10) при контакте с +7 значок воспроизведения мог отсутствовать у звонка, набранного через 8. При наборе с +7 на сборке 1905 значок открыл нужную запись в Pura. В 2.0.0 оба формата объединены внутри приложения. В журнале Huawei история может оставаться раздельной.
+
 ## Pura 1.8.0 · сборка 1803
 
 [Карта проекта](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.8.0/single/README.md) · [Подробный отчёт](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.8.0/TEST.md) · [Инструкция](docs/Pura-1.8.0-Setup-RU.pdf)
