@@ -33,6 +33,15 @@ assert 'api.github.com/repos/' in updates and 'Lapanthera161/pura-call-recorder'
 assert not any(k in updates for k in ('getPhone','getDeviceId','getSubscriberId','getFilesDir','getContentResolver','getOutputStream','getExternalStorageDirectory'))
 assert not any('openConnection(' in f.read_text(encoding='utf-8') for f in (p/'src').glob('*.java') if f.name!='Updates.java')
 assert not m.findall('queries')
+# // TEST: opt-in and fail closed. Keep names outside persistent storage and dialer policy.
+names=(p.parent/'src/ContactNames.java').read_text(encoding='utf-8')
+player=(p.parent/'src/Player.java').read_text(encoding='utf-8')
+assert 'getBoolean("showContacts",false)&&canReadNames()' in player
+assert 'lookup!=signal||!foreground||!namesAllowed()' in player
+assert 'Показать имена из контактов' in player and 'Скрыть имена из контактов' in player
+assert 'PhoneLookup.CONTENT_FILTER_URI' in names and 'n.equals(Tracks.caller(' in names
+assert not any(k in names for k in ('Log.', 'SharedPreferences','openConnection','CallLog','getOutputStream'))
+assert 'ContactNames' not in (p/'src/App.java').read_text(encoding='utf-8')
 # // TEST: opt-in shortcut restricted to Huawei Recorder, no interaction with other apps.
 service=app.find("service[@"+a+"name='local.pura.RecorderButton']")
 assert service.get(a+'permission')=='android.permission.BIND_ACCESSIBILITY_SERVICE'
@@ -79,7 +88,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1600' and m.get(a+'versionName')=='1.6.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1620' and m.get(a+'versionName')=='1.6.2'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -103,8 +112,10 @@ if len(sys.argv)>1:
     assert all(t not in xml for t in ('READ_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
+    assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
+    assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x640' in xml and '1.6.0' in xml
+    assert '0x654' in xml and '1.6.2' in xml
     assert xml.count('E: uses-permission')==2 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex

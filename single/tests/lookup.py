@@ -25,8 +25,14 @@ with tempfile.TemporaryDirectory() as d:
     <application android:name="local.pura.App" android:allowBackup="false">
     <activity android:name="local.pura.LookupTest" android:exported="true"/>
     </application></manifest>""")
-    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','App','Diagnostics','ServiceJournal','HuaweiSync')]
-    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy')]
+    # // TEST: replace only the SIM audio mode in a temporary test copy.
+    code=(src/'src'/'App.java').read_text(encoding='utf-8')
+    start=code.index('    public boolean call(){')
+    end=code.index('\n    }',start)+6
+    (w/'App.java').write_text(code[:start]+'    public boolean testCall; public boolean call(){return testCall;}'+code[end:],encoding='utf-8')
+    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
+    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer')]
+    java+=[w/'App.java',src/'tests'/'DialerTest.java']
     run('javac','--release','11','-encoding','UTF-8','-d',w,'-cp',jar,*java,src/'tests'/'LookupTest.java')
     run(bt/'d8.bat','--min-api','33','--lib',jar,'--output',w,*w.rglob('*.class'))
     apk=w/'test.apk'
@@ -42,7 +48,7 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
-                print('PASS: Android contact lookup, saved +7 and 8, absent, hidden, empty')
+                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop')
                 break
             if 'FAIL' in state:raise AssertionError(state)
         else:raise AssertionError('No lookup result')

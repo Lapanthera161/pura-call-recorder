@@ -35,12 +35,27 @@ public final class LookupTest extends Activity {
             phone.put(Phone.TYPE,Phone.TYPE_MOBILE);
             phone.put(Phone.NUMBER,"+7 999 000-12-34");
             if(cr.insert(Data.CONTENT_URI,phone)==null)throw new AssertionError("insert");
+            // TEST: live local lookup, rename, no accidental label for a hidden or unknown caller.
+            ContentValues name=new ContentValues();
+            name.put(Data.RAW_CONTACT_ID,ContentUris.parseId(row));
+            name.put(Data.MIMETYPE,CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE);
+            name.put(CommonDataKinds.StructuredName.GIVEN_NAME,"Sample");
+            Uri nameRow=cr.insert(Data.CONTENT_URI,name);
             SystemClock.sleep(650);
+            if(!"Sample".equals(ContactNames.lookup(cr,"89990001234",new CancellationSignal())))throw new AssertionError("name");
+            if(!"".equals(ContactNames.lookup(cr,"unknown",new CancellationSignal())))throw new AssertionError("anonymous");
+            if(!"".equals(ContactNames.lookup(cr,"+79990005678",new CancellationSignal())))throw new AssertionError("missing");
+            ContentValues edit=new ContentValues();
+            edit.put(CommonDataKinds.StructuredName.GIVEN_NAME,"Renamed");
+            cr.update(nameRow,edit,null,null);
+            SystemClock.sleep(350);
+            if(!"Renamed".equals(ContactNames.lookup(cr,"+79990001234",new CancellationSignal())))throw new AssertionError("rename");
             if(app.autoRecord(true,false,"89990001234"))throw new AssertionError("saved");
             if(app.autoRecord(true,false,"+79990001234"))throw new AssertionError("international");
             if(!app.autoRecord(true,false,"+79990005678"))throw new AssertionError("absent");
             if(app.autoRecord(true,false,"unknown"))throw new AssertionError("hidden");
             if(app.autoRecord(true,false,""))throw new AssertionError("empty");
+            com.android.phone.recorder.DialerTest.verify(app);
             result="PASS";
         }catch(Exception|AssertionError e){result="FAIL "+e;}
         finally{if(row!=null)cr.delete(row,null,null);}

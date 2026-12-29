@@ -3,13 +3,34 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,1600));
-        expect(!Session.accept(2000,false,false,1600));
-        expect(!Session.accept(2000,true,true,1600));
+        expect(!Session.accept(1000,true,false,1620));
+        expect(!Session.accept(2000,false,false,1620));
+        expect(!Session.accept(2000,true,true,1620));
         expect(!Session.accept(2000,true,false,1501));
         expect(!Session.accept(2000,true,false,1500));
         expect(!Session.accept(2000,true,false,1400));
-        expect(Session.accept(2000,true,false,1600));
+        expect(!Session.accept(2000,true,false,1600));
+        expect(Session.accept(2000,true,false,1620));
+        // TEST: only the same bound session can complete a late, explicit command.
+        Object ui=new Object();
+        Logic.StartGate start=new Logic.StartGate(100,4,ui);
+        expect(start.check(100,4,true,ui,true,false)==Logic.Step.WAIT);
+        expect(start.check(490,4,true,ui,true,true)==Logic.Step.START);
+        expect(start.check(490,5,true,ui,true,true)==Logic.Step.CANCEL);
+        expect(start.check(490,4,false,ui,true,true)==Logic.Step.CANCEL);
+        expect(start.check(490,4,true,new Object(),true,true)==Logic.Step.CANCEL);
+        expect(start.check(490,4,true,ui,false,true)==Logic.Step.NO_UI);
+        expect(start.check(1300,4,true,ui,true,false)==Logic.Step.NO_CALL);
+        expect(start.check(1310,4,true,ui,true,true)==Logic.Step.NO_CALL);
+        Logic.StartGate late=new Logic.StartGate(100,4,null);
+        expect(late.check(100,4,true,null,false,true)==Logic.Step.WAIT);
+        expect(late.check(200,4,true,ui,true,true)==Logic.Step.START);
+        expect(late.check(1300,4,true,null,false,true)==Logic.Step.NO_UI);
+        // TEST: one failed timer tick must not cut audio. A missing indicator is fatal.
+        Logic.TimerGuard timer=new Logic.TimerGuard();
+        expect(timer.keep(false,true) && timer.keep(false,true) && timer.keep(true,true));
+        expect(timer.keep(false,true) && timer.keep(false,true) && !timer.keep(false,true));
+        expect(!new Logic.TimerGuard().keep(false,false));
         // TEST: opt-in, live service, bound phone and idle recorder are all mandatory.
         for(int bits=0;bits<16;bits++){
             boolean all=(bits&1)!=0, ready=(bits&2)!=0, attached=(bits&4)!=0, busy=(bits&8)!=0;

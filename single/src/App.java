@@ -102,7 +102,7 @@ public final class App extends Application {
         }else{
             Diagnostics.Event event=Diagnostics.problem(result);
             journal.add(event);
-            notice(event.text);
+            if(event.problem)notice(event.text);
         }
     }
     public void notice(String msg){

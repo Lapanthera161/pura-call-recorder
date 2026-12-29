@@ -5,6 +5,14 @@ import static local.pura.Diagnostics.Event.*;
 public final class DiagnosticsTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        // TEST: distinguish the start, timer and heartbeat even if a partial file was saved.
+        expect(Diagnostics.problem("dialer-missing")==DIALER);
+        expect(Diagnostics.problem("call-not-ready")==CALL_NOT_READY);
+        expect(Diagnostics.problem("timer-stop")==TIMER_STOP);
+        expect(Diagnostics.problem("indicator-stop")==INDICATOR_STOP);
+        expect(Diagnostics.problem("heartbeat-stop")==HEARTBEAT_STOP);
+        expect(Diagnostics.problem("capture-stalled")==STALLED);
+        expect(Diagnostics.problem("timer-retry")==TIMER_RETRY && !TIMER_RETRY.problem);
         // TEST: a ready desktop screen cannot predict readiness at the dialer tap.
         Diagnostics log=new Diagnostics("");
         log.start(1000,1,1501,true);

@@ -5,6 +5,15 @@ import java.util.*;
 public final class CatalogTest {
     static void check(boolean yes){if(!yes)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
+        // TEST: names are transient, no changes to the caller, alias, or filename.
+        Tracks saved=Tracks.parse("89990001234_20261222133000.m4a");
+        check(saved.matches("ОЛЬГА","Смета","Ольга С."));
+        check(saved.matches("смета","Смета","Ольга С."));
+        check(saved.matches("999 000","Смета","Ольга С."));
+        check(!saved.matches("ольга","Смета",""));
+        check(saved.number.equals("89990001234"));
+        check(Tracks.contactLabel(" Ольга ", "Ольга").equals("Ольга"));
+        check(Tracks.contactLabel("Ольга","Другое имя").isEmpty());
         // TEST: keep the original caller, time and title key after an external rename.
         String first="111_20261222133000.m4a",second="222_20261223143000.m4a",renamed="Разговор.m4a";
         String a=Catalog.digest(new ByteArrayInputStream(new byte[]{1,2,3}),3);

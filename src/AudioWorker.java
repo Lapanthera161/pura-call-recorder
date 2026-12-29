@@ -13,6 +13,7 @@ public final class AudioWorker extends Binder {
     private final Context context;
     private final int owner;
     private volatile long heartbeat;
+    private volatile boolean heartbeatExpired;
     private volatile boolean running, stop;
     private volatile String status="idle",saved="";
     private volatile long since,bytesSaved;
@@ -57,7 +58,7 @@ public final class AudioWorker extends Binder {
         heartbeat=SystemClock.elapsedRealtime();
         if(what==1 && !running){
             final String n=Logic.number(in.readString());
-            stop=false;since=0;saved="";status="starting";running=true;
+            stop=false;heartbeatExpired=false;since=0;saved="";status="starting";running=true;
             bytesSaved=0;sim=null;
             new Thread(()->capture(n),"voice-call").start();
             if(allowQuietStart){
@@ -74,6 +75,8 @@ public final class AudioWorker extends Binder {
             try{if(sim!=null&&sim.isDone())slot=sim.get();}catch(Exception ignored){}
             out.writeInt(slot);out.writeLong(bytesSaved);
         }
+        // FIX: optional trailer after existing metadata, including a successfully saved fragment.
+        if(allowQuietStart&&!active)out.writeInt(heartbeatExpired?1:0);
         return true;
     }
     private void capture(String number){
@@ -103,10 +106,12 @@ public final class AudioWorker extends Binder {
             byte[] buf=new byte[2048];
             CaptureStart input=new CaptureStart(allowQuietStart);
             phase="capture";
-            while(!stop && SystemClock.elapsedRealtime()-heartbeat<3000){
+            while(!stop){
+                if(SystemClock.elapsedRealtime()-heartbeat>=3000){heartbeatExpired=true;break;}
                 int n=ar.read(buf,0,buf.length,AudioRecord.READ_NON_BLOCKING);
                 long now=SystemClock.elapsedRealtime();
-                if(n<0||now-last>2500)throw new IOException();
+                if(n<0)throw new IOException();
+                if(now-last>2500){phase="capture-stalled";throw new IOException();}
                 if(n==0){SystemClock.sleep(14);continue;}
                 last=now;
                 input.accept(buf,n);
@@ -120,7 +125,7 @@ public final class AudioWorker extends Binder {
             codec.feed(buf,0,true);codec.finish();
             if(tmp.length()<250 || finalFile.exists() || !tmp.renameTo(finalFile))throw new IOException();
             saved=finalFile.getName();bytesSaved=finalFile.length();tmp=null;status="saved";
-        }catch(Throwable e){status=phase+"-"+e.getClass().getSimpleName();}
+        }catch(Throwable e){status="capture-stalled".equals(phase)?phase:phase+"-"+e.getClass().getSimpleName();}
         finally{
             if(ar!=null)try{ar.release();}catch(Exception ignored){}
             if(codec!=null)codec.close();

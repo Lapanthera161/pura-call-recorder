@@ -27,6 +27,58 @@ public final class Player extends Activity {
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
+    // FIX: a display-only option, never used for recording policy, filenames, sharing or logs.
+    private static final int NAMES=102;
+    private final ExecutorService people=Executors.newSingleThreadExecutor();
+    private Map<String,String> labels=Collections.emptyMap();
+    private CancellationSignal lookup;
+    private boolean namesAllowed(){
+        return App.CATALOG&&titles.getBoolean("showContacts",false)&&canReadNames();
+    }
+    private boolean canReadNames(){
+        return checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private void changeNames(boolean enabled){
+        if(enabled&&!canReadNames()){
+            requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS},NAMES);return;
+        }
+        titles.edit().putBoolean("showContacts",enabled).apply();
+        refreshNames();
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==NAMES){
+            boolean granted=results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&canReadNames();
+            changeNames(granted);
+            if(!granted)App.self.notice("Доступ к контактам не выдан. В списке останутся номера");
+        }
+    }
+    private void clearNames(){
+        if(lookup!=null){lookup.cancel();lookup=null;}
+        labels=Collections.emptyMap();
+    }
+    private String contact(Row r){return labels.getOrDefault(Tracks.caller(r.track.number),"");}
+    private void refreshNames(){
+        if(!App.CATALOG||!foreground||folder==null||all.isEmpty())return;
+        clearNames();
+        if(!namesAllowed()){filter();return;}
+        CancellationSignal signal=lookup=new CancellationSignal();
+        java.util.Set<String> numbers=new java.util.LinkedHashSet<>();
+        for(Row r:all)numbers.add(Tracks.caller(r.track.number));
+        numbers.remove("");
+        people.execute(()->{
+            Map<String,String> result=new HashMap<>();
+            for(String n:numbers){
+                if(signal.isCanceled()||!canReadNames())return;
+                String label=ContactNames.lookup(getContentResolver(),n,signal);
+                if(!label.isEmpty())result.put(n,label);
+            }
+            ui.post(()->{
+                if(lookup!=signal||!foreground||!namesAllowed()||isDestroyed())return;
+                labels=result;filter();
+            });
+        });
+    }
     private final ArrayList<Row> rows=new ArrayList<>();
     private boolean foreground,ready,drag,ended,started;
     private volatile int generation;
@@ -132,7 +184,7 @@ public final class Player extends Activity {
             }
         }
         titles=getSharedPreferences("titles",0);
-        search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск");search.setContentDescription("Поиск по номеру, дате или названию");
+        search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск");search.setContentDescription("Поиск по имени, номеру, дате или названию");
         search.setCompoundDrawablesWithIntrinsicBounds(icon("search"),null,null,null);search.setCompoundDrawablePadding(dp(9));
         search.setTextSize(15);search.setTextColor(INK);search.setHintTextColor(SUB);search.setPadding(dp(16),0,dp(16),0);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -221,7 +273,9 @@ public final class Player extends Activity {
                 LinearLayout summary=(LinearLayout)card.getChildAt(0);
                 LinearLayout col=(LinearLayout)summary.getChildAt(0);
                 TextView phone=(TextView)col.getChildAt(0);
-                phone.setTypeface(Typeface.DEFAULT);phone.setText(r.track.number);phone.setTextColor(selected?GREEN:INK);
+                String person=contact(r);
+                phone.setTypeface(Typeface.DEFAULT);phone.setText(person.isEmpty()?r.track.number:person);phone.setTextColor(selected?GREEN:INK);
+                phone.setTextDirection(person.isEmpty()?View.TEXT_DIRECTION_LTR:View.TEXT_DIRECTION_FIRST_STRONG);
                 ((TextView)col.getChildAt(1)).setText(App.CATALOG?r.track.clock()+(r.line.isEmpty()?"":"   ·   "+r.line):r.track.caption);
                 TextView alias=(TextView)col.getChildAt(2);
                 String name=titles.getString(r.key,"");alias.setText(name);
@@ -281,7 +335,8 @@ public final class Player extends Activity {
         pause();
         if(App.CATALOG){
             boolean write=writable();
-            String[] options={write?"Оставить только чтение":"Разрешить удаление","Отключить доступ","Сбросить каталог"};
+            String[] options={write?"Оставить только чтение":"Разрешить удаление","Отключить доступ","Сбросить каталог",
+                namesAllowed()?"Скрыть имена из контактов":"Показать имена из контактов"};
             new AlertDialog.Builder(this).setTitle(write?"CallRecord · чтение и удаление":"CallRecord · только чтение")
                 .setItems(options,(dialog,i)->{
                     if(i==0){
@@ -291,7 +346,8 @@ public final class Player extends Activity {
                             load();
                         }else requestWrite(null);
                     }else if(i==1)disconnect();
-                    else resetCatalog();
+                    else if(i==2)resetCatalog();
+                    else changeNames(!namesAllowed());
                 }).setNegativeButton("Отмена",null).show();
             return;
         }
@@ -372,6 +428,7 @@ public final class Player extends Activity {
         closeTrack();load();
     }
     private void load(){
+        clearNames();
         final int g=++generation;
         catalogHint="";
         release();
@@ -427,7 +484,7 @@ public final class Player extends Activity {
             Collections.sort(found,(a,b)->a.track.compareTo(b.track));
             ui.post(()->{
                 if(g!=generation)return;
-                catalogHint=summary;all.addAll(found);filter();
+                catalogHint=summary;all.addAll(found);filter();refreshNames();
                 if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
                 if(current!=null){
                     for(Row r:rows)if(r.uri.equals(current)){select(r,position);return;}
@@ -582,7 +639,7 @@ public final class Player extends Activity {
         String q=search.getText().toString();
         for(Row r:all){
             if(!callerFilter.isEmpty()&&!r.track.isCaller(callerFilter))continue;
-            if(r.track.matches(q,titles.getString(r.key,""))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
+            if(r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
                 ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
         }
         message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
@@ -762,13 +819,14 @@ public final class Player extends Activity {
     @Override protected void onResume(){
         super.onResume();foreground=true;
         if(!java.util.Objects.equals(saved(),folder))load();
+        else refreshNames();
     }
     @Override protected void onPause(){foreground=false;pause();super.onPause();}
     @Override protected void onStop(){
-        generation++;release();unregisterReceiver(unplug);super.onStop();
+        clearNames();generation++;release();unregisterReceiver(unplug);super.onStop();
     }
     @Override protected void onDestroy(){
-        generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
+        clearNames();people.shutdownNow();generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle b){
         b.putString("query",search.getText().toString());

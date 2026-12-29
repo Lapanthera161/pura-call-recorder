@@ -27,6 +27,20 @@ final class Diagnostics {
         MANUAL_OFFLINE("Кнопка «Запись» не сработала. Нет связи со службой",true),
         ACCESS_OFF("Запись недоступна. Подключение отключено в Pura",true),
         INACTIVE("Звонилка не подключена или нет активного разговора",true),
+        DIALER("Нет связи с интерфейсом звонка",true),
+        CALL_NOT_READY("Старт отменён. Телефон не подтвердил разговор по SIM вовремя",true),
+        WAIT_CALL("Получена команда. Ожидание готовности разговора"),
+        START_READY("Телефон подтвердил разговор после ожидания"),
+        AUTO_NO_COMMAND("Автозапись разрешена. Звонилка отключилась без команды записи"),
+        INDICATOR_STOP("Запись остановлена. Не удалось включить индикатор",true),
+        TIMER_RETRY("Таймер не обновился. Повторная проверка"),
+        TIMER_OK("Обновление таймера восстановлено"),
+        TIMER_STOP("Запись остановлена. Таймер не отвечает",true),
+        HEARTBEAT_STOP("Запись остановлена. Служба не получала подтверждений 3 секунды",true),
+        STALLED("Поток звука не передавал данные 2,5 секунды",true),
+        CALL_ENDED("Телефон перестал подтверждать активный разговор"),
+        UNBOUND("Звонилка отключилась во время записи"),
+        STOP_COMMAND("Звонилка отправила команду остановки"),
         TRANSFER("Ошибка обмена со службой при записи",true),
         FOLDER("Не удалось создать файл в Sounds/CallRecord",true),
         AUDIO("Не удалось открыть звук разговора",true),
@@ -42,6 +56,23 @@ final class Diagnostics {
     }
     static Event problem(String result){
         if(result==null)return Event.OTHER;
+        // FIX: whitelisted reasons only. Never include a phone number or file path.
+        switch(result){
+            case "dialer-missing":return Event.DIALER;
+            case "call-not-ready":return Event.CALL_NOT_READY;
+            case "wait-call":return Event.WAIT_CALL;
+            case "start-ready":return Event.START_READY;
+            case "auto-no-command":return Event.AUTO_NO_COMMAND;
+            case "indicator-stop":return Event.INDICATOR_STOP;
+            case "timer-retry":return Event.TIMER_RETRY;
+            case "timer-ok":return Event.TIMER_OK;
+            case "timer-stop":return Event.TIMER_STOP;
+            case "heartbeat-stop":return Event.HEARTBEAT_STOP;
+            case "capture-stalled":return Event.STALLED;
+            case "call-ended":return Event.CALL_ENDED;
+            case "unbound":return Event.UNBOUND;
+            case "stop-command":return Event.STOP_COMMAND;
+        }
         if(result.startsWith("binder-")||result.equals("connection-lost"))return Event.TRANSFER;
         if(result.startsWith("folder-"))return Event.FOLDER;
         if(result.startsWith("audio-"))return Event.AUDIO;

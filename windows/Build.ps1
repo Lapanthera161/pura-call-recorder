@@ -29,3 +29,55 @@ if($LASTEXITCODE){throw 'Windows tests'}
 & $compiler @flags /target:winexe "/out:$d\PuraStart.exe" "$d\PuraStart.cs"
 if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
+# FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
+$readme=@'
+Pura Start 1.6.2 · Windows x64, .NET Framework 4.8
+
+1. Распакуй этот архив в отдельную папку. Если у тебя уже есть Platform Tools 37.0.1,
+   можно заменить только PuraStart.exe рядом с папкой platform-tools.
+2. Для новой установки ознакомься с условиями Google на https://developer.android.com/tools/releases/platform-tools
+   и открой ссылку Google Platform Tools 37.0.1 из этого архива.
+   Распакуй папку platform-tools целиком рядом с PuraStart.exe.
+   В одной папке должны быть PuraStart.exe и platform-tools\adb.exe.
+3. Установи Pura на телефон и разреши подключение в приложении.
+   Проверь «Для разработчиков», «Отладка по USB» и «Разрешить отладку по USB в режиме „Только зарядка“».
+   При включённой отладке ранее авторизованный компьютер может получить доступ даже при зарядке.
+   Подключай телефон только к доверенному ПК и подтверждай отладку только для него.
+4. Выбери «Только зарядка». В запросе Huawei PC Manager нажми «ОТМЕНА».
+   Если активен сетевой режим RNDIS, отключи связь с PC Manager, USB-модем и трансляцию экрана.
+5. Запусти PuraStart.exe. Дождись «Готово к записи», отключи кабель и через 30 секунд
+   проверь «Служба на связи» в Pura → Диагностика.
+
+После перезагрузки, обновления APK или потери связи со службой повтори запуск.
+Во время использования Pura на некоторых прошивках нужно оставлять все три переключателя включёнными.
+Когда закончишь пользоваться Pura, отключи отладку.
+'@
+$utf8=[Text.UTF8Encoding]::new($true)
+$names=@('PuraStart.exe','Прочти меня.txt','Google Platform Tools 37.0.1.url')
+[IO.File]::WriteAllText("$d\$($names[1])",$readme,$utf8)
+[IO.File]::WriteAllText("$d\$($names[2])","[InternetShortcut]`r`nURL=https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip`r`n",[Text.Encoding]::ASCII)
+$sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$name}
+[IO.File]::WriteAllLines("$d\SHA256SUMS.txt",[string[]]$sums,[Text.UTF8Encoding]::new($false))
+$names+='SHA256SUMS.txt'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip="$d\PuraStart-1.6.2-Windows-x64.zip"
+$file=[IO.File]::Create($zip)
+try{
+ $archive=[IO.Compression.ZipArchive]::new($file,[IO.Compression.ZipArchiveMode]::Create,$true,[Text.Encoding]::UTF8)
+ try{
+  foreach($name in $names){[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$d\$name",$name)}
+ }finally{$archive.Dispose()}
+}finally{$file.Dispose()}
+# // TEST: exactly four top-level entries, with the tested binary and no bundled ADB or APK.
+$archive=[IO.Compression.ZipFile]::OpenRead($zip)
+try{
+ if($archive.Entries.Count -ne 4 -or (Compare-Object $names @($archive.Entries.FullName))){throw 'ZIP layout'}
+ foreach($item in $archive.Entries){
+  $stream=$item.Open()
+  try{
+   $hash=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+   if($hash -ne (Get-FileHash -LiteralPath "$d\$($item.Name)" -Algorithm SHA256).Hash){throw 'ZIP entry'}
+  }finally{$stream.Dispose()}
+ }
+}finally{$archive.Dispose()}
+Get-FileHash -LiteralPath $zip

@@ -44,6 +44,15 @@ final class Tracks implements Comparable<Tracks> {
         return caption.substring(0,10);
     }
     String clock(){return caption.substring(caption.length()-8);}
+    // FIX: ambiguous labels fall back to the full number. Keep titles independent.
+    static String contactLabel(String previous,String value){
+        if(value==null)return "";
+        String clean=value.replaceAll("[\\p{Cntrl}]+"," ").trim();
+        return clean.length()<=160&&(previous==null||previous.trim().equals(clean))?clean:"";
+    }
+    boolean matches(String query,String alias,String contact){
+        return matches(query,alias)||contact.toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
+    }
     boolean matches(String query,String alias){
         String q=query.trim().toLowerCase(Locale.ROOT);
         if(q.isEmpty()||caption.contains(q)||alias.toLowerCase(Locale.ROOT).contains(q)
