@@ -2,6 +2,8 @@
 
 ## Карта изменений сборки 2100
 
+[Тестовый выпуск 2.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0) · [Контрольные суммы](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/SHA256SUMS.txt) · [Исходники библиотеки Wi-Fi](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/spake2-android-2.2.1-source.zip) · [Проверка файлов релиза](tests/release2100.py)
+
 - [Команда в Pura](src/Home.java) и [клиент доверенного Wi-Fi](src/LocalClient.java) используют [Session.LAUNCH](src/Session.java). [Pura Start для Windows](../windows/PuraStart.cs) выполняет ту же проверку для подписанной 2100. Для совместимых предыдущих APK, включая 2000, сохранён прежний запуск по USB. Новое сопряжение в Pura Start 2.1.0 доступно только для соответствующего APK.
 - До запуска службы выполняется короткая проверка `setsid`. Если она завершилась с ошибкой или команда отсутствует, выбирается доступный `nohup`. Если недоступны обе команды, запуск прекращается. Ожидание ответа службы не вызывает повторного запуска через другой механизм.
 - [SingleServer](src/SingleServer.java) передаёт способ запуска при каждом подключении. [Bridge](src/Bridge.java) и [App](src/App.java) связывают его с принятым экземпляром службы. [Диагностика](src/DiagnosticsActivity.java) показывает текущий способ отдельно от питания по USB. При потере связи строка исчезает. [Локальный журнал](src/ServiceJournal.java) сохраняет событие подключения. [Допустимые значения](src/Diagnostics.java) не содержат адресов, имён сети и ключей.
