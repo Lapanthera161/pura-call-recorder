@@ -19,7 +19,11 @@ import java.util.concurrent.*;
 import java.io.*;
 
 // FIX: a private local player, separate from the dialer service and recording worker.
-public final class Player extends Activity {
+public class Player extends Activity {
+    // FIX: let the launcher host the same list, selection and playback as the private journal screen.
+    boolean isHome(){return false;}
+    void homeHeader(LinearLayout root,LinearLayout header,Runnable reload){}
+    void homeSelection(boolean active){}
     private static final int PICK=61;
     private PuraColors colors;
     private int CARD=Color.WHITE, INK=0xff191919, SUB=0xff666666, GREEN=0xff0a59f7, LIGHT=0xffe7edfa;
@@ -324,6 +328,7 @@ public final class Player extends Activity {
         refresh=action(header,"↻",false,v->{if(folder!=null)load();else choose();});
         refresh.setTextSize(22);refresh.setContentDescription("Обновить список");
         refresh.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+        if(isHome())homeHeader(root,header,()->{if(marked.isEmpty())refresh.performClick();});
         if(App.CATALOG){
             roundAction(exit,"previous");roundAction(refresh,"again");
             callerFilter=Tracks.caller(b==null?getIntent().getStringExtra("caller"):b.getString("caller"));
@@ -339,7 +344,7 @@ public final class Player extends Activity {
             }
         }
         titles=getSharedPreferences("titles",0);
-        search=new EditText(this);search.setSingleLine(true);search.setHint("Поиск");search.setContentDescription("Поиск по имени, номеру, дате или названию");
+        search=new EditText(this);search.setSingleLine(true);search.setHint(isHome()?"Поиск по записям":"Поиск");search.setContentDescription("Поиск по имени, номеру, дате или названию");
         search.setCompoundDrawablesWithIntrinsicBounds(icon("search"),null,null,null);search.setCompoundDrawablePadding(dp(9));
         search.setTextSize(15);search.setTextColor(INK);search.setHintTextColor(SUB);search.setPadding(dp(16),0,dp(16),0);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -357,6 +362,11 @@ public final class Player extends Activity {
             }
         });
         message=label(root,"",14,SUB,false);
+        // FIX: leave room for the folder button on small screens and for the list above the keyboard.
+        if(isHome()){
+            message.setMaxLines(4);
+            message.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         panel=box(false);style(panel,CARD,18);panel.setPadding(dp(13),dp(10),dp(13),dp(10));
         info=label(panel,"",14,GREEN,false);
         bar=new SeekBar(this);bar.setContentDescription("Позиция воспроизведения");
@@ -429,7 +439,7 @@ public final class Player extends Activity {
                 LinearLayout col=(LinearLayout)summary.getChildAt(0);
                 TextView phone=(TextView)col.getChildAt(0);
                 String person=contact(r);
-                phone.setTypeface(Typeface.DEFAULT);phone.setText(who(r));phone.setTextColor(selected?GREEN:INK);
+                phone.setTypeface(isHome()?Typeface.create("sans-serif-medium",Typeface.NORMAL):Typeface.DEFAULT);phone.setText(who(r));phone.setTextColor(selected?GREEN:INK);
                 android.graphics.drawable.Drawable group=r.group?icon("group"):null;
                 if(group!=null)group.setTint(selected?GREEN:INK);
                 phone.setCompoundDrawablePadding(dp(7));
@@ -452,7 +462,7 @@ public final class Player extends Activity {
                 TextView alias=(TextView)col.getChildAt(2);
                 String name=titles.getString(r.key,"");alias.setText(name);
                 alias.setVisibility(name.isEmpty()?View.GONE:View.VISIBLE);
-                ((TextView)summary.getChildAt(1)).setText(selected?"":r.length);
+                ((TextView)summary.getChildAt(1)).setText(selected&&!isHome()?"":r.length);
                 ImageButton control=(ImageButton)summary.getChildAt(2);
                 control.setTag(r.uri);
                 paintControl(control,selected&&(playing||playWhenReady));
@@ -628,7 +638,7 @@ public final class Player extends Activity {
     private void load(){
         clearNames();clearDirections();
         final int g=++generation;
-        catalogHint="";
+        catalogHint="";message.setVisibility(View.VISIBLE);
         release();
         folder=saved();
         pick.setVisibility(folder==null?View.VISIBLE:View.GONE);
@@ -907,10 +917,11 @@ public final class Player extends Activity {
         rows.clear();
         String q=search.getText().toString();
         for(Row r:all){
-            if(!callerFilter.isEmpty()&&!r.track.isCaller(callerFilter))continue;
+            if(!callerFilter.isEmpty()&&(r.group||!r.track.isCaller(callerFilter)))continue;
             if((r.group&&"конференция".contains(q.trim().toLowerCase(java.util.Locale.ROOT)))||r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
                 ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
         }
+        message.setVisibility(isHome()&&!rows.isEmpty()&&catalogHint.isEmpty()&&q.isEmpty()?View.GONE:View.VISIBLE);
         message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
             "Записей — "+rows.size()+"   ·   Сначала новые")+(q.isEmpty()?catalogHint:""));
         adapter.notifyDataSetChanged();
@@ -938,9 +949,15 @@ public final class Player extends Activity {
     }
     private void selection(){
         int n=marked.size();boolean active=n>0;
-        heading.setText(active?"Выбрано — "+n:App.CATALOG?"Записи разговоров":"Мои записи");
+        heading.setText(active?"Выбрано — "+n:isHome()?"Pura Запись":App.CATALOG?"Записи разговоров":"Мои записи");
         if(resetCaller!=null)resetCaller.setEnabled(!active);
-        search.setEnabled(!active);refresh.setVisibility(active?View.GONE:View.VISIBLE);
+        search.setEnabled(!active);refresh.setVisibility(active||isHome()?View.GONE:View.VISIBLE);
+        if(isHome()){
+            exit.setVisibility(active?View.VISIBLE:View.GONE);
+            heading.setTextSize(active?20:getResources().getConfiguration().screenWidthDp<350?23:27);
+            heading.setPadding(dp(6),dp(6),0,dp(6));
+            homeSelection(active);
+        }
         if(App.CATALOG&&!active)roundAction(exit,"previous");
         else{exit.setCompoundDrawables(null,null,null,null);exit.setText(active?"×":"‹");}
         exit.setContentDescription(active?"Отмена":"Назад");
@@ -994,7 +1011,17 @@ public final class Player extends Activity {
                 if(!r.line.isEmpty())value+="\n"+r.line;
                 if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
             }
-            new AlertDialog.Builder(this).setTitle("Сведения").setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null).show();
+            AlertDialog.Builder info=new AlertDialog.Builder(this).setTitle("Сведения")
+                .setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null);
+            // FIX: show only this caller across both prefixes, never start audio or alter Huawei history.
+            if(App.CATALOG&&marked.size()==1&&!marked.get(0).group){
+                String number=Tracks.caller(marked.get(0).track.number);
+                if(!number.isEmpty())info.setNeutralButton("Все записи номера",(d,w)->{
+                    this.marked.clear();selection();
+                    startActivity(new Intent(this,Player.class).putExtra("caller",number));
+                });
+            }
+            info.show();
 
     }
     private void confirmShare(){confirmShare(marked);}

@@ -8,9 +8,12 @@ import java.io.*;
 import android.view.*;
 import android.content.*;
 
-public class Home extends Activity {
+public final class Home extends Player {
     private PuraStyle s;
-    private TextView state,stepText,subtitle,modeHint;
+    private TextView state,stepText,subtitle;
+    private LinearLayout status;
+    private ImageButton menu;
+    private PopupWindow popup;
     private Button connect;
     private Updates updates;
     private int dp(int d){return s.dp(d);}
@@ -38,7 +41,7 @@ public class Home extends Activity {
         String action=i.getAction();
         if(LIBRARY.equals(action)||LATEST.equals(action)){
             setIntent(new Intent(this,Home.class));
-            library(LATEST.equals(action));
+            if(LATEST.equals(action))library(true);
         }else if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_PROCESS_TEXT.equals(action)){
             setIntent(new Intent(this,Home.class));
             String n="";
@@ -53,20 +56,24 @@ public class Home extends Activity {
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);handleShortcut(i);}
     @Override public void onCreate(Bundle b){
+        // FIX: exported launcher accepts only the validated shortcut actions below.
+        Intent launch=getIntent();
+        setIntent(new Intent(this,Home.class));
         super.onCreate(b);
+        updates=new Updates(this,s,null);
+        shortcut();
+        if(b==null)handleShortcut(launch);
+    }
+    @Override boolean isHome(){return true;}
+    @Override void homeHeader(LinearLayout root,LinearLayout header,Runnable reload){
         s=new PuraStyle(this);
-        LinearLayout root=s.box(false);root.setGravity(Gravity.TOP);root.setBackgroundColor(s.c.paper);
-        root.setOnApplyWindowInsetsListener((v,in)->{
-            Insets m=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            v.setPadding(m.left+dp(16),m.top+dp(6),m.right+dp(16),m.bottom);return in;
-        });
-        setContentView(root);
-        s.header(root,"Pura Запись",false);
-        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout l=s.box(false);l.setPadding(0,0,0,dp(22));scroll.addView(l);
-        LinearLayout status=s.card(l);
-        status.setPadding(dp(16),dp(16),dp(16),dp(14));
+        menu=new ImageButton(this);
+        menu.setContentDescription("Меню");menu.setImageDrawable(s.icon("home_menu"));
+        menu.setScaleType(ImageView.ScaleType.CENTER);s.press(menu);
+        menu.setOnClickListener(v->showMenu());
+        header.addView(menu,dp(48),dp(48));
+        status=s.card(root);
+        status.setPadding(dp(16),dp(16),dp(16),dp(16));
         LinearLayout top=s.box(true);status.addView(top,-1,-2);
         ImageView wave=s.image(top,"calls",42);wave.setPadding(dp(8),dp(8),dp(8),dp(8));
         wave.setColorFilter(s.c.onAction);wave.setBackground(s.shape(s.c.action,22));
@@ -75,17 +82,51 @@ public class Home extends Activity {
         subtitle=s.text(titles,"",14,s.c.sub);subtitle.setPadding(0,dp(3),0,0);
         stepText=s.text(status,"",15,s.c.sub);stepText.setPadding(0,dp(12),0,0);
         connect=s.pill(status,"Разрешить подключение",v->action());
-        LinearLayout records=s.card(l);
-        s.action(records,"Мои записи","history",v->library(false));
-        s.divider(records,36);
-        s.action(records,"Настройки","tune",v->startActivity(new Intent(this,SettingsHub.class)));
-        s.divider(records,36);
-        s.action(records,"Диагностика","details",v->startActivity(new Intent(this,DiagnosticsActivity.class)));
-        modeHint=s.note(l,"");
-        updates=new Updates(this,s,null);
-        TextView version=s.note(l,"Pura Запись  "+Session.NAME);version.setGravity(Gravity.CENTER);
-        shortcut();
-        if(b==null)handleShortcut(getIntent());
+        top.setOnClickListener(v->reload.run());
+        wave.setContentDescription("Обновить список");
+        wave.setOnClickListener(v->reload.run());
+    }
+    @Override void homeSelection(boolean active){
+        status.setVisibility(active?View.GONE:View.VISIBLE);
+        menu.setVisibility(active?View.GONE:View.VISIBLE);
+    }
+    private void item(LinearLayout list,String name,int color,Runnable run){
+        TextView row=s.text(list,name,17,color);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(dp(52));row.setPadding(dp(18),dp(9),dp(18),dp(9));
+        s.press(row);
+        row.setOnClickListener(v->{dismissMenu();run.run();});
+    }
+    private void dismissMenu(){if(popup!=null)popup.dismiss();}
+    private void showMenu(){
+        if(popup!=null)return;
+        LinearLayout list=s.box(false);list.setPadding(0,dp(6),0,dp(6));
+        item(list,"Настройки",s.c.ink,()->startActivity(new Intent(this,SettingsHub.class)));
+        item(list,"Диагностика",s.c.ink,()->startActivity(new Intent(this,DiagnosticsActivity.class)));
+        item(list,"Обновления",s.c.ink,updates::show);
+        if(App.self.enabled())item(list,"Отключить службу",s.c.danger,this::confirmStop);
+        else item(list,"Включить службу",s.c.accent,this::action);
+        s.divider(list,0);
+        item(list,"О приложении",s.c.ink,()->startActivity(new Intent(this,About.class)));
+        ScrollView scroll=new ScrollView(this);scroll.addView(list);
+        int width=Math.min(dp(244),Math.max(dp(160),getWindow().getDecorView().getWidth()-dp(32)));
+        popup=new PopupWindow(scroll,width,ViewGroup.LayoutParams.WRAP_CONTENT,true);
+        popup.setBackgroundDrawable(s.shape(s.c.paper==Color.BLACK?0xff303033:s.c.card,21));
+        popup.setElevation(dp(14));popup.setOutsideTouchable(true);
+        popup.setOnDismissListener(()->popup=null);
+        popup.showAsDropDown(menu,0,-dp(2),Gravity.END);
+    }
+    private boolean inUse(){
+        App a=App.self;
+        if(!a.busy&&!a.attached&&!a.call())return false;
+        a.notice("Дождись завершения вызова");return true;
+    }
+    private void confirmStop(){
+        if(inUse())return;
+        new android.app.AlertDialog.Builder(this).setTitle("Отключить службу?")
+            .setMessage("Запись звонков и автозапуск по Wi-Fi отключатся. Для повторного запуска потребуется компьютер. Сохранённые записи останутся на телефоне.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Отключить",(d,w)->{
+                if(!inUse()){App.self.allow(false);update();}
+            }).show();
     }
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
     static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test -f \"$p\" || exit 1; CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &'";
@@ -111,18 +152,19 @@ public class Home extends Activity {
         App a=App.self;boolean live=a.permission();
         state.setText(live?"Готово к записи":a.enabled()?"Нужен запуск службы":"Настройка записи");
         boolean auto=a.mode()!=RecordingRules.Mode.MANUAL&&!a.paused();
-        modeHint.setText("Автозапуск по Wi-Fi · "+WifiRecovery.summary(a));
-        subtitle.setText((a.paused()?"Автозапись приостановлена":auto?a.mode().label:"Ручная запись")+(a.attached?" · Звонилка подключена":""));
-        stepText.setText(live&&a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":live?(auto?"После ответа проверь таймер. Для остановки нажми «Запись».":"С согласия собеседника нажми «Запись» после ответа. Для остановки нажми ещё раз."):a.enabled()?
-            (WifiRecovery.enabled(a)?WifiRecovery.detail(a)+"\nМожно запустить через USB.":"Запусти Pura Start по USB. События связи смотри в разделе «Диагностика»."):"Разреши подключение встроенной службы. Затем запусти её с компьютера.");
+        subtitle.setText(a.paused()?"Автозапись приостановлена":auto?a.mode().label:"Ручная запись");
+        String hint=live?(a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":""):a.enabled()?
+            (WifiRecovery.enabled(a)?WifiRecovery.detail(a):"Подключи телефон к компьютеру и запусти Pura Start."):"Разреши подключение службы, затем запусти её с компьютера.";
+        stepText.setText(hint);stepText.setVisibility(hint.isEmpty()?View.GONE:View.VISIBLE);
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(a.enabled()?"Как запустить":"Разрешить подключение");
         connect.setEnabled(!a.busy&&!a.attached&&!a.call());
     }
     private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};
     @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();updates.onResume();}
-    @Override protected void onPause(){state.removeCallbacks(refresh);super.onPause();}
+    @Override protected void onPause(){dismissMenu();state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
+        super.dump(prefix,fd,pw,args);
         pw.println("PuraSingle enabled="+App.self.enabled()+" live="+App.self.permission()+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic+" updates="+Updates.status());
     }
 }

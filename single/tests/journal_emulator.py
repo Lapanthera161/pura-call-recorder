@@ -13,7 +13,7 @@ assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware
 contacts='com.huawei.contacts'
 recorder='com.huawei.soundrecorder'
 app='com.huawei.phone.recorder'
-assert 'versionCode=1905 ' in shell('dumpsys package '+app)
+assert 'versionCode=2000 ' in shell('dumpsys package '+app)
 def install(folder,pkg,cls,code):
  assert not shell('pm path '+pkg+' || true').strip()
  d=folder/pkg;d.mkdir()
@@ -155,7 +155,7 @@ from pathlib import Path
 src=Path("single/tests/catalog_emulator.py").resolve()
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0].replace('def launch():','def launchPura():'))
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=1905 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2000 ' in shell('dumpsys package '+pkg)
 assert not shell('ls -A '+folder+' 2>/dev/null || true').strip()
 shell('mkdir -p '+folder)
 with tempfile.TemporaryDirectory() as d:
@@ -167,11 +167,11 @@ with tempfile.TemporaryDirectory() as d:
 # // TEST: previous settings tests may have left a nested screen above Home.
 shell("am start -W --activity-clear-top -n "+app+"/local.pura.Home")
 time.sleep(.8)
-for label in ['Мои записи','Выбрать CallRecord','Только чтение','Use this folder','Allow']:
+for label in ['Выбрать CallRecord','Только чтение','Use this folder','Allow']:
  tap(label)
 time.sleep(.6)
-assert 'items=2' in shell('dumpsys activity '+pkg+'/local.pura.Player')
-shell('input keyevent BACK')
+assert 'items=2' in shell('dumpsys activity '+pkg+'/local.pura.Home')
+tap('Меню')
 time.sleep(.5)
 tap("Настройки")
 # // TEST: both transitions work from a common settings page with the same service.

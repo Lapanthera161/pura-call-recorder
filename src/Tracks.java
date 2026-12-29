@@ -33,6 +33,11 @@ final class Tracks implements Comparable<Tracks> {
         if(!n.matches("\\+?[0-9]{5,15}"))return "";
         return n.matches("[78][0-9]{10}")?"+7"+n.substring(1):n;
     }
+    // FIX: look up both telephone book spellings, keeping the original file and call intact.
+    static String[] spellings(String n){
+        if(n.matches("\\+7[0-9]{10}"))return new String[]{n,"8"+n.substring(2)};
+        return new String[]{n};
+    }
     boolean isCaller(String raw){
         String n=caller(raw);return !n.isEmpty()&&n.equals(caller(number));
     }
@@ -71,7 +76,12 @@ final class Tracks implements Comparable<Tracks> {
         if(q.isEmpty()||caption.contains(q)||alias.toLowerCase(Locale.ROOT).contains(q)
             ||number.toLowerCase(Locale.ROOT).contains(q))return true;
         String digits=q.replaceAll("[ +()\\-\\s]","");
-        return !digits.isEmpty()&&digits.matches("[0-9]+")&&number.contains(digits);
+        if(digits.isEmpty()||!digits.matches("[0-9]+"))return false;
+        if(number.contains(digits))return true;
+        // FIX: search the alternative prefix while typing, never infer an identity from a suffix.
+        if(!number.matches("(?:\\+?7|8)[0-9]{10}"))return false;
+        String suffix=number.substring(number.length()-10);
+        return ("7"+suffix).startsWith(digits)||(!q.startsWith("+")&&("8"+suffix).startsWith(digits));
     }
     public int compareTo(Tracks other){return other.date.compareTo(date);}
     // FIX: while prepared but never started, keep only the latest chosen position.

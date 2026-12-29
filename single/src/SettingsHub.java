@@ -9,9 +9,8 @@ import android.widget.*;
 // FIX: keep phone settings and the player as their own destinations, with one entry for all preferences.
 public final class SettingsHub extends Activity {
     private PuraStyle s;
-    private TextView mode,wifi,stop,record,summary,permission,folder,ready;
+    private TextView mode,wifi,record,summary,permission,folder,ready;
     private Switch journal,library;
-    private Updates updates;
     private int dp(int d){return s.dp(d);}
     static LinearLayout screen(Activity owner,PuraStyle s,String title){
         LinearLayout root=s.box(false);root.setBackgroundColor(s.c.paper);
@@ -51,15 +50,6 @@ public final class SettingsHub extends Activity {
             startActivity(new Intent(this,SettingsHub.class).putExtra("transitions",true))));
         s.divider(other,36);
         s.action(other,"Добавить в шторку","tiles",v->addTile());
-        s.divider(other,36);
-        // Обновления доступны здесь, ежедневная проверка также работает с главной.
-        updates=new Updates(this,s,other);
-        stop=s.action(s.card(list),"Отключить службу",null,v->{
-            App a=App.self;
-            if(a.attached||a.busy||a.call())return;
-            a.allow(false);if(!a.enabled())finish();
-        });
-        stop.setTextColor(s.c.danger);stop.setCompoundDrawables(null,null,null,null);
     }
     @Override protected void onResume(){
         super.onResume();App a=App.self;
@@ -68,8 +58,6 @@ public final class SettingsHub extends Activity {
         mode.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
         wifi.setText(WifiRecovery.summary(a));
         journalStatus();
-        stop.setVisibility(a.enabled()?View.VISIBLE:View.GONE);
-        stop.setEnabled(record.isEnabled());updates.onResume();
     }
     private void addTile(){
         String manual="Открой изменение значков в панели управления и найди «Записи разговоров»";
@@ -100,7 +88,7 @@ public final class SettingsHub extends Activity {
             "Нажми ▶ у звонка. Если запись найдена точно, она продолжит играть в Pura.");
         s.divider(choices,0);
         library=option(choices,"Список из меню «Вызовы»",
-            "Четыре точки → «Записи разговоров». Вместо пустого списка откроются «Мои записи» без звука.");
+            "Четыре точки → «Записи разговоров». Откроется список записей Pura без звука.");
         ready=s.note(page,"");
         LinearLayout access=s.card(page);
         permission=description(access,s.action(access,"Специальные возможности","tune",v->{
@@ -111,7 +99,7 @@ public final class SettingsHub extends Activity {
         folder=description(access,s.action(access,"Папка CallRecord","history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true))));
         // FIX: Huawei decides whether to show Play before Pura receives any playback request.
-        s.note(page,"Значок ▶ показывает Huawei. Если контакт сохранён с +7, при наборе через 8 значка может не быть. Для следующего звонка набери номер с +7. Уже сделанную запись ищи в Pura → Мои записи.");
+        s.note(page,"Значок ▶ показывает Huawei. Звонки через 8 и +7 могут попасть в разные группы. Набирай номер как в контактах. В Pura удерживай запись → Сведения → Все записи номера, чтобы увидеть оба варианта.");
         TextView why=s.note(page,"Зачем нужен доступ");
         why.setTypeface(Typeface.DEFAULT_BOLD);why.setTextColor(s.c.ink);
         s.note(page,"Huawei сначала открывает «Диктофон». Служба проверяет структуру его окна, нажимает стрелку «Назад» и открывает Pura. Она не читает текст и не выполняет жестов.");

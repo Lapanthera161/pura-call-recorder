@@ -216,7 +216,7 @@ public final class RecorderButton extends AccessibilityService {
     }
     private void unavailable(String why){
         phase=why;cancel();
-        App.self.notice("Переход недоступен. Открой «Мои записи» в Pura");
+        App.self.notice("Переход недоступен. Найди запись на главном экране Pura");
     }
     private void update(){
         if(leaving)return;

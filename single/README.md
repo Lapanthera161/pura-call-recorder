@@ -1,4 +1,11 @@
-# Pura 1.9.0 · один APK
+# Pura 2.0.0 · один APK
+
+## Карта изменений сборки 2000
+
+- [Home.onCreate и homeHeader](src/Home.java) показывают статус и каталог в одном окне. При внешнем запуске параметры внутреннего плеера отбрасываются. [Player](../src/Player.java) обслуживает также отдельный экран из журнала, выбор записей и точный фильтр «Все записи номера».
+- [Home.showMenu](src/Home.java) открывает [Настройки](src/SettingsHub.java), [Диагностику](src/DiagnosticsActivity.java), [Обновления](src/Updates.java), отключение с подтверждением и [О приложении](src/About.java). [Значок меню](../res/drawable/pura_home_menu.xml) соответствует четырём точкам. Фоновой установки обновлений нет.
+- [Tracks.matches и isCaller](../src/Tracks.java) разделяют частичный поиск и точную проверку номера. [ContactNames.lookup](../src/ContactNames.java) проверяет обе формы номера с разрешения владельца. Контакты и журнал доступны только для чтения. [Исходники тестов](../tests/TracksTest.java) · [Проверка двух групп](tests/catalog_emulator.py) · [Обе темы](tests/huawei_emulator.py).
+- [Манифест](AndroidManifest.xml), [Session](src/Session.java) и [сборка](Build.ps1) используют 2.0.0 (2000). [Pura Start](../windows/PuraStart.cs) сохраняет запуск 1905 по USB. Для настройки Wi-Fi нужен APK из текущего комплекта. [Проверки](../TEST.md).
 
 ## Карта изменений сборки 1905
 

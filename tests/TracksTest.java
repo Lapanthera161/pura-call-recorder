@@ -18,6 +18,20 @@ public final class TracksTest {
             check(Tracks.parse(bad)==null);
         check(Tracks.parse("123_20260101900000.m4a")==null);
         check(Tracks.parse("123_20260101001002.m4a").compareTo(t)<0);
+        // TEST: Huawei separates these two histories. Both prefixes must find both files while typing.
+        Tracks local=Tracks.parse("89990001234_20261221100000.m4a");
+        Tracks intl=Tracks.parse("+79990001234_20261221110000.m4a");
+        for(Tracks row:new Tracks[]{local,intl}){
+            check(row.matches("8 (999) 000","")&&row.matches("+7 999 000",""));
+            check(row.matches("8-999-000-12-34","")&&row.matches("+7 (999) 000-12-34",""));
+            check(row.isCaller("+79990001234")&&row.isCaller("89990001234"));
+            check(!row.isCaller("89990001235")&&!row.isCaller("9990001234"));
+        }
+        check(!Tracks.parse("+89990001234_20261221110000.m4a").isCaller("+79990001234"));
+        check(!Tracks.parse("8999000123_20261221110000.m4a").matches("+7 999 000",""));
+        check(java.util.Arrays.equals(Tracks.spellings(Tracks.caller("89990001234")),new String[]{"+79990001234","89990001234"}));
+        check(Tracks.spellings("+89990001234").length==1&&Tracks.spellings("+12345678901").length==1);
+        check(Tracks.contactLabel("Аня","Анна").isEmpty());
         // TEST: flexible phone search, timestamps and local aliases.
         check(t.matches("+1 (234) 56", ""));
         check(t.matches("29.02", ""));

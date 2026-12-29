@@ -34,7 +34,8 @@ public final class LookupTest extends Activity {
             phone.put(Data.MIMETYPE,Phone.CONTENT_ITEM_TYPE);
             phone.put(Phone.TYPE,Phone.TYPE_MOBILE);
             phone.put(Phone.NUMBER,"+7 999 000-12-34");
-            if(cr.insert(Data.CONTENT_URI,phone)==null)throw new AssertionError("insert");
+            Uri phoneRow=cr.insert(Data.CONTENT_URI,phone);
+            if(phoneRow==null)throw new AssertionError("insert");
             // TEST: live local lookup, rename, no accidental label for a hidden or unknown caller.
             ContentValues name=new ContentValues();
             name.put(Data.RAW_CONTACT_ID,ContentUris.parseId(row));
@@ -50,6 +51,12 @@ public final class LookupTest extends Activity {
             cr.update(nameRow,edit,null,null);
             SystemClock.sleep(350);
             if(!"Renamed".equals(ContactNames.lookup(cr,"+79990001234",new CancellationSignal())))throw new AssertionError("rename");
+            // TEST: reverse the stored format and keep the original +7 recording identifiable.
+            ContentValues local=new ContentValues();
+            local.put(Phone.NUMBER,"8 (999) 000-12-34");
+            if(cr.update(phoneRow,local,null,null)!=1)throw new AssertionError("format");
+            SystemClock.sleep(350);
+            if(!"Renamed".equals(ContactNames.lookup(cr,"+79990001234",new CancellationSignal())))throw new AssertionError("local");
             if(app.autoRecord(true,false,"89990001234"))throw new AssertionError("saved");
             if(app.autoRecord(true,false,"+79990001234"))throw new AssertionError("international");
             if(!app.autoRecord(true,false,"+79990005678"))throw new AssertionError("absent");

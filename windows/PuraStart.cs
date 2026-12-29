@@ -11,10 +11,10 @@ using System.Windows.Forms;
 using System.Drawing;
 
 // FIX: the Windows helper has its own version. Keep trusted historical digests alongside the new build.
-[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Pura Start")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.9.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.0.0")]
 
 internal sealed class Activation {
     public const string Release="950aa6c9621da8540454cc994e18ca446f4f1f8005169789b917b4accf2dfa75";
@@ -26,13 +26,15 @@ internal sealed class Activation {
     public const string Build1621="8822b0bc0695119f3746fe6409b6b642603cdb856d87a3e7d4111cfe22e844fd";
     public const string Build1701="d49d1fd5d3b535808e3f1e6bf831345dd2ad6604432a82cf680ef3fa019b744a";
     public const string Build1803="5f4d7fecd01d4637132c4ac15612cea1c11b78ff94039357ed4e77c5eb63b7c2";
+    // FIX: retain USB startup for the signed 1.9.0 build. Pair only the current APK.
+    public const string Build1905="9e207cbb0a3aa581f80b2f2f1b11b173fd62993a15c72381250e123806f30c3f";
     public const string Preview="PREVIEW_DIGEST";
     public const string Ready="Готово к записи";
     public const string Hash="test $(am get-current-user) = 0 && pm path --user 0 com.huawei.phone.recorder | cut -c9- | xargs sha256sum | cut -c1-64";
     public const string Status="dumpsys activity com.huawei.phone.recorder/local.pura.Home | grep -Eo 'PuraSingle enabled=[^ ]+ live=[^ ]+ recording=[^ ]+' | sort -u";
     const string Home="am start -W --user 0 -n com.huawei.phone.recorder/local.pura.Home";
     public static string Start(string hash) {
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Preview)throw new InvalidOperationException();
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
             "CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
@@ -46,7 +48,7 @@ internal sealed class Activation {
     // tethering can be identified by that token. Read only the current modes.
     const string UsbMode="getprop sys.usb.state; getprop sys.usb.config";
     public const string NetworkHint="Обнаружен сетевой режим USB (RNDIS). После отключения кабеля служба может остановиться.\r\n\r\nВ окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В запросе Android разреши отладку по USB только для своего ПК.\r\n\r\nЕсли подключение уже установлено, заверши его в PC Manager. Подключи кабель заново и нажми «Повторить».";
-    public const string NetworkLive="Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».";
+    public const string NetworkLive="Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → четыре точки → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».";
     bool HasRndis(){
         string fields=adb(UsbMode);
         foreach(string value in fields.Split(',', '\n', '\r'))
@@ -56,7 +58,7 @@ internal sealed class Activation {
     public string Run(bool continueOnRndis=false){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0 или 1.9.0 в основном профиле. Установка и права не изменены.";
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0 или 2.0.0 в основном профиле. Установка и права не изменены.";
         string status=adb(Status);
         if(status==""){
             adb(Home);
@@ -131,7 +133,7 @@ internal static class WifiWizard {
     }
     internal static void Verify(){
         if(!Usb.Installed()||!Valid(Usb.Run("get-state"),Usb.Run(Activation.Hash)))
-            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 1.9.0.");
+            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.0.0.");
     }
     static string Helper(string action){
         if(action!="point" && action!="finish" && !(action.StartsWith("pair ")&&Accept(action.Substring(5))))
@@ -432,7 +434,7 @@ internal sealed class MainWindow:Form {
         if(!WifiWizard.Pairing(code)||left<1)throw new ArgumentException();
         pairedPage=true;working=false;rndis=false;finishRequested=false;
         title.Text="Сопряжение по Wi-Fi";
-        status.Text="На телефоне открой Pura → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».";
+        status.Text="На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».";
         caption.Text="Одноразовый код";ticket.Text=code.Substring(0,5)+" "+code.Substring(5);
         steps.Text="Введи 10 цифр и нажми «Связать». Когда в Pura появится «Включён», нажми «Завершить» на компьютере.";
         help.Text="Не передавай код другим. Оставь USB подключённым до отключения беспроводной отладки.";

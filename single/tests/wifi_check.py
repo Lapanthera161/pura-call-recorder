@@ -6,8 +6,8 @@ src=root/'src'
 a='{http://schemas.android.com/apk/res/android}'
 app=ET.parse(root/'AndroidManifest.xml').getroot().find('application')
 home=(src/'Home.java').read_text(encoding='utf-8')
-assert '"Последняя запись"' not in home and '"Мои записи"' in home and '"Настройки"' in home
-for name in ['SettingsHub','WifiSetup']:
+assert '"Последняя запись"' not in home and '"Мои записи"' not in home and '"Настройки"' in home
+for name in ['SettingsHub','WifiSetup','About']:
     x=app.find("activity[@"+a+"name='local.pura."+name+"']")
     assert x is not None and x.get(a+'exported')=='false'
 r=app.find("receiver[@"+a+"name='local.pura.WifiRecovery$Boot']")
@@ -16,7 +16,15 @@ assert {x.get(a+'name') for x in r.findall('intent-filter/action')}=={'android.i
 job=app.find("service[@"+a+"name='local.pura.WifiRecovery$Job']")
 assert job.get(a+'permission')=='android.permission.BIND_JOB_SERVICE'
 hub=(src/'SettingsHub.java').read_text(encoding='utf-8')
-assert all(x in hub for x in ['WifiSetup.class','RecordingSettings.class','Player.class','Обновлен','Диспетчер запуска','Переходы из вызовов','Диктофон'])
+assert all(x in hub for x in ['WifiSetup.class','RecordingSettings.class','Player.class','Диспетчер запуска','Переходы из вызовов','Диктофон'])
+# // TEST: four dots on Home, no external player commands through exported Home.
+assert 'extends Player' in home and 'PopupWindow' in home
+assert home.index('setIntent(new Intent(this,Home.class))',home.index('void onCreate('))<home.index('super.onCreate(')
+assert 'Отключить службу' not in hub and 'new Updates(' not in hub
+for name in ['Настройки','Диагностика','Обновления','Отключить службу','О приложении']:
+    assert name in home,name
+about=(src/'About.java').read_text('utf8')
+assert all(v in about for v in ['Honor и Huawei','Android 12 включительно','MatePad Mini','HarmonyOS 7','La_panthera','Session.NAME','Session.VERSION'])
 recovery=(src/'WifiRecovery.java').read_text(encoding='utf-8')
 assert 'getBoolean("opt",false)' in recovery and 'TRANSPORT_WIFI' in recovery and 'setRequiredNetwork' in recovery
 # // TEST: a ready normal job was held by the EMUI scheduler until Pura was opened.

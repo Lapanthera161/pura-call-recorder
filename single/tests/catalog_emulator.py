@@ -26,6 +26,7 @@ def manage_access():
  assert 'Доступ' not in [n.get('text') for n in ui()]
  launch()
  time.sleep(.65)
+ tap("Меню")
  tap("Настройки")
  tap("Доступ к записям и контактам")
  labels=[n.get('text') for n in ui()]
@@ -36,7 +37,7 @@ src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=1.9.0' in shell('dumpsys package '+pkg)
+assert 'versionName=2.0.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'
@@ -47,11 +48,17 @@ with tempfile.TemporaryDirectory() as d:
 
 launch()
 time.sleep(.7)
-tap("Мои записи")
 tap("Выбрать CallRecord")
 tap("Только чтение")
 tap("Use this folder")
 tap("Allow")
+time.sleep(.7)
+tap("89990001234",True)
+tap("Сведения")
+tap("Все записи номера")
+assert 'Показать все' in [n.get('text') for n in ui()]
+assert 'playing=false' in shell('dumpsys activity top')
+shell("input keyevent BACK")
 time.sleep(.7)
 tap("89990001234",True)
 tap("Переименовать")
@@ -64,7 +71,6 @@ assert shell(f'test -f {src} && test ! -e {dst} && mv {src} {dst} && echo done')
 shell("am force-stop "+pkg)
 launch()
 time.sleep(.6)
-tap('Мои записи')
 a=[n.get('text') for n in ui()]
 
 assert 'TestAlias' in a and '89990001234' in a and any('Связано по содержимому 1' in x for x in a)
@@ -128,7 +134,6 @@ print("PASS: cancel retained all files")
 shell('am force-stop '+pkg)
 launch()
 time.sleep(.6)
-tap("Мои записи")
 tap("89990001234",True)
 tap("222")
 tap("Удалить")
@@ -145,3 +150,27 @@ time.sleep(.8)
 manage_access()
 assert 'Разрешить удаление' in [n.get('text') for n in ui()]
 print('PASS: write access revoked, read access retained')
+# // TEST: both histories in one exact filter. Exclude a neighbour number, keep the originals.
+shell('input keyevent BACK')
+with tempfile.TemporaryDirectory() as d:
+ for n,freq in [('89990001234',310),('+79990001234',550),('+79990001235',790)]:
+  f=Path(d)/'tone.m4a'
+  subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-loglevel','error','-y','-f','lavfi','-i',f'sine=frequency={freq}:duration=3','-ar','16000','-c:a','aac',str(f)],check=True)
+  path=folder+'/'+n+'_20261222143200.m4a'
+  assert shell('test ! -e '+path+' && echo ok').strip()=='ok'
+  adb('push',str(f),path)
+before=shell('ls -A '+folder)
+launch()
+time.sleep(1)
+for n in ('89990001234','+79990001234'):
+ tap(n,True)
+ tap('Сведения')
+ tap('Все записи номера')
+ labels=[x.get('text') for x in ui()]
+ assert all(t in labels for t in ['89990001234','+79990001234','Показать все']),labels
+ assert '333' not in labels and '+79990001235' not in labels,labels
+ assert 'items=2' in shell('dumpsys activity '+pkg+'/local.pura.Player | grep Pura100')
+ shell('input keyevent BACK')
+ time.sleep(.8)
+assert before==shell('ls -A '+folder)
+print('PASS: 8 and +7 combined both ways, neighbour excluded, original directory intact')

@@ -9,7 +9,7 @@ def shell(cmd):return adb('shell',cmd)
 def guard():
     assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
     assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware').strip()=='ranchu'
-    assert 'versionName=1.9.0' in shell('dumpsys package com.huawei.phone.recorder')
+    assert 'versionName=2.0.0' in shell('dumpsys package com.huawei.phone.recorder')
 def view():
     for _ in range(4):
         xml=adb('exec-out','uiautomator','dump','/dev/tty')
@@ -17,7 +17,7 @@ def view():
     raise AssertionError("UI unavailable")
 def click(label):
     nodes=view()
-    node=next((x for x in nodes if x.get('text','').casefold()==label.casefold()),None)
+    node=next((x for x in nodes if label.casefold() in (x.get('text','').casefold(),x.get('content-desc','').casefold())),None)
     assert node is not None,label
     x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
     shell("input tap %s %s"%((x+r)//2,(y+b)//2))
@@ -32,6 +32,7 @@ src=(Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="ut
 cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
 shell('am start -W --activity-clear-top -n '+pkg+'/local.pura.Home')
 expect('Готово к записи')
+click('Меню')
 click('Диагностика')
 expect('Служба на связи','Скопировать отчёт')
 click("Очистить")
@@ -56,6 +57,7 @@ shell('am force-stop '+pkg)
 time.sleep(2)
 shell('am start -W --activity-clear-top -n '+pkg+'/local.pura.Home')
 expect('Готово к записи')
+click('Меню')
 click('Диагностика')
 expect('Процесс Pura запущен заново')
 print('PASS: history after cold client start',flush=True)

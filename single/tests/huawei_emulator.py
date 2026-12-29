@@ -3,6 +3,21 @@ from pathlib import Path
 src=Path('single/tests/diagnostics_emulator.py').resolve()
 __file__=str(src)
 exec(src.read_text(encoding="utf-8").split("expect('Готово к записи')")[0])
+# // TEST: public Home cannot be used to inject a player command.
+shell('am start -W --activity-clear-top -n '+pkg+'/local.pura.Home --ez manageAccess true --es caller 89990001234 --ez latest true')
+assert "Показать все" not in expect("Pura Запись","Выбрать CallRecord")
+for mode in ('yes','no'):
+    shell("cmd uimode night "+mode)
+    time.sleep(1.3)
+    click("Меню")
+    actions=[n.get('text') for n in view() if n.get('text')]
+    assert actions==['Настройки','Диагностика','Обновления','Отключить службу','О приложении'],actions
+    click('О приложении')
+    expect('2.0.0','2000','Honor и Huawei','Android 12 включительно','MatePad Mini','HarmonyOS 7','La_panthera','GitHub','PDF')
+    shell('input keyevent BACK')
+    expect('Pura Запись')
+print('PASS: both themes, menu order, version, private About and intent isolation')
+click("Меню")
 click("Настройки")
 expect("Настройки записи","Автозапуск по Wi-Fi")
 click("Автозапуск по Wi-Fi")
@@ -20,7 +35,7 @@ def switches():
     return [n.get("checked") for n in view() if n.get("class")=="android.widget.Switch"]
 expect('Плеер из журнала вызовов','Список из меню «Вызовы»','Специальные возможности','не читает текст')
 # // TEST: users can find the fallback before granting access to the Recorder.
-expect('Значок ▶','через 8','+7','Мои записи')
+expect('Значок ▶','через 8','+7','Все записи номера')
 assert switches()==['false','false']
 click('Плеер из журнала вызовов')
 assert switches()==['true','false']
@@ -37,7 +52,9 @@ assert switches()==['false','false']
 shell('input keyevent BACK')
 expect('Переходы из вызовов')
 print('PASS: one entry, explanations, independent opt-in, return and opt-out',flush=True)
-shell('input swipe 530 1700 530 230 420')
+shell('input keyevent BACK')
+expect('Pura Запись')
+click('Меню')
 time.sleep(.6)
 click('Обновления')
 n=next(n for n in view() if n.get('text','').startswith('Раз в сутки'))
@@ -49,5 +66,5 @@ for _ in range(20):
     if 'updates=checked' in dump or 'updates=unavailable' in dump:break
     time.sleep(1)
 else:raise AssertionError('update request did not finish')
-expect('Обновления')
+expect('Pura Запись')
 print('GitHub check:', 'checked' if 'updates=checked' in dump else 'network unavailable',flush=True)

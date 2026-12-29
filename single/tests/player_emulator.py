@@ -3,12 +3,12 @@ from pathlib import Path
 src=Path(__file__).with_name('catalog_emulator.py')
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0])
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=1905 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2000 ' in shell('dumpsys package '+pkg)
 def snap(name):
     out=Path('work')/('player-'+name+'.png')
     out.write_bytes(subprocess.check_output(['adb','-s','emulator-5582','exec-out','screencap','-p']))
 def state():
-    return shell('dumpsys activity '+pkg+'/local.pura.Player | grep -E "PuraPlayer |Pura100 "')
+    return shell('dumpsys activity '+pkg+'/local.pura.Home | grep -E "PuraPlayer |Pura100 "')
 def at():
     return int(re.search('position=(\\d+)',state())[1])
 def labels():
@@ -34,7 +34,7 @@ def digest():return shell('sha256sum '+folder+'/'+test)
 original=digest()
 launch()
 time.sleep(.85)
-tap('Мои записи')
+assert 'Pura Запись' in labels()
 if 'Выбрать CallRecord' in labels():
     for s in ['Выбрать CallRecord','Только чтение','Use this folder','Allow']:tap(s)
 assert 'Без номера' in labels() and 'groups=0' in state()

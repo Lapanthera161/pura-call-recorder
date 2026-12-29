@@ -39,7 +39,7 @@ final class Updates {
         refresh();
         if(ReleasePolicy.due(store.getBoolean("daily",false),store.getLong("last",0),System.currentTimeMillis()))check(false);
     }
-    private void show(){
+    void show(){
         LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.VERTICAL);
         int px=Math.round(host.getResources().getDisplayMetrics().density*22);
         l.setPadding(px,px/2,px,0);
