@@ -1,8 +1,10 @@
 # Версии Pura Запись
 
-[Установка Pura 1.7.0](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
+[Установка Pura 1.8.0](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
 
 Выбери номер версии, чтобы открыть её исходники и инструкцию. У выпусков с готовым APK есть отдельная ссылка на загрузку. Архив **Code → Download ZIP** содержит исходники.
+
+**[Pura Start 1.8.0 для Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.8.0/PuraStart-1.8.0-Windows-x64.zip)** запускает службу по USB и по желанию настраивает [автозапуск по Wi-Fi](README.md#автозапуск-по-wi-fi). Для сопряжения используй APK 1.8.0 сборки 1803 из того же релиза.
 
 **[Pura Start 1.7.0 для Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/PuraStart-1.7.0-Windows-x64.zip)** запускает службу по USB и по желанию настраивает [автозапуск по Wi-Fi](README.md#автозапуск-по-wi-fi). Для сопряжения используй APK 1.7.0 сборки 1701 из того же релиза.
 
@@ -12,7 +14,8 @@
 
 | Версия и исходники | Изменения | Установка |
 | --- | --- | --- |
-| [1.7.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.7.0) | [Сборка 1701](README.md#что-нового-в-170) · Восстановление службы по доверенному Wi-Fi, единые настройки и новый Pura Start. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/Pura-1.7.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/PuraStart-1.7.0-Windows-x64.zip) · [PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/Pura-1.7.0-Setup-RU.pdf) |
+| [1.8.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.8.0) | [Сборка 1803](README.md#что-нового-в-180) · Плеер выбранного звонка из журнала, каталог из меню «Вызовы» и единые настройки доступа. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.8.0/Pura-1.8.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.8.0/PuraStart-1.8.0-Windows-x64.zip) · [PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.8.0/Pura-1.8.0-Setup-RU.pdf) |
+| [1.7.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.7.0) | [Сборка 1701](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.7.0) · Восстановление службы по доверенному Wi-Fi, единые настройки и новый Pura Start. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/Pura-1.7.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/PuraStart-1.7.0-Windows-x64.zip) · [PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.7.0/Pura-1.7.0-Setup-RU.pdf) |
 | [1.6.2](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.2) | [Что нового в сборке 1621](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.2) — ожидание подтверждения разговора, повторные попытки обновить таймер, диагностика, поиск по имени и значки направления. | [Релиз](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.2) · [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.2/Pura-1.6.2.apk) · [Pura Start 1.6.2](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.2/PuraStart-1.6.2-Windows-x64.zip) · [PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.2/Pura-1.6.2-Setup-RU.pdf) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.2/SHA256SUMS.txt) |
 | [1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0) | Метки SIM в каталоге, переход из пустого окна «Диктофона», синхронизация с «Вызовами», подсказка о запуске и проверка обновлений. | [Релиз](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.6.0) · [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/Pura-1.6.0.apk) · [Pura Start 1.6.1](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/PuraStart-1.6.1-Windows-x64.zip) · [SHA-256 APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.6.0/SHA256SUMS.txt) · [SHA-256 Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/pura-start-1.6.1/SHA256SUMS.txt) |
 | [1.5.1](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.5.1) | Диагностика службы, локальная история событий и отчёт без номеров. Для запуска нужен новый Pura Start. | [Тестовый релиз](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.5.1) · [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.1/Pura-1.5.1.apk) · [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.1/PuraStart-1.5.1-Windows-x64.zip) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.5.1/SHA256SUMS.txt) |
@@ -26,16 +29,16 @@
 
 ## Как устроен проект
 
-- **Для обычного запуска 1.6.2** используй [Pura Start 1.6.2 и Platform Tools 37.0.1](README.md#pura-start-для-windows). В [инструкции 1.6.2 в PDF](docs/Pura-1.6.2-Setup-RU.pdf) показаны [шесть экранов EMUI](docs/images). Оставь включёнными [режим разработчика и оба переключателя отладки](README.md#первая-настройка-телефона). При подключении [отмени соединение с Huawei PC Manager](README.md#подключение-и-проверка-без-кабеля) и разреши отладку только для своего ПК.
+- **Для запуска 1.8.0** используй [Pura Start 1.8.0 и Platform Tools 37.0.1](README.md#pura-start-для-windows). В [PDF](docs/Pura-1.8.0-Setup-RU.pdf) на страницах 6–8 показаны папка, имена, направление звонков и переходы из «Вызовов».
 - **Для проверки обрыва USB с APK 1.6.0** есть отдельный [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3). [Инструкция и ограничения](TEST.md#проверка-usb-на-huawei). APK остаётся прежним.
 - **Для проверки смены режима USB с APK 1.6.0** доступна отдельная [тестовая версия Pura Start USB test.4](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.4). По кнопке она может запросить «Только зарядка» с ADB для текущего подключения. Сначала заверши передачу файлов. Интернет через USB может прерваться.
 
 - **С 1.2.0-alpha1** — манифест, экран подключения и встроенная служба находятся в `single/`. Для сборки используй `single/Build.ps1`. В исходниках этих версий корневой `Build.ps1` собирает прежний вариант с Shizuku.
 - **1.0.0 и 1.1.0** — для сборки используй корневой `Build.ps1`. Настройка отдельного Shizuku описана в соответствующей ветке.
-- [Карта проекта 1.6.2](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.6.2/single/README.md) и [результаты проверок](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.6.2/TEST.md). Исходный комплект Android и Windows 1.6.0 доступен по тегу [v1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0).
+- [Карта проекта 1.8.0](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.8.0/single/README.md) и [результаты проверок](https://github.com/Lapanthera161/pura-call-recorder/blob/v1.8.0/TEST.md). Исходный комплект Android и Windows 1.6.0 доступен по тегу [v1.6.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v1.6.0).
 
 ## Перед обновлением
 
 Сохрани важные записи отдельно. Android проверяет подпись при обновлении. Самостоятельно подписанная сборка с другим ключом не установится поверх авторской. При удалении приложения можно потерять его настройки и локальные названия записей.
 
-После обновления запусти встроенную службу через Pura Start 1.6.2 или через ADB. Если выключить отладку или режим разработчика, может понадобиться [повторный запуск](README.md#повторный-запуск). На проверенном устройстве при обновлении с 1.5.1 до 1.6.0 сохранился режим «Все звонки». Перед следующим звонком проверь режим в Pura.
+После обновления запусти службу через Pura Start 1.8.0 или ADB. Если выключить отладку или режим разработчика, может понадобиться [повторный запуск](README.md#повторный-запуск).
