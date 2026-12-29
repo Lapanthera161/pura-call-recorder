@@ -13,6 +13,22 @@ public final class DiagnosticsTest {
         expect(Diagnostics.problem("heartbeat-stop")==HEARTBEAT_STOP);
         expect(Diagnostics.problem("capture-stalled")==STALLED);
         expect(Diagnostics.problem("timer-retry")==TIMER_RETRY && !TIMER_RETRY.problem);
+        // TEST: delay values are bounded milliseconds and survive an upgrade of old event history.
+        Diagnostics delayed=new Diagnostics("1,1901,1\n5000|CONNECTED");
+        delayed.add(6000,TIMER_WAIT,1120);
+        delayed.add(9000,TIMER_DELAY,3150);
+        delayed.add(9200,CONTROL_GAP,1240);
+        Diagnostics read=new Diagnostics(delayed.encode()+"\n9800|TIMER_DELAY|+79999990000\n9900|TIMER_WAIT|path");
+        expect(read.size()==4&&read.newest().get(0).duration==1240);
+        expect(read.report().contains("3150 мс")&&read.report().contains("1240 мс"));
+        expect(!read.report().contains("79999990000")&&!read.report().contains("path"));
+        expect(read.failure()==null&&read.report().contains(CONNECTED.text));
+        expect(!TIMER_DELAY.problem&&TIMER_TIMEOUT.problem);
+        expect(Diagnostics.problem("timer-delay")==TIMER_DELAY&&Diagnostics.problem("timer-wait")==TIMER_WAIT);
+        expect(Diagnostics.problem("timer-timeout")==TIMER_TIMEOUT&&Diagnostics.problem("control-gap")==CONTROL_GAP);
+        read.add(10000,CONTROL_GAP,-1);read.add(10000,CONTROL_GAP,86400001);
+        read.add(10000,CONNECTED,7777);
+        expect(read.size()==4);
         // TEST: a ready desktop screen cannot predict readiness at the dialer tap.
         Diagnostics log=new Diagnostics("");
         log.start(1000,1,1501,true);

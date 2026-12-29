@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-// FIX: only predefined events and timestamps. No free-form error, call or device data.
+// FIX: only predefined events, timestamps and bounded delays in ms. No free-form error, call or device data.
 final class Diagnostics {
     static final int LIMIT=48;
     enum Event {
@@ -36,7 +36,11 @@ final class Diagnostics {
         TIMER_RETRY("Таймер не обновился. Повторная проверка"),
         TIMER_OK("Обновление таймера восстановлено"),
         TIMER_STOP("Запись остановлена. Таймер не отвечает",true),
-        HEARTBEAT_STOP("Запись остановлена. Служба не получала подтверждений 3 секунды",true),
+        TIMER_WAIT("Звонилка ещё не ответила на обновление таймера"),
+        TIMER_DELAY("Получен ответ на обновление таймера с задержкой"),
+        TIMER_TIMEOUT("Запись остановлена. Истекло время ожидания таймера",true),
+        CONTROL_GAP("Увеличился интервал между проверками записи"),
+        HEARTBEAT_STOP("Запись остановлена. Служба не получала подтверждений от Pura 3 секунды",true),
         STALLED("Поток звука не передавал данные 2,5 секунды",true),
         CALL_ENDED("Телефон перестал подтверждать активный разговор"),
         UNBOUND("Звонилка отключилась во время записи"),
@@ -67,6 +71,10 @@ final class Diagnostics {
             case "timer-retry":return Event.TIMER_RETRY;
             case "timer-ok":return Event.TIMER_OK;
             case "timer-stop":return Event.TIMER_STOP;
+            case "timer-wait":return Event.TIMER_WAIT;
+            case "timer-delay":return Event.TIMER_DELAY;
+            case "timer-timeout":return Event.TIMER_TIMEOUT;
+            case "control-gap":return Event.CONTROL_GAP;
             case "heartbeat-stop":return Event.HEARTBEAT_STOP;
             case "capture-stalled":return Event.STALLED;
             case "call-ended":return Event.CALL_ENDED;
@@ -86,7 +94,9 @@ final class Diagnostics {
     static final class Entry {
         final long time;
         final Event event;
-        Entry(long t,Event e){time=t;event=e;}
+        final long duration;
+        Entry(long t,Event e,long ms){time=t;event=e;duration=ms;}
+        String message(){return duration==0?event.text:event.text+" · "+duration+" мс";}
         String stamp(){return CLOCK.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
     }
     private final List<Entry> entries=new ArrayList<>();
@@ -110,7 +120,13 @@ final class Diagnostics {
             if(sep<=0)continue;
             try{
                 long t=Long.parseLong(lines[i].substring(0,sep));
-                if(t>0&&t<253402300800000L)add(t,Event.valueOf(lines[i].substring(sep+1)));
+                if(t<=0||t>=253402300800000L)continue;
+                int at=lines[i].indexOf('|',sep+1);
+                if(at<0)add(t,Event.valueOf(lines[i].substring(sep+1)));
+                else{
+                    String ms=lines[i].substring(at+1);
+                    if(ms.matches("[1-9][0-9]{0,7}"))add(t,Event.valueOf(lines[i].substring(sep+1,at)),Long.parseLong(ms));
+                }
             }catch(IllegalArgumentException ignored){}
         }
     }
@@ -142,9 +158,12 @@ final class Diagnostics {
             add(t,Event.WAITING);state=State.WAIT;
         }
     }
-    void add(long t,Event e){
+    void add(long t,Event e){add(t,e,0);}
+    void add(long t,Event e,long ms){
+        boolean timed=e==Event.TIMER_WAIT||e==Event.TIMER_DELAY||e==Event.TIMER_TIMEOUT||e==Event.CONTROL_GAP;
+        if(timed?(ms<1||ms>86400000):ms!=0)return;
         if(entries.size()==LIMIT)entries.remove(0);
-        entries.add(new Entry(t,e));revision++;
+        entries.add(new Entry(t,e,ms));revision++;
     }
     int revision(){return revision;}
     int size(){return entries.size();}
@@ -160,12 +179,15 @@ final class Diagnostics {
     }
     String encode(){
         StringBuilder b=new StringBuilder().append(boot).append(',').append(version).append(',').append(wasLive?1:0);
-        for(Entry x:entries)b.append('\n').append(x.time).append('|').append(x.event.name());
+        for(Entry x:entries){
+            b.append('\n').append(x.time).append('|').append(x.event.name());
+            if(x.duration>0)b.append('|').append(x.duration);
+        }
         return b.toString();
     }
     String report(){
         StringBuilder b=new StringBuilder();
-        for(Entry x:newest())b.append(x.stamp()).append("  ").append(x.event.text).append('\n');
+        for(Entry x:newest())b.append(x.stamp()).append("  ").append(x.message()).append('\n');
         return b.toString();
     }
     void clear(){entries.clear();revision++;}

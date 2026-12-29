@@ -45,12 +45,13 @@ final class ServiceJournal {
         log.observe(now(),allowed,present,alive,ping);
         if(log.revision()!=old)save();
     }
-    synchronized void add(Diagnostics.Event event){log.add(now(),event);save();}
+    void add(Diagnostics.Event event){add(event,0);}
+    synchronized void add(Diagnostics.Event event,long ms){log.add(now(),event,ms);save();}
     synchronized java.util.List<Diagnostics.Entry> events(){return log.newest();}
     synchronized int revision(){return log.revision();}
     synchronized void clear(){log.clear();save();}
     synchronized String report(String state){
-        return "Pura Запись "+Session.NAME+"\n"+state+"\n"+powerText()+
+        return "Pura Запись "+Session.NAME+" ("+Session.VERSION+")\n"+state+"\n"+powerText()+
             "\nВремя телефона, от новых событий к старым\n"+log.report();
     }
 }

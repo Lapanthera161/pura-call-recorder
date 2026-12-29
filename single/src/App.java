@@ -92,6 +92,11 @@ public final class App extends Application {
             return Session.ready(enabled,alive,ping);
         }
     }
+    public void recordingDelay(String kind,long ms){
+        Diagnostics.Event event=Diagnostics.problem(kind);
+        journal.add(event,ms);
+        if(event.problem)notice(event.text);
+    }
     public void recordingProblem(String result){
         if("no-shizuku".equals(result)){
             journal.add(enabled?Diagnostics.Event.MANUAL_OFFLINE:Diagnostics.Event.ACCESS_OFF);

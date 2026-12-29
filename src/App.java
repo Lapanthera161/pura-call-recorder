@@ -13,6 +13,7 @@ public final class App extends Application {
     // FIX: the separate Shizuku build remains manual.
     public boolean autoRecord(boolean bound,boolean pending,String number){return false;}
     // FIX: the companion build retains the previous prompts and has no standalone journal.
+    public void recordingDelay(String kind,long ms){} // FIX: no event journal in legacy builds.
     public void recordingProblem(String result){
         if("no-shizuku".equals(result))notice("Проверь доступ в Pura Запись и нажми снова");
         else if("no-active-call".equals(result))notice("Нужен активный звонок по SIM");

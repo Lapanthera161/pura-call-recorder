@@ -13,10 +13,10 @@ public final class DialerTest {
     }
     static void check(boolean value,String what){if(!value)throw new AssertionError(what);}
     static final class Audio extends Binder {
-        int starts,stops;
-        long start,last,maxGap;
-        boolean simulateGuard,expired;
-        final CountDownLatch gap=new CountDownLatch(1);
+        volatile int starts,stops,polls;
+        volatile long start,last,maxGap;
+        volatile boolean simulateGuard,expired;
+        volatile boolean slowControl;
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("local.pura.v3");
             long now=SystemClock.elapsedRealtime();
@@ -27,11 +27,15 @@ public final class DialerTest {
                     expired=true;
                     out.writeNoException();out.writeString("saved");out.writeLong(start);out.writeString("unknown_20100102030405.m4a");
                     out.writeInt(0);out.writeInt(0);out.writeLong(0);out.writeInt(1);
-                    gap.countDown();return true;
+                    return true;
                 }
             }
             last=now;
             if(what==1){starts++;start=now;}
+            if(what==2){
+                polls++;
+                if(slowControl){slowControl=false;SystemClock.sleep(1100);}
+            }
             if(what==3)stops++;
             out.writeNoException();out.writeString(what==3?"saved":"active");
             out.writeLong(start);out.writeString("");out.writeInt(what==3?0:1);return true;
@@ -39,13 +43,22 @@ public final class DialerTest {
     }
     static final class Ui extends Binder {
         boolean failIndicator;
-        int failures,ticks,delaySecondTick;
+        volatile int failures,ticks,delaySecondTick;
+        volatile String shown="";
+        final CountDownLatch blocked=new CountDownLatch(1);
+        final CountDownLatch returned=new CountDownLatch(1);
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("com.android.phone.recorder.IRecordServiceAdapter");
             if(what==3&&in.readInt()!=0&&failIndicator)return false;
-            if(what==2&&in.readString()!=null){
+            String value=what==2?in.readString():null;
+            if(what==2&&value!=null){
+                shown=value;
                 ticks++;
-                if(ticks==2&&delaySecondTick>0)SystemClock.sleep(delaySecondTick);
+                if(ticks==2&&delaySecondTick>0){
+                    blocked.countDown();
+                    SystemClock.sleep(delaySecondTick);
+                    returned.countDown();
+                }
                 if(failures>0){failures--;return false;}
             }
             out.writeNoException();return true;
@@ -55,42 +68,94 @@ public final class DialerTest {
         RecorderServer s=new RecorderServer();
         set(s,"app",app);set(s,"bound",true);set(s,"adapter",ui);return s;
     }
+    static ExecutorService executor(RecorderServer s,String name)throws Exception{
+        Field f=RecorderServer.class.getDeclaredField(name);f.setAccessible(true);
+        return (ExecutorService)f.get(s);
+    }
+    static void drain(RecorderServer s)throws Exception{
+        executor(s,"timerQueue").submit(()->{}).get(2,TimeUnit.SECONDS);
+        executor(s,"serial").submit(()->{}).get(2,TimeUnit.SECONDS);
+    }
     public static void verify(App app)throws Exception{
         Audio audio=new Audio();app.engine=audio;
         Ui ui=new Ui();RecorderServer s=fixture(app,null);
         app.testCall=false;
         s.toggle("unknown",SystemClock.elapsedRealtime(),0,null);
         set(s,"adapter",ui);s.poll();check(audio.starts==0,"early");
-        app.testCall=true;s.poll();check(audio.starts==1&&app.busy,"delayed start");
-        ui.failures=1;audio.start-=7000;s.poll();s.poll();
+        app.testCall=true;s.poll();drain(s);check(audio.starts==1&&app.busy,"delayed start");
+        ui.failures=1;audio.start-=7000;s.poll();drain(s);s.poll();drain(s);
         check(audio.stops==0&&ui.ticks==3&&app.busy,"timer recovered at 7s");
         app.testCall=false;s.poll();check(audio.stops==1&&!app.busy&&!app.heartbeatStop(),"hangup");
         s=fixture(app,ui);long t=SystemClock.elapsedRealtime();
         s.toggle("unknown",t,0,ui);s.toggle("unknown",t+50,0,ui);
         app.testCall=true;s.poll();check(audio.starts==1,"cancelled");
         s=fixture(app,ui);ui.failIndicator=true;
-        s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);
+        s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);drain(s);
         check(audio.stops==2&&!app.busy,"missing indicator");
         s=fixture(app,ui);ui.failIndicator=false;ui.failures=3;
-        s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);s.poll();s.poll();
+        s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);drain(s);s.poll();drain(s);s.poll();drain(s);
         check(audio.stops==3&&!app.busy,"timer timeout");
         s=fixture(app,ui);s.toggle("unknown",SystemClock.elapsedRealtime(),0,ui);
         set(s,"bound",false);s.poll();
         check(audio.stops==4&&!app.busy,"detached");
-        // TEST: block the second timer callback on the real serial poller with a SIM still active.
+        slow(app,0);
+        slow(app,1);
+        slow(app,2);
+        slow(app,3);
+        // TEST: a slow control reply is reported separately from slow dialer transactions.
+        app.testCall=true;
+        Audio control=new Audio();app.engine=control;
+        Ui normal=new Ui();s=fixture(app,normal);
+        s.toggle("unknown",SystemClock.elapsedRealtime(),0,normal);drain(s);
+        control.slowControl=true;
+        s.poll();s.poll();drain(s);
+        check(app.controlGap()&&app.busy&&!app.heartbeatStop(),"control delay");
+        app.testCall=false;s.poll();drain(s);
+        check(control.stops==1&&!app.busy,"stop after control delay");
+        app.testCall=false;
+    }
+    // TEST: use the real control queue. A blocked timer must not block a stop or lose confirmations.
+    static void slow(App app,int stopMode)throws Exception{
+        app.testCall=true;
         Audio control=new Audio();control.simulateGuard=true;app.engine=control;
-        Ui delayed=new Ui();delayed.delaySecondTick=3150;
+        Ui delayed=new Ui();delayed.delaySecondTick=stopMode==3?9000:3150;
         RecorderServer sim=fixture(app,delayed);
-        Field field=RecorderServer.class.getDeclaredField("serial");field.setAccessible(true);
-        ScheduledExecutorService queue=(ScheduledExecutorService)field.get(sim);
+        ScheduledExecutorService queue=(ScheduledExecutorService)executor(sim,"serial");
         try{
             queue.submit(()->sim.toggle("unknown",SystemClock.elapsedRealtime(),0,delayed)).get(2,TimeUnit.SECONDS);
             queue.scheduleWithFixedDelay(sim::poll,180,200,TimeUnit.MILLISECONDS);
-            check(control.gap.await(7,TimeUnit.SECONDS),"no control gap");
-            queue.submit(()->{}).get(2,TimeUnit.SECONDS);
-            check(app.heartbeatStop()&&control.expired&&control.stops==0&&control.maxGap>=3000,"missed confirmation");
-            check(app.testCall&&!app.busy&&app.permission()&&control.isBinderAlive(),"recording stopped, service alive");
-        }finally{queue.shutdownNow();}
-        app.testCall=false;
+            check(delayed.blocked.await(3,TimeUnit.SECONDS),"second tick");
+            int before=control.polls;
+            if(stopMode==0){
+                check(delayed.returned.await(5,TimeUnit.SECONDS),"timer did not return");
+                SystemClock.sleep(480);
+                check(!control.expired&&control.stops==0&&control.maxGap<3000&&control.polls-before>=6,
+                    "timer blocked recording, gap="+control.maxGap+" polls="+(control.polls-before));
+                check(app.busy&&app.permission()&&control.isBinderAlive(),"recording and service live");
+                check(delayed.ticks>=3&&delayed.ticks<=4&&delayed.shown.compareTo("00:04")>=0,"stale tick queue");
+                check(app.timerDelay(),"missing numeric timer diagnostic");
+            }
+            if(stopMode==3){
+                // TEST: a genuinely stuck dialer still has a finite window, without losing the worker.
+                for(int i=0;i<172&&(control.stops==0||app.busy||!app.timerTimeout());i++)SystemClock.sleep(50);
+                check(control.stops==1&&!control.expired&&control.maxGap<3000&&!app.busy&&app.timerTimeout(),
+                    "timer deadline");
+                check(delayed.returned.await(2,TimeUnit.SECONDS),"stuck timer did not return");
+                drain(sim);
+                check(control.stops==1&&delayed.ticks==2&&!app.heartbeatStop(),"late reply after timeout");
+                return;
+            }
+            if(stopMode==2)sim.execute(()->sim.toggle("unknown",SystemClock.elapsedRealtime(),0,delayed));
+            else app.testCall=false;
+            for(int i=0;i<30&&(control.stops==0||app.busy);i++)SystemClock.sleep(30);
+            check(control.stops==1&&!app.busy&&!control.expired,"prompt hangup or manual stop");
+            if(stopMode!=0){
+                check(delayed.returned.getCount()==1,"stop waited for timer");
+                check(delayed.returned.await(5,TimeUnit.SECONDS),"callback never returned");
+                SystemClock.sleep(300);
+                check(delayed.ticks==2&&!app.busy&&control.stops==1&&control.starts==1,"late callback");
+            }
+            check(!app.heartbeatStop(),"unexpected heartbeat timeout");
+        }finally{queue.shutdownNow();executor(sim,"timerQueue").shutdownNow();}
     }
 }

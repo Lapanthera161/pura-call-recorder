@@ -74,7 +74,7 @@ public final class DiagnosticsActivity extends Activity {
             if(history.getChildCount()>0)s.divider(history,0);
             TextView time=s.text(history,entry.stamp(),14,s.c.sub);
             time.setPadding(0,s.dp(12),0,s.dp(3));
-            TextView reason=s.text(history,entry.event.text,16,entry.event.problem?s.c.danger:s.c.ink);
+            TextView reason=s.text(history,entry.message(),16,entry.event.problem?s.c.danger:s.c.ink);
             reason.setPadding(0,0,0,s.dp(12));
         }
     }

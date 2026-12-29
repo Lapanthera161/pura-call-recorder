@@ -25,11 +25,26 @@ with tempfile.TemporaryDirectory() as d:
     <application android:name="local.pura.App" android:allowBackup="false">
     <activity android:name="local.pura.LookupTest" android:exported="true"/>
     </application></manifest>""")
-    # // TEST: simulate the SIM audio mode and expose the last event type in a temporary test copy.
+    # // TEST: simulate the SIM audio mode and check delay measurements in a temporary test copy.
     code=(src/'src'/'App.java').read_text(encoding='utf-8')
     start=code.index('    public boolean call(){')
     end=code.index('\n    }',start)+6
-    (w/'App.java').write_text(code[:start]+'    public boolean testCall; public boolean call(){return testCall;} public boolean heartbeatStop(){return journal.events().get(0).event==Diagnostics.Event.HEARTBEAT_STOP;}'+code[end:],encoding='utf-8')
+    probe="""    public volatile boolean testCall;
+    public boolean call(){return testCall;}
+    public boolean timerDelay(){
+        return journal.report("").contains("мс")&&journal.events().stream()
+            .anyMatch(x->x.event==Diagnostics.Event.TIMER_DELAY&&x.duration>=3150);
+    }
+    public boolean controlGap(){
+        return journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.CONTROL_GAP&&x.duration>=1100);
+    }
+    public boolean timerTimeout(){
+        return journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.TIMER_TIMEOUT&&x.duration>=8000);
+    }
+    public boolean heartbeatStop(){
+        return journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.HEARTBEAT_STOP);
+    }"""
+    (w/'App.java').write_text(code[:start]+probe+code[end:],encoding='utf-8')
     java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
     java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
     # // TEST: synthetic call/lookup harness has no network or system settings access.
@@ -47,11 +62,11 @@ with tempfile.TemporaryDirectory() as d:
     adb('install','--no-incremental','-g',apk)
     try:
         adb('shell','am','start','-W','-n',pkg+'/local.pura.LookupTest')
-        for _ in range(32):
+        for _ in range(110):
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
-                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall with live service')
+                print('PASS: contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall, continued recording, delay report, manual stop and hangup while blocked, 8 s deadline, separate control delay')
                 break
             if 'FAIL' in state:raise AssertionError(state)
         else:raise AssertionError('No lookup result')

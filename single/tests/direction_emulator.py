@@ -9,7 +9,7 @@ assert shell('getprop ro.hardware').strip()=='ranchu'
 zone=shell('getprop persist.sys.timezone').strip()
 assert zone in ('GMT','UTC','Etc/UTC','Europe/Moscow')
 tz=timezone(timedelta(hours=3)) if zone=='Europe/Moscow' else timezone.utc
-assert 'versionCode=1901 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=1902 ' in shell('dumpsys package '+pkg)
 assert 'READ_CALL_LOG: granted=false' in shell('dumpsys package '+pkg)
 shell('mkdir -p '+folder)
 assert not shell('ls -A '+folder).strip()

@@ -11,6 +11,23 @@ public final class RecorderServer extends Service {
     private static final String DESCRIPTOR="com.android.phone.recorder.IRecordService";
     private static final String ADAPTER=DESCRIPTOR+"Adapter";
     private final ScheduledExecutorService serial=Executors.newSingleThreadScheduledExecutor();
+    // FIX: only serial owns recording state. A synchronous dialer IPC must never hold up a poll.
+    private final ExecutorService timerQueue=Executors.newSingleThreadExecutor();
+    private static final long WARN_MS=1000, INDICATOR_MS=1500, TIMER_MS=8000;
+    private static final class Tick {
+        final IBinder target;
+        final long session,sent;
+        final String text;
+        volatile long indicated;
+        boolean warned;
+        Tick(IBinder ui,long id,String value,long now,boolean first){
+            target=ui;session=id;text=value;sent=now;indicated=first?0:now;
+        }
+    }
+    private volatile Tick inFlight;
+    private volatile boolean clearing;
+    private long activeBinding,lastControl;
+    private volatile long maxGap,maxTimer;
     private volatile IBinder adapter;
     private volatile boolean bound,recording,closing;
     private volatile int presses,callbacks;
@@ -22,7 +39,7 @@ public final class RecorderServer extends Service {
     private IBinder activeUi;
     private Logic.TimerGuard timer;
     private boolean retrying;
-    private boolean stopping;
+    private volatile boolean stopping;
     private volatile int queries,approved,timerTicks;
     private long lastPress=-5000;
     private volatile App app;
@@ -71,7 +88,7 @@ public final class RecorderServer extends Service {
         bound=true;app.attached=true;app.connect();return api;
     }
     @Override public boolean onUnbind(Intent intent){
-        app.diagnostic="queries="+queries+" approved="+approved+" commands="+presses+" ticks="+timerTicks;
+        app.diagnostic="queries="+queries+" approved="+approved+" commands="+presses+" ticks="+timerTicks+timings();
         bound=false;binding++;app.attached=false;
         if(approved>0&&presses==0)event("auto-no-command");
         execute(()->stopFor("unbound"));return false;
@@ -81,7 +98,7 @@ public final class RecorderServer extends Service {
         execute(()->{
             stopFor("unbound");
             for(int i=0;i<24&&pending;i++){SystemClock.sleep(90);poll();}
-            serial.shutdown();
+            timerQueue.shutdown();serial.shutdown();
         });
         super.onDestroy();
     }
@@ -100,7 +117,7 @@ public final class RecorderServer extends Service {
     void tryStart(boolean retry){
         IBinder ui=adapter;
         Logic.Step step=waiting.check(SystemClock.elapsedRealtime(),binding,bound&&!closing,
-            ui,ui!=null&&ui.isBinderAlive(),app.call());
+            ui,ui!=null&&ui.isBinderAlive(),!clearing&&app.call());
         if(step==Logic.Step.WAIT&&App.CATALOG){
             if(!retry){stage="waiting";event("wait-call");}
             return;
@@ -109,7 +126,7 @@ public final class RecorderServer extends Service {
         waitingNumber=null;waiting=null;
         if(step==Logic.Step.CANCEL)return;
         if(step!=Logic.Step.START){
-            stage=!App.CATALOG?"no-active-call":step==Logic.Step.NO_UI?"dialer-missing":"call-not-ready";
+            stage=!App.CATALOG?"no-active-call":(step==Logic.Step.NO_UI||clearing)?"dialer-missing":"call-not-ready";
             app.recordingProblem(stage);return;
         }
         if(!app.permission()||app.engine==null){
@@ -120,6 +137,7 @@ public final class RecorderServer extends Service {
             event(ui!=adapter||!ui.isBinderAlive()?"dialer-missing":"call-not-ready");return;
         }
         if(retry)event("start-ready");
+        activeBinding=binding;lastControl=maxGap=maxTimer=0;
         activeUi=ui;timer=new Logic.TimerGuard();retrying=false;
         scan="none";time="";stopping=false;pending=true;
         request(1,number);
@@ -137,7 +155,7 @@ public final class RecorderServer extends Service {
         try{
             if(waiting!=null){tryStart(true);return;}
             if(!pending)return;
-            if(!bound||closing)stopFor("unbound");
+            if(!bound||closing||binding!=activeBinding)stopFor("unbound");
             else if(adapter!=activeUi||!activeUi.isBinderAlive())stopFor("dialer-missing");
             else if(!app.call())stopFor("call-ended");
             else if(!app.permission())stopFor("connection-lost");
@@ -149,7 +167,13 @@ public final class RecorderServer extends Service {
         try{
             in.writeInterfaceToken("local.pura.v3");
             if(what==1)in.writeString(number);
-            if(!app.engine.transact(what,in,out,0))throw new IOException();
+            long now=SystemClock.elapsedRealtime();
+            long gap=lastControl==0?0:now-lastControl;
+            lastControl=now;
+            maxGap=Math.max(maxGap,gap);
+            boolean accepted=app.engine.transact(what,in,out,0);
+            if(gap>=WARN_MS)delay("control-gap",gap);
+            if(!accepted)throw new IOException();
             out.readException();stage=out.readString();long start=out.readLong();
             String file=out.readString(); boolean alive=out.readInt()!=0;
             if(!alive){
@@ -172,40 +196,102 @@ public final class RecorderServer extends Service {
                 }
                 if(App.CATALOG&&out.dataAvail()==4&&out.readInt()==1)event("heartbeat-stop");
             }else if(!stopping&&"active".equals(stage)&&start>0){
-                if(!recording){
-                    recording=true;app.busy=true;
-                    if(!notifyUI(1,null)||!notifyUI(3,"on")){stopFor("indicator-stop");return;}
-                }
-                String next=Logic.clock((SystemClock.elapsedRealtime()-start)/1000);
-                if(!next.equals(time)){
-                    boolean ok=notifyUI(2,next);
-                    if(!timer.keep(ok,bound&&!closing&&adapter==activeUi&&activeUi.isBinderAlive())){
-                        stopFor("timer-stop");return;
-                    }
-                    if(ok){
-                        time=next;timerTicks++;
-                        if(retrying)event("timer-ok");
-                    }else if(!retrying)event("timer-retry");
-                    retrying=!ok;
-                }
+                refreshTimer(start);
             }
         }catch(Throwable e){reset("binder-"+e.getClass().getSimpleName());}
         finally{out.recycle();in.recycle();}
     }
+    private void delay(String kind,long ms){
+        if(App.CATALOG)app.recordingDelay(kind,ms);
+    }
+    private boolean attached(IBinder ui,long id){
+        return bound&&!closing&&binding==id&&adapter==ui&&ui.isBinderAlive();
+    }
+    private boolean current(Tick tick){
+        return inFlight==tick&&!stopping&&attached(tick.target,tick.session);
+    }
+    // FIX: one outstanding update per recording. Skip missed seconds, never replay a queue of ticks.
+    private void refreshTimer(long start){
+        long now=SystemClock.elapsedRealtime();
+        if(inFlight!=null){
+            Tick tick=inFlight;
+            long elapsed=now-tick.sent;
+            if(expired(tick,elapsed))return;
+            if(elapsed>=WARN_MS&&!tick.warned){
+                tick.warned=true;delay("timer-wait",elapsed);
+            }
+            return;
+        }
+        String next=Logic.clock((now-start)/1000);
+        if(next.equals(time))return;
+        Tick tick=new Tick(activeUi,activeBinding,next,now,!recording);
+        inFlight=tick;
+        recording=true;app.busy=true;
+        timerQueue.execute(()->{
+            if(!current(tick))return;
+            if(tick.indicated==0){
+                if(!notifyUI(tick.target,1,null)||!current(tick)||!notifyUI(tick.target,3,"on")){
+                    execute(()->{if(inFlight==tick&&!stopping)stopFor("indicator-stop");});
+                    return;
+                }
+                tick.indicated=SystemClock.elapsedRealtime();
+            }
+            if(!current(tick))return;
+            boolean ok=notifyUI(tick.target,2,tick.text);
+            long elapsed=SystemClock.elapsedRealtime()-tick.sent;
+            execute(()->complete(tick,ok,elapsed));
+        });
+    }
+    private boolean expired(Tick tick,long elapsed){
+        long indicated=tick.indicated;
+        if((indicated==0?elapsed:indicated-tick.sent)>=INDICATOR_MS){
+            stopFor("indicator-stop");return true;
+        }
+        if(elapsed<TIMER_MS)return false;
+        maxTimer=Math.max(maxTimer,elapsed);
+        end();delay("timer-timeout",elapsed);return true;
+    }
+    private void complete(Tick tick,boolean ok,long elapsed){
+        // FIX: ignore replies after hangup, a manual stop or replacement by another recording.
+        if(inFlight!=tick||stopping)return;
+        if(expired(tick,elapsed))return;
+        inFlight=null;
+        maxTimer=Math.max(maxTimer,elapsed);
+        if(elapsed>=WARN_MS)delay("timer-delay",elapsed);
+        if(!timer.keep(ok,attached(tick.target,tick.session))){stopFor("timer-stop");return;}
+        if(ok){
+            time=tick.text;timerTicks++;
+            if(retrying)event("timer-ok");
+        }else if(!retrying)event("timer-retry");
+        retrying=!ok;
+    }
+    private String timings(){return " maxGapMs="+maxGap+" maxTimerMs="+maxTimer;}
     void reset(String result){
+        inFlight=null;
         waiting=null;waitingNumber=null;pending=false;stopping=false;stage=result;app.busy=false;
-        if(recording){recording=false;notifyUI(2,null);notifyUI(3,null);}
+        if(recording){
+            recording=false;
+            IBinder ui=activeUi;
+            long id=activeBinding;
+            clearing=true;
+            timerQueue.execute(()->{
+                try{
+                    if(attached(ui,id))notifyUI(ui,2,null);
+                    if(attached(ui,id))notifyUI(ui,3,null);
+                }finally{clearing=false;}
+            });
+        }
         activeUi=null;
         app.getSharedPreferences("test",0).edit().putString("stage",stage).putInt("ticks",callbacks).apply();
         if(!"saved".equals(result))app.recordingProblem(result);
     }
-    boolean notifyUI(int what,String value){
+    private boolean notifyUI(IBinder ui,int what,String value){
         Parcel in=Parcel.obtain(),out=Parcel.obtain();
         try{
             in.writeInterfaceToken(ADAPTER);
             if(what==2)in.writeString(value);
             if(what==3)in.writeInt(value==null?0:1);
-            if(activeUi==null||activeUi!=adapter||!activeUi.transact(what,in,out,0))return false;
+            if(ui!=adapter||!ui.transact(what,in,out,0))return false;
             out.readException();callbacks++;return true;
         }catch(Throwable e){return false;}
         finally{in.recycle();out.recycle();}
@@ -213,6 +299,6 @@ public final class RecorderServer extends Service {
     @Override protected void dump(FileDescriptor fd,PrintWriter pw,String[] args){
         pw.println("Pura3 stage="+stage+" scan="+scan+" events="+presses+" callbacks="+callbacks+" time="+time+
              " queries="+queries+" approved="+approved+" ticks="+timerTicks+
-             " bound="+bound+" adapter="+(adapter!=null)+" inCall="+app.call()+" engine="+(app.engine!=null));
+             timings()+" bound="+bound+" adapter="+(adapter!=null)+" inCall="+app.call()+" engine="+(app.engine!=null));
     }
 }
