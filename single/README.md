@@ -2,6 +2,8 @@
 
 ## Карта изменений сборки 2000
 
+[Комплект 2.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.0.0) · [Инструкция](../docs/Pura-2.0.0-Setup-RU.pdf) · [Исходники библиотеки Wi-Fi](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.0.0/spake2-android-2.2.1-source.zip) · [Проверка релиза](tests/release2000.py)
+
 - [Home.onCreate и homeHeader](src/Home.java) показывают статус и каталог в одном окне. При внешнем запуске параметры внутреннего плеера отбрасываются. [Player](../src/Player.java) обслуживает также отдельный экран из журнала, выбор записей и точный фильтр «Все записи номера».
 - [Home.showMenu](src/Home.java) открывает [Настройки](src/SettingsHub.java), [Диагностику](src/DiagnosticsActivity.java), [Обновления](src/Updates.java), отключение с подтверждением и [О приложении](src/About.java). [Значок меню](../res/drawable/pura_home_menu.xml) соответствует четырём точкам. Фоновой установки обновлений нет.
 - [Tracks.matches и isCaller](../src/Tracks.java) разделяют частичный поиск и точную проверку номера. [ContactNames.lookup](../src/ContactNames.java) проверяет обе формы номера с разрешения владельца. Контакты и журнал доступны только для чтения. [Исходники тестов](../tests/TracksTest.java) · [Проверка двух групп](tests/catalog_emulator.py) · [Обе темы](tests/huawei_emulator.py).
