@@ -13,7 +13,10 @@ public final class Bridge extends ContentProvider {
                 ||!Session.accept(Binder.getCallingUid(),app.enabled(),app.permission(),Session.VERSION))return null;
         Bundle r=new Bundle();
         r.putBinder("connection",new IShizukuServiceConnection.Stub(){
-            @Override public void connected(IBinder worker)throws RemoteException {app.accept(worker);}
+            @Override public void connected(IBinder worker)throws RemoteException {
+                app.accept(worker);
+                JournalPlayback.attach(worker,extras==null?null:extras.getBinder("journal"));
+            }
             @Override public void died(){} // binder death is authoritative
         });
         return r;

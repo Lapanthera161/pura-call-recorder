@@ -9,7 +9,7 @@ def shell(cmd):return adb('shell',cmd)
 def guard():
     assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
     assert shell('getprop ro.boot.qemu').strip()=='1' and shell('getprop ro.hardware').strip()=='ranchu'
-    assert 'versionName=1.7.0' in shell('dumpsys package com.huawei.phone.recorder')
+    assert 'versionName=1.8.0' in shell('dumpsys package com.huawei.phone.recorder')
 def view():
     for _ in range(4):
         xml=adb('exec-out','uiautomator','dump','/dev/tty')
@@ -30,7 +30,7 @@ guard()
 pkg='com.huawei.phone.recorder'
 src=(Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
 cmd=src.split('CMD="adb -d shell \'')[1].split('\'";')[0].replace('\\"','"')
-shell('am start -W -n '+pkg+'/local.pura.Home')
+shell('am start -W --activity-clear-top -n '+pkg+'/local.pura.Home')
 expect('Готово к записи')
 click('Диагностика')
 expect('Служба на связи','Скопировать отчёт')
@@ -54,7 +54,7 @@ click('Скопировать отчёт')
 print("PASS: restoration, both themes, copy action",flush=True)
 shell('am force-stop '+pkg)
 time.sleep(2)
-shell('am start -W -n '+pkg+'/local.pura.Home')
+shell('am start -W --activity-clear-top -n '+pkg+'/local.pura.Home')
 expect('Готово к записи')
 click('Диагностика')
 expect('Процесс Pura запущен заново')

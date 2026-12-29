@@ -9,7 +9,7 @@ assert shell('getprop ro.hardware').strip()=='ranchu'
 zone=shell('getprop persist.sys.timezone').strip()
 assert zone in ('GMT','UTC','Etc/UTC','Europe/Moscow')
 tz=timezone(timedelta(hours=3)) if zone=='Europe/Moscow' else timezone.utc
-assert 'versionCode=1701 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=1803 ' in shell('dumpsys package '+pkg)
 assert 'READ_CALL_LOG: granted=false' in shell('dumpsys package '+pkg)
 shell('mkdir -p '+folder)
 assert not shell('ls -A '+folder).strip()
@@ -34,7 +34,8 @@ for label in ['Мои записи','Выбрать CallRecord','Только ч
     tap(label)
 time.sleep(.7)
 assert 'enabled=false incoming=0 outgoing=0' in state()
-for label in ['Доступ','Показать направление звонков','Продолжить','Allow']:
+manage_access()
+for label in ['Показать направление звонков','Продолжить','Allow']:
     tap(label)
 time.sleep(.9)
 assert 'enabled=true incoming=1 outgoing=1' in state(),state()
@@ -48,7 +49,7 @@ fake('89995550101','20261221143010',2)
 tap('Обновить список')
 time.sleep(.7)
 assert 'enabled=true incoming=0 outgoing=1' in state(),state()
-tap('Доступ')
+manage_access()
 tap('Скрыть направление звонков')
 assert 'enabled=false incoming=0 outgoing=0' in state()
 assert not any('ходящий,' in text for text in fields())

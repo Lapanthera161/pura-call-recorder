@@ -54,7 +54,10 @@ button=(p/'src/RecorderButton.java').read_text(encoding="utf-8")
 assert all(key not in button for key in ('getText(','getContentDescription(','dispatchGesture(','performGlobalAction('))
 # // TEST: a tap must dismiss the empty Huawei task before opening Player, never during playback.
 assert 'button.setOnClickListener(v->closeAndOpen())' in button
-assert button.count('closeAndOpen()')==2 and button.count('performAction(')==1
+# // TEST: manual tap and scoped, opt-in journal entry share a single toolbar action.
+assert 'chosen=choice;closeAndOpen();' in button and 'chosen==null||chosen.file==null?playing():!playing()' in button
+assert 'JournalPlayback.CONTACTS.contentEquals(next.getPackageName())' in button
+assert button.count('closeAndOpen()')==3 and button.count('performAction(')==1
 tap=button.split('private void closeAndOpen(){',1)[1].split('\n    }',1)[0]
 assert tap.index('eligible(')<tap.index('PhonePolicy.close(')<tap.index('arrow.performAction(AccessibilityNodeInfo.ACTION_CLICK)')<tap.index('ui.postDelayed(open')
 assert button.count('startActivity(')==1 and 'isMusicActive()' in button
@@ -98,7 +101,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1701' and m.get(a+'versionName')=='1.7.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='1803' and m.get(a+'versionName')=='1.8.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -130,7 +133,7 @@ if len(sys.argv)>1:
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
-    assert '0x6a5' in xml and '1.7.0' in xml
+    assert '0x70b' in xml and '1.8.0' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

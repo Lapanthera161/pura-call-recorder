@@ -4,7 +4,7 @@
     android:packageNames="com.huawei.soundrecorder"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
-    android:notificationTimeout="120"
+    android:notificationTimeout="36"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
     android:isAccessibilityTool="false"/>

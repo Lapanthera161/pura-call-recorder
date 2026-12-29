@@ -13,6 +13,7 @@ public final class SingleServer {
     private static Context shell;
     private static int owner;
     private static AudioWorker worker;
+    private static JournalPlayback.Source journalSource;
     // Keep an exclusive, local process lock. No commands or connections are accepted here.
     private static LocalServerSocket socket;
     private static volatile IBinder client;
@@ -31,9 +32,11 @@ public final class SingleServer {
             Object provider=holder.getClass().getField("provider").get(holder);
             AttributionSource source=new AttributionSource.Builder(android.os.Process.myUid())
                 .setPackageName("com.android.shell").build();
+            Bundle extras=new Bundle();
+            extras.putBinder("journal",journalSource);
             return (Bundle)Class.forName("android.content.IContentProvider")
                 .getMethod("call",AttributionSource.class,String.class,String.class,String.class,Bundle.class)
-                .invoke(provider,source,Session.AUTH,"offer",Integer.toString(Session.VERSION),null);
+                .invoke(provider,source,Session.AUTH,"offer",Integer.toString(Session.VERSION),extras);
         }finally{
             api.getMethod("removeContentProviderExternal",String.class,IBinder.class).invoke(am,Session.AUTH,token);
         }
@@ -76,6 +79,7 @@ public final class SingleServer {
         if(owner<10000||owner>=100000||info.getLongVersionCode()!=Session.VERSION
             ||!apk.getCanonicalPath().equals(System.getenv("CLASSPATH")))throw new SecurityException("Wrong APK");
         socket=new LocalServerSocket(Session.socket(owner));
+        journalSource=new JournalPlayback.Source(shell,owner);
         worker=new AudioWorker(shell,true); // FIX: show the timer from the first audio buffer.
         if(!offer()){socket.close();System.err.println("Pura: open setup and enable access first");System.exit(1);return;}
         System.out.println("Pura: connected");

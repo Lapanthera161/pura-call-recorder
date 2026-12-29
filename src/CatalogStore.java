@@ -61,6 +61,14 @@ public final class CatalogStore {
             }
         }catch(IOException|RuntimeException ignored){ /* Retry when the library opens. */ }
     }
+    // FIX: refuse a replaced original before dismissing the native screen.
+    static synchronized boolean sameOriginal(Context c,String name,String hash){
+        return hash!=null&&hash.equals(prefs(c).getString(name,hash));
+    }
+    // FIX: only a previously indexed, unchanged original can precede full reconciliation.
+    static synchronized boolean indexedOriginal(Context c,String name,String hash){
+        return hash!=null&&hash.equals(prefs(c).getString(name,null));
+    }
     static synchronized Catalog.Match reconcile(Context app,Map<String,String> files){
         SharedPreferences p=prefs(app);
         Map<String,String> known=new HashMap<>();

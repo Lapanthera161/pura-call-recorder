@@ -21,12 +21,22 @@ def tap(label,long=False):
  p=f"{(x+r)//2} {(y+b)//2}"
  shell(f"input swipe {p} {p} 750" if long else f"input tap {p}")
  time.sleep(.65)
+# // TEST: reopen permissions through the single Settings entry instead of a duplicate button.
+def manage_access():
+ assert 'Доступ' not in [n.get('text') for n in ui()]
+ launch()
+ time.sleep(.65)
+ tap("Настройки")
+ tap("Доступ к записям и контактам")
+ labels=[n.get('text') for n in ui()]
+ assert 'Отключить доступ' in labels and 'Сбросить каталог' in labels,labels
+ assert 'Показать имена из контактов' in labels
 folder='/sdcard/Sounds/CallRecord'
 src=folder+'/89990001234_20261222133000.m4a'
 dst=folder+'/PuraTestRenamed.m4a'
 pkg="com.huawei.phone.recorder"
 
-assert 'versionName=1.7.0' in shell('dumpsys package '+pkg)
+assert 'versionName=1.8.0' in shell('dumpsys package '+pkg)
 
 with tempfile.TemporaryDirectory() as d:
  f=Path(d)/'tone.m4a'
@@ -126,9 +136,9 @@ tap("Удалить")
 time.sleep(.9)
 assert shell('ls -A '+folder).strip()=='333_20261222133000.m4a'
 print("PASS: persisted grant, only two selected originals removed")
-tap('Доступ')
+manage_access()
 tap('Оставить только чтение')
 time.sleep(.8)
-tap('Доступ')
+manage_access()
 assert 'Разрешить удаление' in [n.get('text') for n in ui()]
 print('PASS: write access revoked, read access retained')

@@ -12,7 +12,7 @@ import android.view.*;
 import android.view.accessibility.*;
 import android.widget.Button;
 
-// FIX: opt-in, Huawei recorder events only. No UI text or gestures. One scoped click only on request.
+// FIX: only Huawei Recorder. Manual shortcut or separately enabled, verified journal playback.
 public final class RecorderButton extends AccessibilityService {
     private static final String PKG="com.huawei.soundrecorder";
     private static final String FOLDER=PKG+":id/call_record_list_fragment_id";
@@ -21,19 +21,74 @@ public final class RecorderButton extends AccessibilityService {
     private int window=-1,shown=-1,active=-1;
     private boolean leaving;
     private int attempts;
+    static volatile boolean connected;
+    @Override protected void onServiceConnected(){super.onServiceConnected();connected=true;}
+    private final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int generation,observed=-1;
+    private long opened,closing;
+    private boolean reading,heard;
+    private JournalPlayback.Choice chosen;
+    private int seek;
+    private final Runnable probe=this::probeJournal;
+    private void disarm(){
+        generation++;observed=-1;ui.removeCallbacks(probe);
+    }
+    private boolean validJournal(){
+        App a=App.self;
+        return !leaving&&JournalPolicy.fresh(opened,SystemClock.elapsedRealtime(),observed,window,
+            JournalPlayback.available(a),unlocked(),a.busy||a.attached||a.call());
+    }
+    // FIX: sample quickly during the first frames only. Keep the three-second deadline.
+    private void retryJournal(){
+        if(validJournal())ui.postDelayed(probe,SystemClock.elapsedRealtime()-opened<500?55:160);
+    }
+    private void probeJournal(){
+        if(!validJournal())return;
+        boolean sound=playing();
+        heard|=sound;
+        boolean menu=JournalPolicy.quiet(SystemClock.elapsedRealtime()-opened,JournalPlayback.list(this),heard,sound);
+        if(reading||(!menu&&(!sound||!JournalPlayback.opted(this)))){retryJournal();return;}
+        int key=generation;
+        reading=true;
+        io.execute(()->{
+            JournalPlayback.Choice result=null;
+            try{result=JournalPlayback.read(App.self,menu);}
+            catch(Exception|LinkageError ignored){JournalPlayback.status="unavailable";}
+            final JournalPlayback.Choice choice=result;
+            ui.post(()->{
+                reading=false;
+                if(key!=generation||!validJournal())return;
+                if(choice==null){
+                    if(menu&&!playing()){disarm();return;}
+                    retryJournal();return;
+                }
+                chosen=choice;closeAndOpen();
+                if(!leaving){JournalPlayback.status="navigation-"+phase;chosen=null;retryJournal();}
+            });
+        });
+    }
     private final Runnable open=this::openAfterClose;
     private String phase="waiting";
     @Override protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
-        out.println("PuraButton stage="+phase+" shown="+(button!=null));
+        out.println("PuraButton stage="+phase+" shown="+(button!=null)+" journal="+JournalPlayback.status);
     }
     private long expires;
     private final Runnable check=this::update;
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     @Override public void onAccessibilityEvent(AccessibilityEvent e){
         if(leaving)return;
-        if(e.getPackageName()==null||!PKG.contentEquals(e.getPackageName())){hide();return;}
-        if(e.getWindowId()!=window&&e.getWindowId()>=0)hide();
-        window=e.getWindowId();phase="event";
+        if(e.getPackageName()==null||!PKG.contentEquals(e.getPackageName())){disarm();hide();return;}
+        if(e.getWindowId()<0)return;
+        if(e.getWindowId()!=window){disarm();hide();}
+        window=e.getWindowId();
+        if(e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                &&"com.android.soundrecorder.RecordListActivity".equals(e.getClassName())
+                &&(JournalPlayback.opted(this)||JournalPlayback.list(this))&&unlocked()){
+            if(observed==window&&validJournal())return;
+            disarm();heard=false;observed=window;opened=SystemClock.elapsedRealtime();
+            JournalPlayback.status="window";ui.post(probe);
+        }
+        phase="event";
         if(button==null&&!ui.hasCallbacks(check)){
             expires=SystemClock.uptimeMillis()+2400;
             ui.postDelayed(check,420);
@@ -50,7 +105,7 @@ public final class RecorderButton extends AccessibilityService {
             phase="locked";
             if(!unlocked())return false;
             phase="playback";
-            if(playing())return false;
+            if(chosen==null||chosen.file==null?playing():!playing())return false;
             phase="window";
             AccessibilityNodeInfo root=getRootInActiveWindow();
             if(root==null||root.getPackageName()==null||!PKG.contentEquals(root.getPackageName()))return false;
@@ -105,32 +160,52 @@ public final class RecorderButton extends AccessibilityService {
     }
     // FIX: leaving RecordListActivity in recents makes the next journal Play immediately finish.
     private void closeAndOpen(){
-        if(leaving||button==null)return;
+        if(leaving||(chosen==null&&button==null))return;
         java.util.ArrayList<AccessibilityNodeInfo> arrows=new java.util.ArrayList<>();
         try{
             boolean safe=eligible(arrows);
-            if(!PhonePolicy.close(safe,leaving,playing(),shown,active,arrows.size())){
+            if(chosen!=null){
+                if(!safe||!validJournal()||active!=observed||arrows.size()!=1)return;
+                if(chosen.file==null){
+                    if(!JournalPolicy.quiet(SystemClock.elapsedRealtime()-opened,JournalPlayback.list(this),heard,playing()))return;
+                }else if(!JournalPlayback.opted(this)||!playing())return;
+                long delta=SystemClock.elapsedRealtime()-chosen.sampled;
+                if(delta<0||delta>1000)return;
+                seek=chosen.offset+(int)delta;
+            }else if(!PhonePolicy.close(safe,leaving,playing(),shown,active,arrows.size())){
                 if(safe)unavailable("navigation");
                 return;
             }
             AccessibilityNodeInfo arrow=arrows.get(0);
-            leaving=true;attempts=0;
+            disarm();leaving=true;attempts=0;
             hide();
             if(!arrow.performAction(AccessibilityNodeInfo.ACTION_CLICK)){unavailable("declined");return;}
-            phase="closing";
-            ui.postDelayed(open,220);
+            phase="closing";closing=SystemClock.elapsedRealtime();
+            ui.postDelayed(open,chosen==null?160:16);
         }catch(RuntimeException ignored){unavailable("blocked");}
     }
     private void openAfterClose(){
         if(!leaving)return;
         try{
-            if(!unlocked()||playing()){cancel();return;}
+            if(!unlocked()||(chosen==null&&playing())||(chosen!=null&&!JournalPlayback.available(App.self))){cancel();return;}
             AccessibilityNodeInfo next=getRootInActiveWindow();
             if(next==null||next.getPackageName()==null||next.getWindowId()==active||PKG.equals(next.getPackageName())){
-                if(++attempts<7){ui.postDelayed(open,100);return;}
+                if(++attempts<22){ui.postDelayed(open,attempts<6?16:45);return;}
                 unavailable("still-open");return;
             }
-            startActivity(new Intent(this,Player.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Intent intent;
+            if(chosen!=null){
+                if(!JournalPlayback.CONTACTS.contentEquals(next.getPackageName())){cancel();phase="wrong-return";return;}
+                if(chosen.file==null&&playing()){cancel();return;}
+                // FIX: let the native player release audio on a slow first launch. Recheck the window every time.
+                if(playing()&&JournalPolicy.awaitStop(closing,SystemClock.elapsedRealtime())){ui.postDelayed(open,40);return;}
+                if(playing()){unavailable("still-playing");return;}
+                intent=chosen.file==null?Player.journalList(this):Player.fromJournal(this,chosen.file,chosen.hash,seek);
+                chosen=null;
+            }else intent=new Intent(this,Player.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // FIX: suppress only this transition. Never change device-wide animation settings.
+            intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(intent,android.app.ActivityOptions.makeCustomAnimation(this,0,0).toBundle());
             phase="opened";leaving=false;
         }catch(RuntimeException ignored){unavailable("open-failed");}
     }
@@ -144,6 +219,10 @@ public final class RecorderButton extends AccessibilityService {
             if(button==null&&SystemClock.uptimeMillis()<expires)ui.postDelayed(check,350);
             else hide();
             return;
+        }
+        // FIX: keep the manual shortcut out of view during a pending automatic transition.
+        if(observed==window&&JournalPlayback.list(this)&&validJournal()){
+            ui.postDelayed(check,120);return;
         }
         if(button==null){
             try{
@@ -171,10 +250,10 @@ public final class RecorderButton extends AccessibilityService {
         ui.removeCallbacks(check);
         if(button!=null)try{getSystemService(WindowManager.class).removeViewImmediate(button);}
             catch(RuntimeException ignored){}
-        button=null;window=-1;shown=-1;
+        button=null;shown=-1;
     }
-    private void cancel(){leaving=false;ui.removeCallbacks(open);hide();}
+    private void cancel(){disarm();chosen=null;leaving=false;window=-1;ui.removeCallbacks(open);hide();}
     @Override public void onInterrupt(){cancel();}
-    @Override public boolean onUnbind(Intent intent){cancel();return super.onUnbind(intent);}
-    @Override public void onDestroy(){cancel();super.onDestroy();}
+    @Override public boolean onUnbind(Intent intent){connected=false;cancel();return super.onUnbind(intent);}
+    @Override public void onDestroy(){connected=false;cancel();io.shutdownNow();super.onDestroy();}
 }

@@ -135,6 +135,58 @@ public final class Player extends Activity {
     private Button pick,forget;
     private boolean playing,playWhenReady;
     private boolean latest;
+    // FIX: pass no number, name, URI or media data via intents. Consume once in this process.
+    private static final class JournalEntry {
+        final long id,until;
+        final String file,hash;
+        final int offset;
+        JournalEntry(String name,String hash,int offset){
+            this.id=android.os.SystemClock.elapsedRealtimeNanos();
+            this.until=android.os.SystemClock.elapsedRealtime()+8000;
+            this.file=name;this.hash=hash;this.offset=offset;
+        }
+    }
+    private static JournalEntry pending;
+    private JournalEntry journal;
+    // FIX: a dedicated task returns directly to Calls without reopening a previous Pura screen.
+    static Intent journalList(Context c){
+        return new Intent(c,Player.class).putExtra("journalId",-1L)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK|Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+    }
+    static Intent fromJournal(Context c,String name,String hash,int offset){
+        if(!App.CATALOG||Tracks.parse(name)==null||hash==null||offset<0)throw new IllegalArgumentException();
+        JournalEntry e=new JournalEntry(name,hash,offset);
+        pending=e;
+        new Handler(Looper.getMainLooper()).postDelayed(()->{if(pending==e)pending=null;},8000);
+        return journalList(c).putExtra("journalId",e.id);
+    }
+    private void takeJournal(){
+        JournalEntry e=pending;
+        if(e==null||getIntent().getLongExtra("journalId",-1)!=e.id)return;
+        pending=null;
+        if(android.os.SystemClock.elapsedRealtime()<=e.until)journal=e;
+    }
+    // FIX: cold start can finish preparing before Android gives the new window focus.
+    private JournalEntry waitingForFocus;
+    private void continueOnce(){
+        JournalEntry e=waitingForFocus;
+        if(e==null||!hasWindowFocus())return;
+        waitingForFocus=null;
+        if(ready&&JournalPolicy.resume(position,duration,allowContinuation(e),audio.isMusicActive()))toggle();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)continueOnce();
+    }
+    @Override public void onUserInteraction(){
+        waitingForFocus=null;journal=null;
+        super.onUserInteraction();
+    }
+    private boolean allowContinuation(JournalEntry e){
+        return foreground&&!isFinishing()&&android.os.SystemClock.elapsedRealtime()<=e.until&&hasWindowFocus()
+            &&getSystemService(PowerManager.class).isInteractive()
+            &&!getSystemService(KeyguardManager.class).isKeyguardLocked()&&!inCall();
+    }
     private String callerFilter="";
     private TextView resetCaller;
     private SeekBar bar;
@@ -389,10 +441,16 @@ public final class Player extends Activity {
         tools.setVisibility(View.GONE);
         bottom=box(true);root.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         pick=action(bottom,"Выбрать CallRecord",true,v->choose());
-        forget=action(bottom,"Доступ",false,v->access());
+        // FIX: the current app has one permission entry under Settings. Keep the legacy player usable.
+        if(!App.CATALOG)forget=action(bottom,"Доступ",false,v->access());
         // FIX: settings opens the same permission chooser without changing grants or playing sound.
         if(b==null&&App.CATALOG&&getIntent().getBooleanExtra("manageAccess",false))
-            forget.post(()->{if(!isFinishing()&&!isDestroyed()){if(folder==null)choose();else access();}});
+            root.post(()->{if(!isFinishing()&&!isDestroyed()){if(folder==null)choose();else access();}});
+        if(App.CATALOG&&b==null)takeJournal();
+        if(getIntent().hasExtra("journalId")&&Build.VERSION.SDK_INT>=34){
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN,0,0);
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE,0,0);
+        }
         latest=b==null?getIntent().getBooleanExtra("latest",false):b.getBoolean("latest");
         if(b!=null){current=b.getParcelable("track",Uri.class);position=b.getInt("offset");}
     }
@@ -495,6 +553,19 @@ public final class Player extends Activity {
         catch(RuntimeException e){App.self.notice("Проверь доступ к папке в настройках");}
         closeTrack();load();
     }
+    // FIX: check only the requested, indexed original before scanning other recordings.
+    private Row firstJournalRow(Uri tree,JournalEntry first){
+        if(first==null||!CatalogStore.indexedOriginal(this,first.file,first.hash))return null;
+        Uri uri=CatalogStore.uri(tree,first.file);
+        try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"r")){
+            if(fd==null||fd.getStatSize()<=0)return null;
+            String hash=CatalogStore.fingerprint(this,uri,fd.getStatSize());
+            if(!JournalPolicy.match(first.file,first.file,first.file,first.hash,hash))return null;
+            Row row=new Row(tree,first.file,first.file,hash);
+            row.line=CatalogStore.line(this,row.original,hash);
+            return row;
+        }catch(IOException|RuntimeException unavailable){return null;}
+    }
     private void load(){
         clearNames();clearDirections();
         final int g=++generation;
@@ -502,17 +573,27 @@ public final class Player extends Activity {
         release();
         folder=saved();
         pick.setVisibility(folder==null?View.VISIBLE:View.GONE);
-        forget.setVisibility(folder!=null?View.VISIBLE:View.GONE);
+        if(forget!=null)forget.setVisibility(folder!=null?View.VISIBLE:View.GONE);
         panel.setVisibility(View.GONE);
         all.clear();rows.clear();marked.clear();selection();
         search.setVisibility(folder==null?View.GONE:View.VISIBLE);
         if(folder==null){
-            current=null;position=0;
+            current=null;position=0;journal=null;
             message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте."+(App.CATALOG?" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка появится при первой попытке записи через службу.":""));return;
         }
         message.setText("Читаю список…");
         final Uri tree=folder;
+        final JournalEntry first=journal;
         io.execute(()->{
+            Row early=firstJournalRow(tree,first);
+            if(early!=null)ui.post(()->{
+                if(g!=generation||journal!=first||!foreground||!marked.isEmpty())return;
+                journal=null;
+                all.add(early);filter();
+                if(!rows.contains(early))return;
+                message.setText("Загружаю остальные записи…");
+                select(early,first.offset,false,first);
+            });
             ArrayList<Row> found=new ArrayList<>();
             Map<String,String> files=new HashMap<>();
             int unreadable=0;
@@ -532,17 +613,23 @@ public final class Player extends Activity {
                         files.put(name,CatalogStore.fingerprint(this,uri,c.getLong(2)));
                     }catch(IOException|RuntimeException e){unreadable++;}
                     int n=files.size()+unreadable;
-                    if(n%20==0)ui.post(()->{if(g==generation)message.setText("Проверяю файлы · "+n);});
+                    if(early==null&&n%20==0)ui.post(()->{if(g==generation)message.setText("Проверяю файлы · "+n);});
                 }
-            }catch(Exception e){ui.post(()->{if(g==generation){message.setText("Папка недоступна. Выбери её ещё раз.");pick.setVisibility(View.VISIBLE);}});return;}
+            }catch(Exception e){ui.post(()->{if(g==generation){if(early!=null){closeTrack();all.clear();rows.clear();marked.clear();selection();}message.setText("Папка недоступна. Выбери её ещё раз.");pick.setVisibility(View.VISIBLE);bottom.setVisibility(View.VISIBLE);}});return;}
             if(g!=generation)return;
             String hint="";
             if(App.CATALOG){
                 Catalog.Match match=CatalogStore.reconcile(this,files);
-                for(Map.Entry<String,String> entry:match.byFile.entrySet())
-                    found.add(new Row(tree,entry.getValue(),entry.getKey(),files.get(entry.getKey())));
-                // FIX: read SIM metadata off the UI thread after resolving renamed recordings.
-                for(Row r:found)r.line=CatalogStore.line(this,r.original,r.hash);
+                for(Map.Entry<String,String> entry:match.byFile.entrySet()){
+                    String file=entry.getKey(),original=entry.getValue(),hash=files.get(file);
+                    if(early!=null&&JournalPolicy.match(early.file,original,file,early.hash,hash)){
+                        found.add(early);
+                    }else{
+                        Row row=new Row(tree,original,file,hash);
+                        row.line=CatalogStore.line(this,original,hash);
+                        found.add(row);
+                    }
+                }
                 if(match.restored>0)hint+="   ·   Связано по содержимому "+match.restored;
                 if(match.missing>0)hint+="   ·   Не найдено "+match.missing;
                 if(match.conflicts>0)hint+="   ·   Неоднозначных "+match.conflicts;
@@ -552,10 +639,32 @@ public final class Player extends Activity {
             Collections.sort(found,(a,b)->a.track.compareTo(b.track));
             ui.post(()->{
                 if(g!=generation)return;
-                catalogHint=summary;all.addAll(found);filter();refreshNames();refreshDirections();
+                // FIX: keep the playing row and its controls when the full list arrives.
+                if(early!=null&&!found.contains(early)){
+                    if(early.uri.equals(current))closeTrack();
+                    if(marked.remove(early))selection();
+                }
+                catalogHint=summary;all.clear();all.addAll(found);filter();refreshNames();refreshDirections();
+                if(!marked.isEmpty())selection();
+                if(journal!=null){
+                    JournalEntry target=journal;
+                    journal=null;
+                    for(Row r:rows)if(JournalPolicy.match(target.file,r.original,r.file,target.hash,r.hash)){
+                        if(foreground&&marked.isEmpty()){
+                            select(r,target.offset,false,target);
+                        }
+                        return;
+                    }
+                    App.self.notice("Запись изменилась или недоступна");
+                    return;
+                }
                 if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
                 if(current!=null){
-                    for(Row r:rows)if(r.uri.equals(current)){select(r,position);return;}
+                    for(Row r:rows)if(r.uri.equals(current)){
+                        if(media==null)select(r,position);
+                        else if(r==early)list.setSelectionFromTop(rows.indexOf(r),0);
+                        return;
+                    }
                     closeTrack();
                 }
             });
@@ -594,7 +703,8 @@ public final class Player extends Activity {
         bar.setEnabled(on);
     }
     private void select(Row r,int offset){select(r,offset,false);}
-    private void select(Row r,int offset,boolean fromControl){
+    private void select(Row r,int offset,boolean fromControl){select(r,offset,fromControl,null);}
+    private void select(Row r,int offset,boolean fromControl,JournalEntry target){
         release();current=r.uri;position=offset;playWhenReady=fromControl;
         info.setVisibility(View.VISIBLE);
         info.setText("Открываю…");panel.setVisibility(View.VISIBLE);
@@ -617,7 +727,13 @@ public final class Player extends Activity {
                     info.setVisibility(View.GONE);
                     total.setText(Logic.clock(duration/1000));
                     if(offset>0&&offset<duration)jump(offset);else display(0);
-                    if(playWhenReady){playWhenReady=false;playing(false);toggle();}
+                    if(target!=null){
+                        // FIX: never automatically overlap Huawei, replay a completed track or resume in background.
+                        playing(false);
+                        if(offset<duration){
+                            waitingForFocus=target;continueOnce();
+                        }
+                    }else if(playWhenReady){playWhenReady=false;playing(false);toggle();}
                 }catch(RuntimeException e){failure();}
             });
             mp.setOnCompletionListener(p->{
@@ -649,7 +765,7 @@ public final class Player extends Activity {
         if(focus!=null){AudioFocusRequest old=focus;focus=null;audio.abandonAudioFocusRequest(old);}
     }
     private void pause(){
-        playWhenReady=false;
+        waitingForFocus=null;playWhenReady=false;
         ui.removeCallbacks(tick);
         try{
             if(ready&&media.isPlaying()){media.pause();display(media.getCurrentPosition());}
@@ -658,7 +774,7 @@ public final class Player extends Activity {
         dropFocus();
     }
     private void release(){
-        ui.removeCallbacks(tick);dropFocus();
+        waitingForFocus=null;ui.removeCallbacks(tick);dropFocus();
         ready=false;drag=false;ended=false;
         if(media!=null){MediaPlayer old=media;media=null;old.release();}
         playWhenReady=false;playing(false);
@@ -745,7 +861,8 @@ public final class Player extends Activity {
         if(App.CATALOG&&!active)roundAction(exit,"previous");
         else{exit.setCompoundDrawables(null,null,null,null);exit.setText(active?"×":"‹");}
         exit.setContentDescription(active?"Отмена":"Назад");
-        tools.setVisibility(active?View.VISIBLE:View.GONE);bottom.setVisibility(active?View.GONE:View.VISIBLE);
+        tools.setVisibility(active?View.VISIBLE:View.GONE);
+        bottom.setVisibility(active||(App.CATALOG&&pick.getVisibility()!=View.VISIBLE)?View.GONE:View.VISIBLE);
         rename.setEnabled(n==1);rename.setAlpha(n==1?1f:.38f);
         allButton.setText(n>0&&n==rows.size()?"Снять все":"Выбрать все");
         adapter.notifyDataSetChanged();
@@ -759,7 +876,9 @@ public final class Player extends Activity {
         selection();
     }
     @Override public void onBackPressed(){
-        if(!marked.isEmpty()){marked.clear();selection();}else super.onBackPressed();
+        if(!marked.isEmpty()){marked.clear();selection();}
+        else if(getIntent().hasExtra("journalId")&&isTaskRoot())finishAndRemoveTask();
+        else super.onBackPressed();
     }
     private void rename(){
         if(marked.size()!=1)return;
@@ -892,7 +1011,7 @@ public final class Player extends Activity {
         if(!java.util.Objects.equals(saved(),folder))load();
         else{refreshNames();refreshDirections();}
     }
-    @Override protected void onPause(){foreground=false;pause();super.onPause();}
+    @Override protected void onPause(){journal=null;foreground=false;pause();super.onPause();}
     @Override protected void onStop(){
         clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
     }
