@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Path "$d\out" | Out-Null
 python single\wifi_deps.py $d
 Assert-SingleStep 'pinned Wi-Fi dependencies'
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
-$java+=@('UiText','PhonePolicy','PhoneBridge','CallGuard','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','Conference','AudioTools','ClipPolicy','RecordingView','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
+$java+=@('UiText','PhonePolicy','HuaweiStatus','PhoneBridge','CallGuard','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','Conference','AudioTools','ClipPolicy','RecordingView','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
 javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\UiTextTest.java single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
@@ -69,7 +69,7 @@ python single\wifi_deps.py $d package
 Assert-SingleStep 'APK and notices'
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.1.1-2110.apk'
+$apk='work\Pura-2.1.1-2111.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -78,7 +78,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.1.1-2110-unsigned.apk'
+    $apk='work\Pura-2.1.1-2111-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

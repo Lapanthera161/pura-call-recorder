@@ -55,8 +55,12 @@ with tempfile.TemporaryDirectory() as d:
             &&journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.RECORDED_MS&&x.duration==13500);
     }"""
     (w/'App.java').write_text(code[:start]+probe+code[end:],encoding='utf-8')
-    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
-    java+=[src.parent/'src'/f'{c}.java' for c in ('UiText','Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
+    # // TEST: synthetic Huawei only in this test APK. The fake Binder has no access to the settings provider.
+    sync=(src/'src'/'HuaweiSync.java').read_text(encoding='utf-8')
+    (w/'HuaweiSync.java').write_text(sync.replace('Build.MANUFACTURER','"HUAWEI"'),encoding='utf-8')
+    java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal')]
+    java+=[w/'HuaweiSync.java']
+    java+=[src.parent/'src'/f'{c}.java' for c in ('UiText','Tracks','Logic','PhonePolicy','HuaweiStatus','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
     # // TEST: synthetic call/lookup harness has no network or system settings access.
     (w/'WifiRecovery.java').write_text('package local.pura; final class WifiRecovery {static void recoverPending(App a){} static void disable(App a){} static void schedule(App a,int n){}}')
     (w/'JournalPlayback.java').write_text('package local.pura; final class JournalPlayback {static long[] conferenceWindows(){return new long[0];}}')
@@ -76,6 +80,7 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
+                print('PASS: offline, busy, failure, restored Huawei summary, external edit, locale and read-only report')
                 print('PASS: independent worker, 9.1s late timer first, binder latency, manual stop, duration report')
                 print('PASS: original 8, +7 and hidden caller retained, contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall, continued recording, delay report, manual stop and hangup while blocked, 8 s deadline, separate control delay')
                 break

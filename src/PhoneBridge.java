@@ -55,7 +55,7 @@ final class PhoneBridge {
         android.os.Binder token=new android.os.Binder();
         Object holder=api.getMethod("getContentProviderExternal",String.class,int.class,IBinder.class,String.class)
             .invoke(am,"settings",0,token,"PuraSummary");
-        if(holder==null)return null;
+        if(holder==null)throw new IllegalStateException();
         try{
             Object provider=holder.getClass().getField("provider").get(holder);
             AttributionSource source=new AttributionSource.Builder(android.os.Process.myUid())
@@ -65,20 +65,17 @@ final class PhoneBridge {
             Bundle result=(Bundle)Class.forName("android.content.IContentProvider")
                 .getMethod("call",AttributionSource.class,String.class,String.class,String.class,Bundle.class)
                 .invoke(provider,source,"settings",value==null?"GET_secure":"PUT_secure",FLAG,input);
-            return result==null?null:result.getString("value");
+            // FIX: PUT may return an empty response. Only the subsequent GET verifies it.
+            if(value!=null)return null;
+            if(result==null)throw new IllegalStateException();
+            return result.getString("value");
         }finally{
             api.getMethod("removeContentProviderExternal",String.class,IBinder.class).invoke(am,"settings",token);
         }
     }
-    // Return the previous bit on success, -2 for outside edits, -1 if unsupported.
-    static int update(Context c,int expected,int desired){
-        if(!"HUAWEI".equalsIgnoreCase(Build.MANUFACTURER)||!PhonePolicy.bit(desired))return -1;
-        try{
-            int before=Integer.parseInt(access(null));
-            if(!PhonePolicy.bit(before))return -1;
-            if(!PhonePolicy.updateAllowed(before,expected,desired))return -2;
-            if(before!=desired)access(Integer.toString(desired));
-            return Integer.parseInt(access(null))==desired?before:-1;
-        }catch(Exception|LinkageError denied){return -1;}
+    // FIX: return only an allowlisted result and the two observed bits.
+    static HuaweiStatus update(int expected,int desired){
+        if(!"HUAWEI".equalsIgnoreCase(Build.MANUFACTURER))return HuaweiStatus.failure(HuaweiStatus.Result.UNSUPPORTED);
+        return HuaweiStatus.update(PhoneBridge::access,expected,desired);
     }
 }

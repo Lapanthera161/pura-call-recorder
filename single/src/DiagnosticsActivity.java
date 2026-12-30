@@ -12,7 +12,7 @@ import java.util.List;
 public final class DiagnosticsActivity extends Activity {
     private PuraStyle s;
     private App app;
-    private TextView state,hint,launch,power,clear;
+    private TextView state,hint,launch,power,clear,sync;
     private LinearLayout history;
     private int revision=-1;
 
@@ -41,6 +41,9 @@ public final class DiagnosticsActivity extends Activity {
         power=s.text(card,"",14,s.c.sub);
         s.pill(body,UiText.t("Скопировать отчёт"),v->copy());
         s.note(body,UiText.t("Отчёт для поддержки содержит настройки, ограничения фона и события. Без номеров, имён, звука, адресов сети и кодов."));
+        // FIX: provide the same snapshot on screen and in the manual support report.
+        sync=s.text(body,"",15,s.c.ink);
+        sync.setPadding(s.dp(15),s.dp(8),s.dp(15),s.dp(8));
         LinearLayout title=s.box(true);title.setPadding(s.dp(15),s.dp(6),0,0);body.addView(title);
         TextView heading=s.text(title,UiText.t("События"),17,s.c.ink);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -52,7 +55,7 @@ public final class DiagnosticsActivity extends Activity {
         clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(UiText.t("Очистить журнал событий?"))
             .setMessage(UiText.t("Записи разговоров и настройки сохранятся."))
             .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Очистить"),(d,w)->{
-                app.journal.clear();update();
+                app.summary.clearReport();app.journal.clear();update();
             }).show());
         history=s.card(body);
         s.note(body,UiText.t("Здесь хранятся последние ")+Diagnostics.LIMIT+UiText.t(" событий по часам телефона. Долгая пауза между запросами сама по себе не доказывает, что EMUI приостановила Pura. Питание по USB не подтверждает связь с компьютером."));
@@ -68,11 +71,14 @@ public final class DiagnosticsActivity extends Activity {
         launch.setText(method);
         launch.setVisibility(method.isEmpty()?View.GONE:View.VISIBLE);
         power.setText(app.journal.powerText());
+        String snapshot=app.summary.report();
+        sync.setVisibility(snapshot.isEmpty()?View.GONE:View.VISIBLE);
+        if(!snapshot.contentEquals(sync.getText()))sync.setText(snapshot);
         int current=app.journal.revision();
         if(revision==current)return;
         revision=current;
         List<Diagnostics.Entry> events=app.journal.events();
-        clear.setVisibility(events.isEmpty()?View.GONE:View.VISIBLE);
+        clear.setVisibility(events.isEmpty()&&snapshot.isEmpty()?View.GONE:View.VISIBLE);
         history.removeAllViews();
         if(events.isEmpty())s.text(history,UiText.t("Событий пока нет"),16,s.c.sub).setPadding(0,s.dp(18),0,s.dp(18));
         for(Diagnostics.Entry entry:events){
@@ -90,7 +96,10 @@ public final class DiagnosticsActivity extends Activity {
         collecting=true;
         new Thread(()->{
             String check;
-            try{check=SetupReport.report(app);}catch(RuntimeException e){check=UiText.t("Часть проверок недоступна");}
+            try{check=SetupReport.report(app);}catch(RuntimeException e){
+                // FIX: an unavailable power or Wi-Fi check must not hide the sync result.
+                check=UiText.t("Часть проверок недоступна")+"\n"+app.summary.report();
+            }
             String snapshot=check;
             runOnUiThread(()->{
                 collecting=false;

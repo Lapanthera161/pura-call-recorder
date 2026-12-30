@@ -19,7 +19,7 @@ root = Path(__file__).resolve().parents[2]
 jar = sdk/"platforms/android-35/android.jar"
 with tempfile.TemporaryDirectory() as folder:
     w=Path(folder)
-    sources=[root/"src"/(n+".java") for n in ("PhoneBridge","PhonePolicy","Logic","CallGuard")]
+    sources=[root/"src"/(n+".java") for n in ("PhoneBridge","PhonePolicy","HuaweiStatus","Logic","CallGuard")]
     sp.run(["javac","--release","11","-encoding","UTF-8","-cp",jar,"-d",w,*sources,
         Path(__file__).with_name("GuardProbeTest.java")],check=True)
     dex=w/"guard.jar"

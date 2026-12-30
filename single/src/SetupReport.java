@@ -71,6 +71,9 @@ final class SetupReport {
         String values=flags(a)+" key="+state(LocalClient.keyState());
         StringBuilder text=new StringBuilder("Android API "+Build.VERSION.SDK_INT+" · "+a.mode().label());
         text.append('\n').append(UiText.t("1 — да, 0 — нет, ? — нет данных"));
+        // FIX: include the last attempt even if enabling sync failed.
+        String sync=a.summary.report();
+        if(!sync.isEmpty())text.append('\n').append(sync);
         int[] counts={4,4,4,2,3,3,4,6};int group=0;
         for(String row:new String[]{
             UiText.t("Подключение, связь, запись, автозапись на паузе"),

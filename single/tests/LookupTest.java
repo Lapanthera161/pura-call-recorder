@@ -17,12 +17,54 @@ public final class LookupTest extends Activity {
             throw new IllegalStateException("Test emulator only");
         new Thread(this::test).start();
     }
+    // TEST: an attempted opt-in must remain diagnosable across app restarts, even on failure.
+    private static void sync(App app){
+        HuaweiSync sync=app.summary;
+        UiText.language("ru");
+        if(sync.change(true)||!sync.report().contains("[OFFLINE]"))throw new AssertionError("offline");
+        app.testCall=true;
+        if(sync.change(true)||!sync.report().contains("[IN_CALL]"))throw new AssertionError("busy");
+        app.testCall=false;
+        class Fake extends Binder {
+            int calls,expected,desired;
+            String result="WRITE_DENIED";
+            int before=1,after=-1;
+            @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
+                if(what!=4)throw new AssertionError("unexpected command");
+                in.enforceInterface("local.pura.v3");
+                expected=in.readInt();desired=in.readInt();calls++;
+                out.writeNoException();out.writeString(result);out.writeInt(before);out.writeInt(after);
+                return true;
+            }
+        }
+        Fake worker=new Fake();app.engine=worker;
+        if(sync.change(true)||sync.opted())throw new AssertionError("failed opt-in");
+        sync=new HuaweiSync(app);
+        String ru=sync.report();
+        if(!ru.contains("[WRITE_DENIED]")||!ru.contains("Ожидалось 0")||!ru.contains("До попытки 1")
+            ||!ru.contains("Синхронизация выключена"))throw new AssertionError("snapshot "+ru);
+        UiText.language("en");
+        if(!sync.report().contains("Write access denied")||worker.calls!=1)throw new AssertionError("read-only");
+        worker.result="UPDATED";worker.after=0;
+        if(!sync.change(true)||!sync.opted()||worker.expected!=-1||worker.desired!=0)throw new AssertionError("enable");
+        sync.clearReport();
+        if(!sync.opted()||!sync.report().contains("No attempts yet"))throw new AssertionError("clear");
+        worker.before=0;worker.after=1;
+        if(!sync.change(false)||sync.opted()||worker.expected!=0||worker.desired!=1
+            ||!sync.report().contains("Restore original value"))throw new AssertionError("restore");
+        worker.before=1;worker.after=0;
+        if(!sync.change(true))throw new AssertionError("re-enable");
+        worker.result="EXTERNAL";worker.after=-1;
+        if(sync.change(false)||sync.opted()||!sync.report().contains("[EXTERNAL]"))throw new AssertionError("external");
+        sync.clearReport();UiText.language("ru");
+    }
     void test(){
         ContentResolver cr=getContentResolver();
         Uri row=null;
         try{
             App app=App.self;
             app.allow(true);
+            sync(app);
             app.engine=new Binder();
             if(!app.save(RecordingRules.Mode.OUTSIDE,Collections.emptyMap()))throw new AssertionError("mode");
             app.attached=true;

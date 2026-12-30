@@ -75,7 +75,7 @@ public final class RecordingSettings extends Activity {
             sync.setTextSize(16);sync.setTextColor(s.c.ink);sync.setSwitchPadding(dp(12));
             sync.setMinHeight(dp(54));sync.setSaveEnabled(false);
             sync.setOnClickListener(v->toggleSync());extra.addView(sync,-1,-2);
-            s.note(body,UiText.t("Отдельный переключатель меняет подпись «Включено» или «Выключено» сразу для сохранённого режима. Готовность службы смотри в Pura."));
+            s.note(body,UiText.t("Переключатель обновляет статус автозаписи в «Вызовах» для сохранённого режима. Готовность службы смотри в Pura."));
         }
         apply=s.pill(root,UiText.t("Сохранить"),v->save());
     }
@@ -88,11 +88,10 @@ public final class RecordingSettings extends Activity {
     private void toggleSync(){
         boolean before=app.summary.opted();
         sync.setChecked(before);
-        if(!app.permission()||app.attached||app.busy||app.call()){
-            app.notice(UiText.t("Нужна запущенная служба и завершённый звонок"));return;
-        }
         if(before){app.summary.change(false);sync.setChecked(app.summary.opted());return;}
-        new AlertDialog.Builder(this).setTitle(UiText.t("Обновлять подпись в «Вызовах»?"))
+        // FIX: explain a blocked attempt before asking for consent. Recheck on confirmation.
+        if(!app.summary.ready(true))return;
+        new AlertDialog.Builder(this).setTitle(UiText.t("Обновлять статус автозаписи в «Вызовах»?"))
             .setMessage(UiText.t("Pura будет менять системную настройку автозаписи Huawei для сохранённого режима. Это может ограничить перевод во время звонка. Сам режим записи не изменится.\n\nВыключи синхронизацию до удаления Pura, чтобы вернуть исходное значение."))
             .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Включить"),(d,w)->{
                 app.summary.change(true);sync.setChecked(app.summary.opted());
@@ -192,10 +191,7 @@ public final class RecordingSettings extends Activity {
     }
     private void commit(){
         if(!app.save(draft,list)){app.notice(UiText.t("Проверь настройки после завершения звонка."));return;}
-        if(app.summary.opted()){
-            if(!app.permission()){app.notice(UiText.t("Режим сохранён. Для обновления подписи запусти Pura Start."));finish();return;}
-            if(!app.summary.change(true)){finish();return;}
-        }
+        if(app.summary.opted()&&!app.summary.change(true)){finish();return;}
         app.notice(UiText.t("Сохранено · ")+app.mode().label());finish();
     }
 }

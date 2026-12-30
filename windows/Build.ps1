@@ -34,7 +34,7 @@ if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
 # FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
 $readme=@'
-Pura Start 2.1.0 · 2103 · Windows x64, .NET Framework 4.8
+Pura Start 2.1.1 · 2111 · Windows x64, .NET Framework 4.8
 
 Русский
 По умолчанию действует язык системы. На компьютере нажми глобус вверху справа.
@@ -54,13 +54,13 @@ Pura Start 2.1.0 · 2103 · Windows x64, .NET Framework 4.8
    Если активен сетевой режим RNDIS, отключи связь с PC Manager, USB-модем и трансляцию экрана.
 5. Запусти PuraStart.exe. Дождись «Готово к записи», отключи кабель и через 30 секунд
    проверь «Служба на связи» в Pura → четыре точки → Диагностика.
-   В Pura 2.1.0 виден способ запуска. Основной — setsid, резервный — nohup.
+   В Pura 2.1.1 виден способ запуска. Основной — setsid, резервный — nohup.
    Подключение кабеля само по себе не меняет способ запуска уже работающей службы.
 
 При сбое нажми «Скопировать отчёт» в Pura Start. На телефоне та же кнопка находится
 в разделе «Диагностика». В отчётах нет кодов, номеров или аудио. Отправки нет.
 
-Необязательно, только для Pura 2.1.0. Чтобы восстанавливать службу после загрузки без ПК,
+Необязательно, только для Pura 2.1.1. Чтобы восстанавливать службу после загрузки без ПК,
 нажми «Настроить Wi-Fi» в своей защищённой сети. Проверь адрес точки по роутеру.
 Потребуется право менять системные настройки, а после сопряжения приложение сможет
 выполнять действия с правами ADB. Доверие Android к точке и ключу сохраняется отдельно.
@@ -88,13 +88,13 @@ top right. On the phone, use Pura → four dots → Settings → Language. Choic
 4. Choose Charge only. Select CANCEL when Huawei PC Manager offers to connect.
    If RNDIS is active, disconnect PC Manager, USB tethering and screen sharing.
 5. Run PuraStart.exe. Wait for Ready to record. Unplug USB and after 30 seconds check
-   Pura → four dots → Diagnostics for Service connected. Pura 2.1.0 shows the original
+   Pura → four dots → Diagnostics for Service connected. Pura 2.1.1 shows the original
    launch method (setsid or the nohup fallback). Reconnecting USB does not change it.
 
 For support, select Copy report in Pura Start and in Diagnostics on your phone.
 Reports exclude pairing codes, phone numbers and audio. Nothing is sent automatically.
 
-Optional Wi-Fi auto-start requires the matching 2103 APK. On your secure home network,
+Optional Wi-Fi auto-start requires the matching 2111 APK. On your secure home network,
 select Set up Wi-Fi and check the access point address against your router. This grants
 system settings access and allows local ADB shell actions after pairing. Android stores
 trust for the network and key separately. Keep USB connected. Do not share the code.
@@ -114,7 +114,7 @@ $sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm 
 $names+='SHA256SUMS.txt'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip="$d\PuraStart-2.1.0-Windows-x64.zip"
+$zip="$d\PuraStart-2.1.1-Windows-x64.zip"
 $file=[IO.File]::Create($zip)
 try{
  $archive=[IO.Compression.ZipArchive]::new($file,[IO.Compression.ZipArchiveMode]::Create,$true,[Text.Encoding]::UTF8)

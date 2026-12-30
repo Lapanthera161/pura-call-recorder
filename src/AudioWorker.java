@@ -98,7 +98,10 @@ public final class AudioWorker extends Binder {
             if(!allowQuietStart||running||in.dataAvail()!=8)return false;
             int expected=in.readInt(),value=in.readInt();
             if(expected< -1||expected>1||!PhonePolicy.bit(value))return false;
-            out.writeNoException();out.writeInt(PhoneBridge.update(context,expected,value));
+            // FIX: versioned worker and app share a closed result set, never exception messages.
+            HuaweiStatus status=PhoneBridge.update(expected,value);
+            out.writeNoException();out.writeString(status.result.name());
+            out.writeInt(status.before);out.writeInt(status.after);
             return true;
         }
         long now=SystemClock.elapsedRealtime();

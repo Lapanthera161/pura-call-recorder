@@ -17,7 +17,7 @@ def adb(*args):
 def shell(cmd):return adb('shell',cmd).strip()
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert shell('getprop ro.boot.qemu')=='1' and shell('getprop ro.hardware')=='ranchu'
-assert 'versionCode=2110 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2111 ' in shell('dumpsys package '+pkg)
 shell('cmd locale set-app-locales '+pkg+' --locales ru')
 def view():
     for _ in range(4):
@@ -46,7 +46,7 @@ def restart():
     open_app()
     home()
 def snap(name):
-    file=Path('work/2110')/('setup-'+name+'.png')
+    file=Path('work/2111')/('setup-'+name+'.png')
     file.parent.mkdir(parents=True,exist_ok=True)
     file.write_bytes(subprocess.check_output(['adb','-s','emulator-5582','exec-out','screencap','-p']))
 # // TEST: a clean install must work with neither Sounds nor CallRecord pre-created.

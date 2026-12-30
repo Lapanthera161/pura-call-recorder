@@ -81,6 +81,14 @@ history=(p/'src/ServiceJournal.java').read_text(encoding="utf-8")
 assert 'powerAtLoss' in history and 'isPowerSaveMode' in history and 'isBackgroundRestricted' in history
 assert 'remove("powerAtLoss")' in history and 'sampleLoss(' in history
 report=(p/'src/SetupReport.java').read_text(encoding="utf-8")
+# // TEST: a failed first attempt must be visible even when sync remains off.
+sync=(p/'src/HuaweiSync.java').read_text(encoding='utf-8')
+screen=(p/'src/DiagnosticsActivity.java').read_text(encoding='utf-8')
+assert 'a.summary.report()' in report and 'app.summary.report()' in screen, 'Missing Huawei sync diagnostics'
+assert 'app.summary.clearReport()' in screen
+assert 'getMessage()' not in sync and 'Log.' not in sync
+assert 'обновить подпись Huawei' not in sync
+assert 'подпис' not in (p/'src/RecordingSettings.java').read_text(encoding='utf-8')
 for field in ('isPowerSaveMode','isBackgroundRestricted','isIgnoringBatteryOptimizations','allow_charging_adb','READ_CALL_LOG','READ_CONTACTS','RecorderButton.connected','WifiRecovery','getHistoricalProcessExitReasons'):
     assert field in report,field
 for unsafe in ('getSSID','getBSSID','getLine1Number','getSubscriberId','getDescription()','getMessage()','getSerial('):
@@ -146,7 +154,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2110' and m.get(a+'versionName')=='2.1.1'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2111' and m.get(a+'versionName')=='2.1.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -176,11 +184,12 @@ if len(sys.argv)>1:
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'PURA_START' in dex and b'usb-setsid' in dex and b'wifi-nohup' in dex
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
+    assert b'local/pura/HuaweiStatus;' in dex and b'VERIFY_DENIED' in dex and b'WRITE_DENIED' in dex
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x83e' in xml and '2.1.1' in xml
+    assert '0x83f' in xml and '2.1.1' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

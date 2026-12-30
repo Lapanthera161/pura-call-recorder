@@ -7,7 +7,7 @@ def adb(*args):return subprocess.check_output(['adb','-s','emulator-5582',*args]
 def shell(cmd):return adb('shell',cmd).decode('utf8','replace').strip()
 assert adb('emu','avd','name').splitlines()[0]==b'PuraSingle'
 assert shell('getprop ro.boot.qemu')=='1' and shell('getprop ro.hardware')=='ranchu'
-assert 'versionCode=2110 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2111 ' in shell('dumpsys package '+pkg)
 def locale(tag):assert shell('cmd locale get-app-locales '+pkg).endswith('['+tag+']')
 def find(label,tap=False):
     for _ in range(4):
@@ -23,7 +23,7 @@ def find(label,tap=False):
                 return
     raise AssertionError((label,[n.get('text') for n in nodes if n.get('text')][:15]))
 def snap(name):
-    target=Path('work/2110')/(name+'.png')
+    target=Path('work/2111')/(name+'.png')
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_bytes(adb('exec-out','screencap','-p'))
 def tap(label):find(label,True)
