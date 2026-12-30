@@ -5,6 +5,13 @@ package local.pura;
 public final class UiText {
     private static volatile boolean english;
     static void language(String code){english=!"ru".equalsIgnoreCase(code);}
+    // FIX: resolve the guide at display time, including manual language changes.
+    static String guideTitle(String version){
+        return english?version+" guide · PDF":"Инструкция "+version+" · PDF";
+    }
+    static String guidePath(String version){
+        return "/releases/download/v"+version+"/Pura-"+version+"-Setup-"+(english?"EN":"RU")+".pdf";
+    }
     public static String t(String key){
         if(!english||key==null)return key;
         switch(key){
@@ -42,7 +49,6 @@ public final class UiText {
             case "Идею подсказала штатная запись разговоров на телефонах Honor и Huawei до Android 12 включительно и на планшете Huawei MatePad Mini с HarmonyOS 7.": return "Inspired by built-in call recording on Honor and Huawei phones through Android 12 and on the Huawei MatePad Mini running HarmonyOS 7.";
             case "Разработчик": return "Developer";
             case "Проект на GitHub": return "Project on GitHub";
-            case "Инструкция 1.9.0 · PDF": return "1.9.0 guide · PDF (Russian)";
             case "Не удалось открыть ссылку. Проверь браузер.": return "Couldn’t open the link. Check your browser.";
             case "Способ запуска неизвестен": return "Unknown launch method";
             case "Нет связи со службой. Открой Pura → Диагностика": return "Recording service unavailable. Open Pura → Diagnostics";

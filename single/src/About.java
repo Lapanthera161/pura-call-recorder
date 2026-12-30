@@ -35,7 +35,8 @@ public final class About extends Activity {
         s.text(author,UiText.t("Разработчик"),17,s.c.ink).setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         s.text(author,"La_panthera",15,s.c.sub).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         link(links,UiText.t("Проект на GitHub"),REPO);
-        link(links,UiText.t("Инструкция 1.9.0 · PDF"),REPO+"/releases/download/v1.9.0/Pura-1.9.0-Setup-RU.pdf");
+        // FIX: use the installed version and the same locale as this screen.
+        link(links,UiText.guideTitle(Session.NAME),REPO+UiText.guidePath(Session.NAME));
     }
     private void link(LinearLayout card,String name,String url){
         s.divider(card,0);
