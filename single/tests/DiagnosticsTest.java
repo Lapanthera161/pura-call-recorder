@@ -5,6 +5,21 @@ import static local.pura.Diagnostics.Event.*;
 public final class DiagnosticsTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        // TEST: a late report must tell a successful takeover from a failed SIM check.
+        Diagnostics control=new Diagnostics("");
+        for(String code:new String[]{"guard-kept","guard-idle","guard-audio","guard-switch","guard-multiple",
+                "guard-indicator","guard-denied","guard-error","guard-stale","guard-unbound","guard-client","guard-dialer",
+                "worker-wait","device-sleep","recorded-ms"}){
+            Diagnostics.Event reason=Diagnostics.problem(code);
+            expect(reason!=OTHER);
+            control.add(10000,reason,1213315);
+            expect(control.last()==reason);
+        }
+        String history=new Diagnostics(control.encode()).report();
+        expect(history.contains("1213315 мс")&&history.contains("20:13"));
+        expect(!Diagnostics.problem("guard-kept").problem&&Diagnostics.problem("guard-stale").problem);
+        control.add(8000,GUARD_AUDIO,2300);
+        expect(new Diagnostics(control.encode()).newest().get(control.size()-1).time==8000);
         // TEST: a USB cable may power a Wi-Fi session. Never infer the launcher from power.
         Diagnostics launchLog=new Diagnostics("");
         for(String route:new String[]{"usb","wifi"})for(String runner:new String[]{"setsid","nohup"}){

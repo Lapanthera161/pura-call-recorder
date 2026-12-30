@@ -13,7 +13,7 @@ for mode in ('yes','no'):
     actions=[n.get('text') for n in view() if n.get('text')]
     assert actions==['Настройки','Диагностика','Обновления','Отключить службу','О приложении'],actions
     click('О приложении')
-    expect('2.1.0','2100','Honor и Huawei','Android 12 включительно','MatePad Mini','HarmonyOS 7','La_panthera','GitHub','PDF')
+    expect('2.1.0','2101','Honor и Huawei','Android 12 включительно','MatePad Mini','HarmonyOS 7','La_panthera','GitHub','PDF')
     shell('input keyevent BACK')
     expect('Pura Запись')
 print('PASS: both themes, menu order, version, private About and intent isolation')

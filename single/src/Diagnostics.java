@@ -39,7 +39,22 @@ final class Diagnostics {
         TIMER_WAIT("Звонилка ещё не ответила на обновление таймера"),
         TIMER_DELAY("Получен ответ на обновление таймера с задержкой"),
         TIMER_TIMEOUT("Запись остановлена. Истекло время ожидания таймера",true),
-        CONTROL_GAP("Увеличился интервал между проверками записи"),
+        CONTROL_GAP("Пауза между запросами Pura к службе"),
+        WORKER_WAIT("Задержка ответа службы на запрос Pura"),
+        DEVICE_SLEEP("Из паузы между запросами телефон провёл в глубоком сне"),
+        GUARD_KEPT("Служба продолжала запись без ответов Pura. Та же SIM и режим разговора подтверждены"),
+        GUARD_AUDIO("Служба завершила запись. Телефон вышел из режима разговора"),
+        GUARD_IDLE("Служба завершила запись. На SIM нет разговора"),
+        GUARD_SWITCH("Запись остановлена. Активная SIM сменилась",true),
+        GUARD_MULTIPLE("Запись остановлена. Служба не смогла выделить одну активную линию",true),
+        GUARD_UNBOUND("Запись остановлена. Служба не определила исходную SIM вовремя",true),
+        GUARD_INDICATOR("Запись остановлена. Служба не получила подтверждение индикатора",true),
+        GUARD_DENIED("Запись остановлена. Телефон запретил службе проверять состояние звонка",true),
+        GUARD_ERROR("Запись остановлена. Состояние звонка недоступно службе",true),
+        GUARD_STALE("Запись остановлена. Проверка звонка не дала свежего ответа за 1,2 с",true),
+        GUARD_CLIENT("Запись остановлена. Процесс Pura отключился",true),
+        GUARD_DIALER("Запись остановлена. Пропала связь с интерфейсом звонка",true),
+        RECORDED_MS("Сохранено звука"),
         HEARTBEAT_STOP("Запись остановлена. Служба не получала подтверждений от Pura 3 секунды",true),
         STALLED("Поток звука не передавал данные 2,5 секунды",true),
         CALL_ENDED("Телефон перестал подтверждать активный разговор"),
@@ -61,6 +76,7 @@ final class Diagnostics {
         final boolean problem;
         Event(String text){this(text,false);}
         Event(String text,boolean problem){this.text=text;this.problem=problem;}
+        boolean worker(){return this==RECORDED_MS||name().startsWith("GUARD_");}
     }
     // FIX: only predefined launch pairs can reach the history and clipboard.
     static Event launch(String code){
@@ -90,6 +106,21 @@ final class Diagnostics {
             case "timer-delay":return Event.TIMER_DELAY;
             case "timer-timeout":return Event.TIMER_TIMEOUT;
             case "control-gap":return Event.CONTROL_GAP;
+            case "worker-wait":return Event.WORKER_WAIT;
+            case "device-sleep":return Event.DEVICE_SLEEP;
+            case "recorded-ms":return Event.RECORDED_MS;
+            case "guard-kept":return Event.GUARD_KEPT;
+            case "guard-audio":return Event.GUARD_AUDIO;
+            case "guard-idle":return Event.GUARD_IDLE;
+            case "guard-switch":return Event.GUARD_SWITCH;
+            case "guard-multiple":return Event.GUARD_MULTIPLE;
+            case "guard-unbound":return Event.GUARD_UNBOUND;
+            case "guard-indicator":return Event.GUARD_INDICATOR;
+            case "guard-denied":return Event.GUARD_DENIED;
+            case "guard-error":return Event.GUARD_ERROR;
+            case "guard-stale":return Event.GUARD_STALE;
+            case "guard-client":return Event.GUARD_CLIENT;
+            case "guard-dialer":return Event.GUARD_DIALER;
             case "heartbeat-stop":return Event.HEARTBEAT_STOP;
             case "capture-stalled":return Event.STALLED;
             case "call-ended":return Event.CALL_ENDED;
@@ -111,7 +142,12 @@ final class Diagnostics {
         final Event event;
         final long duration;
         Entry(long t,Event e,long ms){time=t;event=e;duration=ms;}
-        String message(){return duration==0?event.text:event.text+" · "+duration+" мс";}
+        String message(){
+            if(duration==0)return event.text;
+            String label=event.worker()&&event!=Event.RECORDED_MS?" · с последнего запроса Pura ":" · ";
+            String clock=duration>=10000?String.format(Locale.ROOT," (%02d:%02d)",duration/60000,duration/1000%60):"";
+            return event.text+label+duration+" мс"+clock;
+        }
         String stamp(){return CLOCK.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
     }
     private final List<Entry> entries=new ArrayList<>();
@@ -175,10 +211,15 @@ final class Diagnostics {
     }
     void add(long t,Event e){add(t,e,0);}
     void add(long t,Event e,long ms){
-        boolean timed=e==Event.TIMER_WAIT||e==Event.TIMER_DELAY||e==Event.TIMER_TIMEOUT||e==Event.CONTROL_GAP;
+        boolean timed=e==Event.TIMER_WAIT||e==Event.TIMER_DELAY||e==Event.TIMER_TIMEOUT||e==Event.CONTROL_GAP
+            ||e==Event.DEVICE_SLEEP||e==Event.WORKER_WAIT||e.worker();
         if(timed?(ms<1||ms>86400000):ms!=0)return;
-        if(entries.size()==LIMIT)entries.remove(0);
-        entries.add(new Entry(t,e,ms));revision++;
+        // FIX: insert delayed service events at their observed time, keeping ties in receipt order.
+        int i=entries.size();
+        while(i>0&&entries.get(i-1).time>t)i--;
+        entries.add(i,new Entry(t,e,ms));
+        if(entries.size()>LIMIT)entries.remove(0);
+        revision++;
     }
     int revision(){return revision;}
     int size(){return entries.size();}

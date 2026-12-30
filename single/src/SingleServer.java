@@ -21,7 +21,7 @@ public final class SingleServer {
     private static volatile Runnable reconnect;
     // FIX: use the same external provider API as the Android shell and Shizuku.
     // Attribute the request to the actual shell UID and release the reference even on failure.
-    private static Bundle providerCall() throws Exception {
+    private static Bundle providerCall(CallGuard.Event lost) throws Exception {
         Class<?> api=Class.forName("android.app.IActivityManager");
         Object am=Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
         android.os.Binder token=new android.os.Binder();
@@ -36,6 +36,10 @@ public final class SingleServer {
             extras.putBinder("journal",journalSource);
             // FIX: reoffer the worker's original launch on every reconnect. No new server arguments.
             extras.putString("launch",System.getenv("PURA_START"));
+            // FIX: carry the previous client death only, without any call identity.
+            if(lost!=null){
+                extras.putLong("lostAt",lost.at);extras.putLong("lostGap",lost.gap);
+            }
             return (Bundle)Class.forName("android.content.IContentProvider")
                 .getMethod("call",AttributionSource.class,String.class,String.class,String.class,Bundle.class)
                 .invoke(provider,source,Session.AUTH,"offer",Integer.toString(Session.VERSION),extras);
@@ -47,19 +51,22 @@ public final class SingleServer {
         try{
             PackageInfo info=shell.getPackageManager().getPackageInfo(Session.PKG,0);
             if(info.applicationInfo.uid!=owner||info.getLongVersionCode()!=Session.VERSION)return false;
-            Bundle result=providerCall();
+            CallGuard.Event lost=worker.disconnect();
+            Bundle result=providerCall(lost);
             if(result==null)return false;
             IShizukuServiceConnection connection=IShizukuServiceConnection.Stub.asInterface(result.getBinder("connection"));
             if(connection==null)return false;
             IBinder link=connection.asBinder();
             link.linkToDeath(()->{
                 if(client==link){
+                    worker.clientGone();
                     client=null;
                     Runnable task=reconnect;
                     if(task!=null){handler.removeCallbacks(task);handler.postDelayed(task,400);}
                 }
             },0);
             connection.connected(worker);
+            worker.delivered(lost);
             client=link;
             return true;
         }catch(Exception e){System.err.println("Pura: "+e.getClass().getSimpleName());return false;}

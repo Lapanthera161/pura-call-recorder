@@ -6,7 +6,7 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.*;
 
 // One Shizuku user service for this app. No arbitrary paths, shell commands or microphone fallback.
 public final class AudioWorker extends Binder {
@@ -17,8 +17,46 @@ public final class AudioWorker extends Binder {
     private volatile boolean running, stop;
     private volatile String status="idle",saved="";
     private volatile long since,bytesSaved;
-    // FIX: publish per-recording metadata only with the completed file.
-    private volatile java.util.concurrent.FutureTask<Integer> sim;
+    private volatile long recordedMs,finishedAt;
+    private Watch watch;
+    private CallGuard.Event disconnected;
+    // FIX: no IPC on the capture thread. Keep just one undelivered disconnect until reattachment.
+    synchronized void clientGone(){
+        if(running&&watch!=null&&!stop){
+            CallGuard.Event event=watch.guard.lostClient(SystemClock.elapsedRealtime());
+            if(event!=null)disconnected=event;
+            stop=true;
+        }
+    }
+    synchronized CallGuard.Event disconnect(){return disconnected;}
+    synchronized void delivered(CallGuard.Event event){if(event==disconnected)disconnected=null;}
+    // FIX: no telephony Binder calls on the audio thread. Limit even a stuck modem to one thread.
+    private final ScheduledThreadPoolExecutor probes=new ScheduledThreadPoolExecutor(1);
+    private final class Watch {
+        final CallGuard guard=new CallGuard(SystemClock.elapsedRealtime());
+        final PhoneBridge.Probe phone=new PhoneBridge.Probe();
+        final IBinder client,ui;
+        volatile boolean closed;
+        final ScheduledFuture<?> job;
+        final IBinder.DeathRecipient uiDeath=()->guard.keep(SystemClock.elapsedRealtime(),true,false);
+        Watch(IBinder client,IBinder ui)throws RemoteException{
+            this.client=client;this.ui=ui;
+            ui.linkToDeath(uiDeath,0);
+            probes.setRemoveOnCancelPolicy(true);
+            job=probes.scheduleWithFixedDelay(()->{
+                long at=SystemClock.elapsedRealtime();
+                int state=phone.check(context);
+                if(!closed)guard.sample(at,state);
+            },0,400,TimeUnit.MILLISECONDS);
+        }
+        boolean keep(long now){
+            return guard.keep(now,client.isBinderAlive(),ui.isBinderAlive());
+        }
+        void close(){
+            closed=true;job.cancel(false);
+            try{ui.unlinkToDeath(uiDeath,0);}catch(NoSuchElementException ignored){}
+        }
+    }
     static final String TOKEN="local.pura.v3";
     private final boolean allowQuietStart;
     public AudioWorker(Context c) throws Exception {this(c,false);}
@@ -55,31 +93,44 @@ public final class AudioWorker extends Binder {
             out.writeNoException();out.writeInt(PhoneBridge.update(context,expected,value));
             return true;
         }
-        heartbeat=SystemClock.elapsedRealtime();
+        long now=SystemClock.elapsedRealtime();
+        if(!allowQuietStart)heartbeat=now;
         if(what==1 && !running){
             final String n=Logic.number(in.readString());
-            stop=false;heartbeatExpired=false;since=0;saved="";status="starting";running=true;
-            bytesSaved=0;sim=null;
-            new Thread(()->capture(n),"voice-call").start();
             if(allowQuietStart){
-                // Do not block the first audio buffer or the timer on telephony.
-                sim=new java.util.concurrent.FutureTask<>(()->PhoneBridge.activeLine(context));
-                new Thread(sim,"pura-line").start();
+                IBinder client=in.readStrongBinder(),ui=in.readStrongBinder();
+                if(client==null||ui==null||!client.isBinderAlive()||!ui.isBinderAlive())return false;
+                watch=new Watch(client,ui);
             }
+            stop=false;heartbeatExpired=false;since=0;saved="";status="starting";running=true;
+            bytesSaved=recordedMs=finishedAt=0;
+            Watch current=watch;
+            new Thread(()->capture(n,current),"voice-call").start();
         }
-        if(what==3)stop=true;
+        if(what==2&&running&&!stop&&watch!=null&&in.dataAvail()==4)
+            watch.guard.pulse(now,in.readInt()==1);
+        if(what==3){
+            stop=true;
+            if(watch!=null)watch.guard.stop(now);
+        }
         boolean active=running;
         out.writeNoException();out.writeString(status);out.writeLong(since);out.writeString(saved);out.writeInt(active?1:0);
         if(allowQuietStart&&!active&&"saved".equals(status)){
-            int slot=0;
-            try{if(sim!=null&&sim.isDone())slot=sim.get();}catch(Exception ignored){}
-            out.writeInt(slot);out.writeLong(bytesSaved);
+            out.writeInt(watch.phone.slot);out.writeLong(bytesSaved);
         }
         // FIX: optional trailer after existing metadata, including a successfully saved fragment.
         if(allowQuietStart&&!active)out.writeInt(heartbeatExpired?1:0);
+        if(watch!=null){
+            CallGuard.Event event=watch.guard.take();
+            out.writeString(event==null?null:event.reason);
+            out.writeLong(event==null?0:event.gap);
+            out.writeLong(event==null?0:event.at);
+            out.writeLong(active?0:recordedMs);
+            out.writeLong(active?0:finishedAt);
+        }
         return true;
     }
-    private void capture(String number){
+    private void capture(String number,Watch current){
         AudioRecord ar=null;
         Encoder codec=null;
         File tmp=null;
@@ -107,7 +158,10 @@ public final class AudioWorker extends Binder {
             CaptureStart input=new CaptureStart(allowQuietStart);
             phase="capture";
             while(!stop){
-                if(SystemClock.elapsedRealtime()-heartbeat>=3000){heartbeatExpired=true;break;}
+                long check=SystemClock.elapsedRealtime();
+                if(current!=null){
+                    if(!current.keep(check))break;
+                }else if(check-heartbeat>=3000){heartbeatExpired=true;break;}
                 int n=ar.read(buf,0,buf.length,AudioRecord.READ_NON_BLOCKING);
                 long now=SystemClock.elapsedRealtime();
                 if(n<0)throw new IOException();
@@ -119,18 +173,25 @@ public final class AudioWorker extends Binder {
                 codec.feed(buf,n,false);
                 if(input.timer() && since==0){since=first;status="active";}
             }
+            finishedAt=SystemClock.elapsedRealtime();
+            if(current!=null)current.close();
             ar.stop();ar.release();ar=null;
             phase="finish";
             if(!input.hasSignal()){phase="silence";throw new IOException();}
             codec.feed(buf,0,true);codec.finish();
             if(tmp.length()<250 || finalFile.exists() || !tmp.renameTo(finalFile))throw new IOException();
+            recordedMs=codec.samples*1000/rate;
             saved=finalFile.getName();bytesSaved=finalFile.length();tmp=null;status="saved";
         }catch(Throwable e){status="capture-stalled".equals(phase)?phase:phase+"-"+e.getClass().getSimpleName();}
         finally{
+            if(current!=null&&!current.closed)current.close();
             if(ar!=null)try{ar.release();}catch(Exception ignored){}
             if(codec!=null)codec.close();
             if(tmp!=null)tmp.delete();
-            running=false;
+            synchronized(this){
+                if(current!=null&&!current.client.isBinderAlive()&&!stop)clientGone();
+                running=false;
+            }
         }
     }
     static final class Encoder {

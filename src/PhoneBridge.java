@@ -8,22 +8,44 @@ import android.content.AttributionSource;
 import android.telephony.*;
 import java.util.List;
 
-// FIX: two narrow operations. No phone numbers, subscriber IDs, call log, or arbitrary setting names.
+// FIX: no phone numbers, subscriber identities, call log, or arbitrary setting names.
 final class PhoneBridge {
     private static final String FLAG="enable_record_auto_key";
-    static int activeLine(Context context){
-        try{
+    // FIX: require call audio AND exactly one off-hook subscription. Keep the logical slot
+    // for the existing SIM label, never expose the subscription ID outside this worker.
+    static final class Probe {
+        volatile int slot;
+        int check(Context context){
+            try{
+                if(!Logic.inCall(context.getSystemService(android.media.AudioManager.class).getMode()))
+                    return CallGuard.NO_AUDIO;
+                return line(context);
+            }catch(SecurityException denied){return CallGuard.DENIED;}
+            catch(RuntimeException|LinkageError unavailable){return CallGuard.ERROR;}
+        }
+        private int line(Context context){
             SubscriptionManager sm=context.getSystemService(SubscriptionManager.class);
             TelephonyManager tm=context.getSystemService(TelephonyManager.class);
             List<SubscriptionInfo> subscriptions=sm.getActiveSubscriptionInfoList();
+            if(subscriptions==null||subscriptions.isEmpty())return CallGuard.ERROR;
+            if(subscriptions.size()>2)return CallGuard.MULTIPLE;
             int[] slots=new int[subscriptions.size()],states=new int[slots.length];
+            int current=-1;
             for(int i=0;i<slots.length;i++){
                 SubscriptionInfo info=subscriptions.get(i);
                 slots[i]=info.getSimSlotIndex();
-                states[i]=tm.createForSubscriptionId(info.getSubscriptionId()).getCallStateForSubscription();
+                int id=info.getSubscriptionId();
+                if(!SubscriptionManager.isValidSubscriptionId(id))return CallGuard.ERROR;
+                states[i]=tm.createForSubscriptionId(id).getCallStateForSubscription();
+                if(states[i]==TelephonyManager.CALL_STATE_OFFHOOK)current=id;
+                else if(states[i]!=TelephonyManager.CALL_STATE_IDLE)return CallGuard.MULTIPLE;
             }
-            return PhonePolicy.line(slots,states);
-        }catch(RuntimeException|LinkageError unavailable){return 0;}
+            if(current<0)return CallGuard.IDLE;
+            int active=PhonePolicy.line(slots,states);
+            if(active==0)return CallGuard.MULTIPLE;
+            if(slot==0)slot=active;
+            return current;
+        }
     }
     // FIX: same provider lifecycle as the session handshake. The shell process has no
     // application-owned resolver. Keep the actual caller UID and one fixed setting.

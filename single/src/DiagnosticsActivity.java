@@ -40,7 +40,7 @@ public final class DiagnosticsActivity extends Activity {
         launch.setPadding(0,0,0,s.dp(5));
         power=s.text(card,"",14,s.c.sub);
         s.pill(body,"Скопировать отчёт",v->copy());
-        s.note(body,"Отчёт содержит состояние службы, способ запуска и время событий. Номера, контакты и звук в него не входят.");
+        s.note(body,"В отчёте видны способ запуска, паузы, причины остановки и длительность записи. Номера, контакты и звук в него не входят.");
         LinearLayout title=s.box(true);title.setPadding(s.dp(15),s.dp(6),0,0);body.addView(title);
         TextView heading=s.text(title,"События",17,s.c.ink);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -55,7 +55,7 @@ public final class DiagnosticsActivity extends Activity {
                 app.journal.clear();update();
             }).show());
         history=s.card(body);
-        s.note(body,"Здесь хранятся последние "+Diagnostics.LIMIT+" событий. Время указано по часам телефона. Питание по USB не подтверждает связь с компьютером.");
+        s.note(body,"Здесь хранятся последние "+Diagnostics.LIMIT+" событий по часам телефона. Долгая пауза между запросами сама по себе не доказывает, что EMUI приостановила Pura. Питание по USB не подтверждает связь с компьютером.");
     }
     private void update(){
         boolean live=app.permission();

@@ -8,7 +8,9 @@ jar=sdk/'platforms'/'android-35'/'android.jar'
 pkg='local.pura.lookup.test'
 def run(*a):
     return sp.check_output(list(map(str,a)),timeout=60).decode('utf-8','replace')
-def adb(*a):return run('adb','-s','emulator-5582',*a)
+port=sys.argv[2] if len(sys.argv)>2 else '5582'
+if port not in ('5582','5584'):raise RuntimeError('Test AVD required')
+def adb(*a):return run('adb','-s','emulator-'+port,*a)
 def check():
     if (adb('emu','avd','name').splitlines()[0]!='PuraSingle'
         or adb('shell','getprop ro.boot.qemu').strip()!='1'
@@ -46,6 +48,11 @@ with tempfile.TemporaryDirectory() as d:
     }
     public boolean heartbeatStop(){
         return journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.HEARTBEAT_STOP);
+    }
+    public boolean guardReport(){
+        return journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.GUARD_KEPT&&x.duration==9100)
+            &&journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.WORKER_WAIT&&x.duration>=1100)
+            &&journal.events().stream().anyMatch(x->x.event==Diagnostics.Event.RECORDED_MS&&x.duration==13500);
     }"""
     (w/'App.java').write_text(code[:start]+probe+code[end:],encoding='utf-8')
     java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
@@ -65,10 +72,11 @@ with tempfile.TemporaryDirectory() as d:
     adb('install','--no-incremental','-g',apk)
     try:
         adb('shell','am','start','-W','-n',pkg+'/local.pura.LookupTest')
-        for _ in range(110):
+        for _ in range(150):
             time.sleep(.5)
             state=next((x for x in adb('shell','dumpsys activity top').splitlines() if 'PuraLookupTest' in x),'')
             if 'PASS' in state:
+                print('PASS: independent worker, 9.1s late timer first, binder latency, manual stop, duration report')
                 print('PASS: original 8, +7 and hidden caller retained, contact lookup, rename, hidden, selection, late start, cancel, timer recovery at 7s, indicator, stop, 3150ms timer stall, continued recording, delay report, manual stop and hangup while blocked, 8 s deadline, separate control delay')
                 break
             if 'FAIL' in state:raise AssertionError(state)

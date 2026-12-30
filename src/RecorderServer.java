@@ -20,13 +20,15 @@ public final class RecorderServer extends Service {
         final String text;
         volatile long indicated;
         boolean warned;
+        long paused;
         Tick(IBinder ui,long id,String value,long now,boolean first){
             target=ui;session=id;text=value;sent=now;indicated=first?0:now;
         }
     }
     private volatile Tick inFlight;
     private volatile boolean clearing;
-    private long activeBinding,lastControl;
+    private long activeBinding,lastControl,lastUptime;
+    private boolean indicatorReady;
     private volatile long maxGap,maxTimer;
     private volatile IBinder adapter;
     private volatile boolean bound,recording,closing;
@@ -137,7 +139,7 @@ public final class RecorderServer extends Service {
             event(ui!=adapter||!ui.isBinderAlive()?"dialer-missing":"call-not-ready");return;
         }
         if(retry)event("start-ready");
-        activeBinding=binding;lastControl=maxGap=maxTimer=0;
+        activeBinding=binding;lastControl=maxGap=maxTimer=0;indicatorReady=false;
         activeUi=ui;timer=new Logic.TimerGuard();retrying=false;
         scan="none";time="";stopping=false;pending=true;
         // FIX: keep the original prefix. Renaming a file cannot fix Huawei's contact-to-call comparison.
@@ -167,18 +169,36 @@ public final class RecorderServer extends Service {
         Parcel in=Parcel.obtain(),out=Parcel.obtain();
         try{
             in.writeInterfaceToken("local.pura.v3");
-            if(what==1)in.writeString(number);
+            if(what==1){
+                in.writeString(number);
+                // FIX: lifetime tokens, never a UI command. Keep the legacy Shizuku protocol intact.
+                if(App.CATALOG){in.writeStrongBinder(api);in.writeStrongBinder(activeUi);}
+            }
+            if(App.CATALOG&&what==2){
+                Tick tick=inFlight;
+                boolean shown=indicatorReady||(tick!=null&&tick.indicated>0&&tick.indicated-tick.sent<INDICATOR_MS);
+                in.writeInt(shown&&!stopping?1:0);
+            }
             long now=SystemClock.elapsedRealtime();
+            long uptime=SystemClock.uptimeMillis();
             long gap=lastControl==0?0:now-lastControl;
-            lastControl=now;
+            long asleep=gap-(uptime-lastUptime);
+            lastControl=now;lastUptime=uptime;
             maxGap=Math.max(maxGap,gap);
             boolean accepted=app.engine.transact(what,in,out,0);
+            long waited=SystemClock.elapsedRealtime()-now;
+            if(waited>=WARN_MS)delay("worker-wait",waited);
             if(gap>=WARN_MS)delay("control-gap",gap);
+            if(asleep>=WARN_MS)delay("device-sleep",asleep);
             if(!accepted)throw new IOException();
             out.readException();stage=out.readString();long start=out.readLong();
             String file=out.readString(); boolean alive=out.readInt()!=0;
             if(!alive){
                 boolean ok="saved".equals(stage);
+                int slot=0;long bytes=0;
+                if(App.CATALOG&&ok&&out.dataAvail()>=12){slot=out.readInt();bytes=out.readLong();}
+                if(App.CATALOG&&out.dataAvail()>=4&&out.readInt()==1)event("heartbeat-stop");
+                reportGuard(out,false);
                 reset(stage);
                 if(ok && file!=null && file.matches("(unknown|\\+?[0-9]{3,20})_[0-9]{14}\\.m4a")){
                     scan="requested";
@@ -190,17 +210,32 @@ public final class RecorderServer extends Service {
                     // FIX: after successful save only. No indexing on the binder or capture thread.
                     if(App.CATALOG){
                         // FIX: optional trailing fields. A missed SIM lookup must not discard audio.
-                        if(out.dataAvail()>=12)CatalogStore.rememberLine(app,file,out.readInt(),out.readLong());
+                        if(bytes>0)CatalogStore.rememberLine(app,file,slot,bytes);
                         android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->CatalogStore.register(app,file));
                     }
                     app.notice("Запись сохранена в Sounds/CallRecord");
                 }
-                if(App.CATALOG&&out.dataAvail()==4&&out.readInt()==1)event("heartbeat-stop");
-            }else if(!stopping&&"active".equals(stage)&&start>0){
-                refreshTimer(start);
+            }else{
+                reportGuard(out,true);
+                if(!stopping&&"active".equals(stage)&&start>0)refreshTimer(start);
             }
         }catch(Throwable e){reset("binder-"+e.getClass().getSimpleName());}
         finally{out.recycle();in.recycle();}
+    }
+    // FIX: the worker timestamps its own observations. A delayed poll is not the time of hangup.
+    private void reportGuard(Parcel out,boolean live){
+        if(!App.CATALOG||out.dataAvail()<36)return;
+        String reason=out.readString();
+        if(out.dataAvail()!=32)return;
+        long gap=out.readLong(),at=out.readLong(),duration=out.readLong(),end=out.readLong();
+        if(reason!=null){
+            app.recordingEvent(reason,gap,at);
+            // A timer reply queued while the client was suspended must not cancel a confirmed call.
+            Tick tick=inFlight;
+            if(live&&"guard-kept".equals(reason)&&tick!=null&&tick.indicated!=0)
+                tick.paused+=Math.max(0,Math.min(gap,at-tick.sent-tick.paused));
+        }
+        if(!live&&duration>0)app.recordingEvent("recorded-ms",duration,end);
     }
     private void delay(String kind,long ms){
         if(App.CATALOG)app.recordingDelay(kind,ms);
@@ -216,7 +251,7 @@ public final class RecorderServer extends Service {
         long now=SystemClock.elapsedRealtime();
         if(inFlight!=null){
             Tick tick=inFlight;
-            long elapsed=now-tick.sent;
+            long elapsed=now-tick.sent-tick.paused;
             if(expired(tick,elapsed))return;
             if(elapsed>=WARN_MS&&!tick.warned){
                 tick.warned=true;delay("timer-wait",elapsed);
@@ -255,8 +290,15 @@ public final class RecorderServer extends Service {
     private void complete(Tick tick,boolean ok,long elapsed){
         // FIX: ignore replies after hangup, a manual stop or replacement by another recording.
         if(inFlight!=tick||stopping)return;
-        if(expired(tick,elapsed))return;
+        // FIX: after thaw the timer response can precede the first queued poll.
+        // Only a worker-confirmed gap can discount time from the timer deadline.
+        if(App.CATALOG&&elapsed-tick.paused>=TIMER_MS&&SystemClock.elapsedRealtime()-lastControl>=3000){
+            poll();
+            if(inFlight!=tick||stopping)return;
+        }
+        if(expired(tick,Math.max(0,elapsed-tick.paused)))return;
         inFlight=null;
+        if(tick.indicated!=0)indicatorReady=true;
         maxTimer=Math.max(maxTimer,elapsed);
         if(elapsed>=WARN_MS)delay("timer-delay",elapsed);
         if(!timer.keep(ok,attached(tick.target,tick.session))){stopFor("timer-stop");return;}

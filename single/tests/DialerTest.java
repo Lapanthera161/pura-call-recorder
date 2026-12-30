@@ -16,7 +16,7 @@ public final class DialerTest {
         volatile int starts,stops,polls;
         volatile long start,last,maxGap;
         volatile boolean simulateGuard,expired;
-        volatile boolean slowControl;
+        volatile boolean slowControl,guardReport,indicated;
         volatile String fileNumber;
         @Override protected boolean onTransact(int what,Parcel in,Parcel out,int flags){
             in.enforceInterface("local.pura.v3");
@@ -32,14 +32,25 @@ public final class DialerTest {
                 }
             }
             last=now;
-            if(what==1){starts++;start=now;fileNumber=in.readString();}
+            if(what==1){
+                starts++;start=now;fileNumber=in.readString();
+                check(in.readStrongBinder()!=null&&in.readStrongBinder()!=null,"missing lifetime tokens");
+            }
             if(what==2){
                 polls++;
+                indicated=in.readInt()!=0;
                 if(slowControl){slowControl=false;SystemClock.sleep(1100);}
             }
             if(what==3)stops++;
             out.writeNoException();out.writeString(what==3?"saved":"active");
-            out.writeLong(start);out.writeString("");out.writeInt(what==3?0:1);return true;
+            out.writeLong(start);out.writeString("");out.writeInt(what==3?0:1);
+            if(guardReport){
+                if(what==3){out.writeInt(1);out.writeLong(64000);out.writeInt(0);}
+                out.writeString(what==2&&indicated?"guard-kept":null);
+                out.writeLong(9100);out.writeLong(now);
+                out.writeLong(what==3?13500:0);out.writeLong(now);
+            }
+            return true;
         }
     }
     static final class Ui extends Binder {
@@ -117,6 +128,21 @@ public final class DialerTest {
         check(app.controlGap()&&app.busy&&!app.heartbeatStop(),"control delay");
         app.testCall=false;s.poll();drain(s);
         check(control.stops==1&&!app.busy,"stop after control delay");
+        // TEST: a late second timer can be the first callback delivered after resuming the app.
+        // Simulate 9.1s of inactivity on the serial queue, but a healthy independent worker.
+        app.testCall=true;
+        Audio live=new Audio();app.engine=live;
+        Ui returning=new Ui();returning.delaySecondTick=9100;
+        RecorderServer resumed=fixture(app,returning);
+        resumed.toggle("unknown",SystemClock.elapsedRealtime(),0,returning);drain(resumed);
+        live.start-=1000;
+        resumed.poll();
+        check(returning.blocked.await(2,TimeUnit.SECONDS)&&live.indicated,"confirmation not sent");
+        live.guardReport=true;
+        check(returning.returned.await(12,TimeUnit.SECONDS),"timer did not resume");drain(resumed);
+        check(live.stops==0&&app.busy,"late callback stopped confirmed call");
+        resumed.toggle("unknown",SystemClock.elapsedRealtime(),0,returning);drain(resumed);
+        check(live.stops==1&&!app.busy&&app.guardReport(),"missing autonomous report or manual stop");
         app.testCall=false;
     }
     // TEST: use the real control queue. A blocked timer must not block a stop or lose confirmations.

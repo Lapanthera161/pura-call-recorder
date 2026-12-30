@@ -98,6 +98,14 @@ public final class App extends Application {
             return Session.ready(enabled,alive,ping);
         }
     }
+    // FIX: accept only predefined worker events with a valid monotonic time from this boot.
+    public void recordingEvent(String kind,long ms,long at){
+        long now=SystemClock.elapsedRealtime();
+        Diagnostics.Event event=Diagnostics.problem(kind);
+        if(at<=0||at>now||ms<=0||ms>86400000||!event.worker())return;
+        journal.addAt(System.currentTimeMillis()-(now-at),event,ms);
+        if(event.problem)notice(event.text);
+    }
     public void recordingDelay(String kind,long ms){
         Diagnostics.Event event=Diagnostics.problem(kind);
         journal.add(event,ms);

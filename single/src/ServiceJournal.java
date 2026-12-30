@@ -46,7 +46,8 @@ final class ServiceJournal {
         if(log.revision()!=old)save();
     }
     void add(Diagnostics.Event event){add(event,0);}
-    synchronized void add(Diagnostics.Event event,long ms){log.add(now(),event,ms);save();}
+    void add(Diagnostics.Event event,long ms){addAt(now(),event,ms);}
+    synchronized void addAt(long time,Diagnostics.Event event,long ms){log.add(time,event,ms);save();}
     synchronized java.util.List<Diagnostics.Entry> events(){return log.newest();}
     synchronized int revision(){return log.revision();}
     synchronized void clear(){log.clear();save();}
