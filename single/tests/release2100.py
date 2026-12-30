@@ -1,7 +1,10 @@
-"""Run with python single/tests/release2100.py <directory with all four GitHub assets>."""
+"""Run with python single/tests/release2100.py <preview assets> [archived preview source root]."""
 from hashlib import sha256
 from pathlib import Path
 import re
+import subprocess
+import tempfile
+import io
 import sys
 import zipfile
 
@@ -10,9 +13,8 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def verify(assets):
+def verify(assets, root):
     # // TEST: ship the exact signed APK and Windows ZIP checked on the C10.
-    root = Path(__file__).resolve().parents[2]
     base = 'https://github.com/Lapanthera161/pura-call-recorder/releases/'
     apk = 'Pura-2.1.0.apk'
     win = 'PuraStart-2.1.0-Windows-x64.zip'
@@ -58,4 +60,14 @@ def verify(assets):
 if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without -O')
-    verify(Path(sys.argv[1]))
+    # // TEST: check preview links against the original 2100 tree even after promotion.
+    if len(sys.argv) > 2:
+        verify(Path(sys.argv[1]), Path(sys.argv[2]))
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            data = subprocess.check_output(
+                ['git', 'archive', '--format=zip', '4cae52b99b7d952661fd8beae2cce9183e0f3ea5'],
+                cwd=Path(__file__).resolve().parents[2])
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                archive.extractall(folder)
+            verify(Path(sys.argv[1]), Path(folder))

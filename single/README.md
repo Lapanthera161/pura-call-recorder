@@ -2,6 +2,10 @@
 
 ## Карта изменений сборки 2103
 
+[Релиз 2.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-EN.pdf) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/SHA256SUMS.txt)
+
+- [О приложении](src/About.java) берёт версию из Session.NAME. Функции [UiText.guideTitle и UiText.guidePath](../src/UiText.java) подставляют язык интерфейса. [Проверка комплекта](tests/release2103.py) сверяет APK, Windows, инструкции и суммы.
+
 - **Первый запуск.** Выбери функции и нажми «Начать настройку». [Мастер](src/FirstSetup.java) запрашивает доступ к контактам и журналу одним вызовом. Android определяет порядок подтверждений. Отказ от одного доступа сохраняет остальные. Доступ на удаление выбирается отдельно. При обновлении с 2101 или 2102 мастер можно запустить в настройках.
 - **Переходы из вызовов.** Если выбраны список или плеер, после выбора CallRecord [Pura](src/SettingsHub.java) пробует открыть карточку своей службы. Если прошивка её закрывает, откроется общий раздел специальных возможностей. На Pura 90s Pro Max с EMUI 16 прокрути раздел вниз и открой «Установленные службы» → «Pura · Переходы из вызовов». Включи службу, если она выключена, и вернись назад. Это нужно только для переходов. Для записи доступ не требуется.
 - **Wi-Fi.** В своей защищённой сети открой главную Pura. На компьютере с подключённым USB нажми «Настроить Wi-Fi» и проверь точку. Подтверди «Связать» на телефоне. Дождись результата, нажми «Завершить» на ПК и проверь отключение беспроводной отладки. Если запроса нет, открой четыре точки → «Настройки» → «Автозапуск по Wi-Fi» и введи код вручную. [Предложение](src/WifiOffer.java) действует до 90 секунд и снимается при выходе с главной. Код никому не отправляй.
@@ -39,7 +43,7 @@
 
 ## Карта изменений сборки 2100
 
-[Тестовый выпуск 2.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0) · [Контрольные суммы](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/SHA256SUMS.txt) · [Исходники библиотеки Wi-Fi](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/spake2-android-2.2.1-source.zip) · [Проверка файлов релиза](tests/release2100.py)
+[Тестовый выпуск 2.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0-preview.2100) · [Контрольные суммы](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0-preview.2100/SHA256SUMS.txt) · [Исходники библиотеки Wi-Fi](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0-preview.2100/spake2-android-2.2.1-source.zip) · [Проверка файлов релиза](tests/release2100.py)
 
 - [Команда в Pura](src/Home.java) и [клиент доверенного Wi-Fi](src/LocalClient.java) используют [Session.LAUNCH](src/Session.java). [Pura Start для Windows](../windows/PuraStart.cs) выполняет ту же проверку для подписанной 2100. Для совместимых предыдущих APK, включая 2000, сохранён прежний запуск по USB. Новое сопряжение в Pura Start 2.1.0 доступно только для соответствующего APK.
 - До запуска службы выполняется короткая проверка `setsid`. Если она завершилась с ошибкой или команда отсутствует, выбирается доступный `nohup`. Если недоступны обе команды, запуск прекращается. Ожидание ответа службы не вызывает повторного запуска через другой механизм.
