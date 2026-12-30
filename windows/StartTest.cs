@@ -121,6 +121,31 @@ class StartTest {
     }
     [STAThread]
     public static void Main(){
+        // TEST: neither an exception nor a PIN may become part of a support report.
+        Check(Support.Stage("Нет связи","private 1234567890",false)=="Нет связи");
+        Check(Support.Stage("private","1234567890",true)=="?");
+        Check(Support.Stage("Нет связи","Проверь подключение и повтори запуск.",true).Contains("try again"));
+        string simulated=Support.Collect("ok",true,cmd=>{
+            if(cmd=="get-state")return "device";
+            if(cmd==Activation.Hash)return Activation.Preview;
+            if(cmd.StartsWith("getprop"))return "rndis,adb\nadb";
+            if(cmd.StartsWith("dumpsys"))return "PuraCheck contacts=1 log=0 network=PRIVATE";
+            if(cmd.StartsWith("settings get"))return "1\n1\n0\nPRIVATE";
+            throw new Exception("unexpected command");
+        });
+        Check(simulated.Contains("contacts=1 log=0")&&simulated.Contains("charge_debug=0")&&simulated.Contains("USB mode=RNDIS"));
+        Check(!simulated.Contains("PRIVATE")&&simulated.Contains("wifi_debug=?"));
+        Check(Support.Collect("ok",false,cmd=>{throw new Exception();}).Contains("missing-or-modified"));
+        // TEST: reject injected or unexpected ADB output, even for an authenticated phone.
+        Check(Support.UsbMode("adb,rndis\nmtp,adb")=="RNDIS");
+        Check(Support.UsbMode("adb\nadb")=="ADB");
+        Check(Support.UsbMode("adb,secret\n10.1.1.1")=="ADB");
+        Check(Support.UsbMode("private")=="?");
+        string report=Support.Parse("PuraCheck contacts=1 log=0 restricted=? key=1 pin=1234567890 network=PRIVATE\r\nPuraCheck log=+1234567890");
+        Check(report.Contains("contacts=1")&&report.Contains("log=0")&&report.Contains("restricted=?"));
+        Check(!report.Contains("1234567890")&&!report.Contains("PRIVATE")&&!report.Contains("pin"));
+        Check(Support.Parse("PuraCheck contacts=1\nPuraCheck contacts=0")=="?");
+        Check(Support.Parse("PuraCheck secret=1 log=125 fail=no")=="?");
         System.Windows.Forms.Application.EnableVisualStyles();
         // TEST: check setsid before starting the single worker. Never retry a running server.
         string selected=Activation.Start(Activation.Preview);

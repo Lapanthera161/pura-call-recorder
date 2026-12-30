@@ -40,7 +40,7 @@ public final class DiagnosticsActivity extends Activity {
         launch.setPadding(0,0,0,s.dp(5));
         power=s.text(card,"",14,s.c.sub);
         s.pill(body,UiText.t("Скопировать отчёт"),v->copy());
-        s.note(body,UiText.t("В отчёте видны способ запуска, паузы, причины остановки и длительность записи. Номера, контакты и звук в него не входят."));
+        s.note(body,UiText.t("Отчёт для поддержки содержит настройки, ограничения фона и события. Без номеров, имён, звука, адресов сети и кодов."));
         LinearLayout title=s.box(true);title.setPadding(s.dp(15),s.dp(6),0,0);body.addView(title);
         TextView heading=s.text(title,UiText.t("События"),17,s.c.ink);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -83,13 +83,29 @@ public final class DiagnosticsActivity extends Activity {
             reason.setPadding(0,0,0,s.dp(12));
         }
     }
+    private boolean collecting;
+    // FIX: reading power policy, exit history and keystore must not block taps or recording.
     private void copy(){
+        if(collecting)return;
+        collecting=true;
+        new Thread(()->{
+            String check;
+            try{check=SetupReport.report(app);}catch(RuntimeException e){check=UiText.t("Часть проверок недоступна");}
+            String snapshot=check;
+            runOnUiThread(()->{
+                collecting=false;
+                if(!isFinishing()&&!isDestroyed()&&hasWindowFocus())copyNow(snapshot);
+            });
+        },"Pura-Report").start();
+    }
+    private void copyNow(String snapshot){
         update();
-        ClipData data=ClipData.newPlainText(UiText.t("Диагностика Pura"),app.journal.report(state.getText().toString(),launch.getText().toString()));
+        ClipData data=ClipData.newPlainText(UiText.t("Диагностика Pura"),app.journal.report(state.getText().toString(),launch.getText().toString()+"\n"+snapshot));
         PersistableBundle extras=new PersistableBundle();
         extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
         data.getDescription().setExtras(extras);
-        getSystemService(ClipboardManager.class).setPrimaryClip(data);
+        try{getSystemService(ClipboardManager.class).setPrimaryClip(data);}
+        catch(RuntimeException denied){app.notice(UiText.t("Не удалось скопировать отчёт"));}
     }
     private final Runnable refresh=new Runnable(){
         public void run(){update();state.postDelayed(this,1500);}

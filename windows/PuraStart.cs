@@ -85,6 +85,68 @@ internal sealed class Activation {
     }
 }
 
+// FIX: never copy raw ADB output, exception messages, pairing codes or device identifiers.
+internal static class Support {
+    static readonly string[] Fields=("allow live recording paused contacts names log directions folder delete player list "+
+        "accessibility bound saver exempt restricted developer usb charging wifi auto paired grant wireless cleanup job loss_sample emui_launch key").Split(' ');
+    internal static string Parse(string output){
+        var items=new System.Collections.Generic.Dictionary<string,string>();
+        foreach(string row in output.Split('\n')){
+            if(!row.StartsWith("PuraCheck ",StringComparison.Ordinal))continue;
+            foreach(string item in row.TrimEnd('\r').Substring(10).Split(' ')){
+                string[] b=item.Split('=');
+                if(b.Length!=2||Array.IndexOf(Fields,b[0])<0||(b[1]!="1"&&b[1]!="0"&&b[1]!="?"))continue;
+                if(items.ContainsKey(b[0])&&items[b[0]]!=b[1])return "?";
+                items[b[0]]=b[1];
+            }
+        }
+        var result=new System.Collections.Generic.List<string>();
+        foreach(string key in Fields)if(items.ContainsKey(key))result.Add(key+"="+items[key]);
+        return result.Count==0?"?":string.Join(" ",result.ToArray());
+    }
+    internal static string UsbMode(string data){
+        string[] fields=data.ToLowerInvariant().Split(',', '\r','\n',' ');
+        foreach(string known in new[]{"rndis","mtp","ptp","adb"})
+            if(Array.IndexOf(fields,known)>=0)return known.ToUpperInvariant();
+        return "?";
+    }
+    // FIX: accept only built-in, translated UI messages. Never include a free-form exception.
+    internal static string Stage(string title,string state,bool english){
+        string safe="?";
+        string a=StartLanguage.Translate(title),b=StartLanguage.Translate(state);
+        if(!string.IsNullOrEmpty(a)&&a!=title)safe=english?a:title;
+        if(!string.IsNullOrEmpty(b)&&b!=state)safe+="\r\n"+(english?b:state);
+        return safe;
+    }
+    internal static string Collect(string stage,bool installed,Func<string,string> probe){
+        StringBuilder text=new StringBuilder("Pura Start 2.1.0 (2103) · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+
+            "\r\n"+stage+"\r\n1=yes 0=no ?=unknown\r\n");
+        try{
+            if(!installed)return text.Append("platform-tools=missing-or-modified").ToString();
+            text.AppendLine("platform-tools=verified");
+            if(probe("get-state")!="device")return text.Append("usb=unavailable").ToString();
+            text.AppendLine("usb=authorized");
+            text.AppendLine("USB mode="+UsbMode(probe("getprop sys.usb.state; getprop sys.usb.config")));
+            string hash=probe(Activation.Hash);
+            if(hash!=Activation.Preview)return text.Append(hash.Length==0?"APK=missing-or-profile":"APK=other-build").ToString();
+            text.AppendLine("APK=2103 verified");
+            string flags=Parse(probe("dumpsys activity com.huawei.phone.recorder/local.pura.Home pura-support | grep '^ *PuraCheck ' | sed 's/^ *//' ; true"));
+            text.AppendLine("Pura="+flags);
+            // The shell can read switches that firmware hides from applications.
+            string raw=probe("settings get global development_settings_enabled; settings get global adb_enabled; settings get global allow_charging_adb; settings get global adb_wifi_enabled");
+            string[] switches=raw.Replace("\r","").Split('\n');
+            string[] names={"developer","usb_debug","charge_debug","wifi_debug"};
+            for(int i=0;i<names.Length;i++){
+                string value=switches.Length==4?switches[i]:"?";
+                text.AppendLine(names[i]+"="+(value=="0"||value=="1"?value:"?"));
+            }
+            text.Append("EMUI app launch=manual check");
+        }catch(TimeoutException){text.Append("probe=timeout");}
+        catch(Exception){text.Append("probe=unavailable");}
+        return text.ToString();
+    }
+}
+
 internal static class Usb {
     static readonly string[] Names={"adb.exe","AdbWinApi.dll","AdbWinUsbApi.dll","libwinpthread-1.dll"};
     static readonly string[] Digests={
@@ -152,7 +214,8 @@ internal static class WifiWizard {
         if(Usb.Run(Flag)!="0")throw new InvalidOperationException("Нужна выключенная беспроводная отладка. Проверь её в настройках телефона. Pura Start ничего не изменил.");
         string p=Helper("point");
         if(Accept(p))return p;
-        throw new InvalidOperationException(p=="SECURITY"?"Для настройки нужна личная сеть WPA2 или WPA3 с паролем.":
+        throw new InvalidOperationException(p=="UNSUPPORTED"?"Телефон не поддерживает беспроводную отладку. Используй запуск по USB.":
+            p=="SECURITY"?"Для настройки нужна личная сеть WPA2 или WPA3 с паролем.":
             p=="HIDDEN"?"Android скрывает адрес точки. Настройка остановлена. Можно использовать USB.":
             p=="NO_WIFI"?"Подключи телефон к защищённой домашней сети Wi-Fi без VPN.":
             p=="LOCKED"?"Разблокируй телефон и заверши разговор.":"На этой прошивке не удалось проверить точку Wi-Fi. Обычный запуск по USB доступен.");
@@ -168,6 +231,9 @@ internal static class WifiWizard {
             throw new InvalidOperationException("Вернись на главный экран Pura, разреши подключение и заверши звонок.");
         acquired();
         string response=Helper("pair "+id);
+        if(response=="CHANGED")throw new InvalidOperationException("Точка Wi-Fi изменилась. Повтори проверку.");
+        if(response=="NO_TLS")throw new InvalidOperationException("Телефон не открыл защищённое подключение. Проверь доверие к домашней сети.");
+        if(response=="BUSY")throw new InvalidOperationException("Беспроводная отладка уже занята. Заверши другое сопряжение.");
         if(!Pairing(response))throw new InvalidOperationException("Android не подтвердил сопряжение. Прошивка может ограничивать эту функцию.");
         Verify();
         Usb.Run("pm grant --user 0"+Permission);
@@ -241,6 +307,14 @@ internal static class StartLanguage {
     }
     internal static string Translate(string value){
         switch(value){
+            case "Скопировать отчёт": return "Copy report";
+            case "Отчёт скопирован": return "Report copied";
+            case "Повторить копирование": return "Retry copy";
+            case "Телефон не поддерживает беспроводную отладку. Используй запуск по USB.": return "This phone does not support wireless debugging. Start over USB instead.";
+            case "Телефон не открыл защищённое подключение. Проверь доверие к домашней сети.": return "The secure connection did not open. Check that Android trusts your home network.";
+            case "Беспроводная отладка уже занята. Заверши другое сопряжение.": return "Wireless debugging is busy. Finish the other pairing session first.";
+            case "На главном экране Pura нажми «Связать». Дождись результата на телефоне.": return "Tap Pair on the Pura home screen and wait for the result on your phone.";
+            case "Если запроса нет, открой в Pura четыре точки → Настройки → Автозапуск по Wi-Fi и введи код вручную. После проверки нажми «Завершить» на ПК.": return "If no prompt appears, open the four dots → Settings → Wi-Fi auto-start in Pura and enter the code manually. After the check, select Finish on your PC.";
             case "Готово к записи": return "Ready to record";
             case "Обнаружен сетевой режим USB (RNDIS). После отключения кабеля служба может остановиться.\r\n\r\nВ окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В запросе Android разреши отладку по USB только для своего ПК.\r\n\r\nЕсли подключение уже установлено, заверши его в PC Manager. Подключи кабель заново и нажми «Повторить».": return "USB networking (RNDIS) detected. The service may stop when you unplug the cable.\r\n\r\nSelect CANCEL in the Huawei PC Manager prompt showing a laptop. In the separate Android prompt, authorize USB debugging only for your own PC.\r\n\r\nIf already connected, disconnect in PC Manager. Reconnect the cable and select Retry.";
             case "Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → четыре точки → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».": return "Service connected, but RNDIS is active over USB. Select CANCEL in the Huawei PC Manager laptop prompt. Authorize USB debugging only for your own PC.\r\n\r\nUnplug the cable. After 30 seconds, look for Service connected under Pura → four dots → Diagnostics. If disconnected, reconnect without PC Manager and select Retry.";
@@ -338,7 +412,7 @@ internal sealed class PuraButton:Button {
     }
     protected override void OnPaint(PaintEventArgs e){
         Graphics g=e.Graphics;var p=palette;bool pill=(glyph=="primary"||glyph=="secondary");
-        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;g.Clear(glyph=="globe"?p.paper:p.card);
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;g.Clear(glyph=="globe"||BackColor==p.paper?p.paper:p.card);
         Color fg=!Enabled?p.sub:glyph=="primary"?p.onAction:glyph=="secondary"?p.accent:glyph=="reset"?p.danger:p.ink;
         var area=new Rectangle(0,0,Width,Height);
         if(pill)PhonePalette.Fill(g,Enabled&&glyph=="primary"?p.action:p.soft,area,Height/2);
@@ -387,7 +461,7 @@ internal sealed class MainWindow:Form {
     readonly bool preview;
     readonly Label app=Note(),version=Note(),title=Note(),status=Note(),ticket=Note(),clock=Note(),
                    caption=Note(),steps=Note(),help=Note(),section=Note();
-    readonly PuraButton retry,proceed,wifi,reset,complete,language;
+    readonly PuraButton retry,proceed,wifi,reset,complete,language,report;
     string choice,rawTitle,rawStatus;
     bool english;
     internal string TitleText{get{return title.Text;}}
@@ -433,12 +507,13 @@ internal sealed class MainWindow:Form {
         wifi.Text=T("Настроить Wi-Fi");
         reset.Text=T("Отозвать доступ");
         complete.Text=T("Завершить");
+        report.Text=T("Скопировать отчёт");
         retry.Text=T(working?"Подожди…":ready?"Готово":"Повторить");
         section.Text=T("Автозапуск после перезагрузки");
         title.Text=T(rawTitle);
         status.Text=T(rawStatus);
         caption.Text=T("Одноразовый код");
-        steps.Text=T("Введи 10 цифр и нажми «Связать». Когда в Pura появится «Включён», нажми «Завершить» на компьютере.");
+        steps.Text=T("Если запроса нет, открой в Pura четыре точки → Настройки → Автозапуск по Wi-Fi и введи код вручную. После проверки нажми «Завершить» на ПК.");
         help.Text=T("Не передавай код другим. Оставь USB подключённым до отключения беспроводной отладки.");
     }
     PhonePalette p;
@@ -471,12 +546,14 @@ internal sealed class MainWindow:Form {
         SetChoice(preview?"system":StartLanguage.Read());
         language=new PuraButton("","globe",p,k);
         BuildLanguageMenu();
+        report=new PuraButton("Скопировать отчёт","secondary",p,k);
+        report.Click+=(s,e)=>CopyReport();
         retry=new PuraButton("Повторить","primary",p,k);
         proceed=new PuraButton("Всё равно запустить","secondary",p,k);
         wifi=new PuraButton("Настроить Wi-Fi","wifi",p,k);
         reset=new PuraButton("Отозвать доступ","reset",p,k);
         complete=new PuraButton("Завершить","primary",p,k);
-        Controls.AddRange(new Control[]{app,version,language,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete});
+        Controls.AddRange(new Control[]{app,version,language,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete,report});
         retry.Click+=(s,e)=>{if(ready)Close();else Begin();};
         proceed.Click+=(s,e)=>Begin(true);
         wifi.Click+=(s,e)=>Configure(false);reset.Click+=(s,e)=>Configure(true);
@@ -492,7 +569,7 @@ internal sealed class MainWindow:Form {
         BackColor=p.paper;
         foreach(Control item in Controls){item.BackColor=p.card;item.ForeColor=p.ink;
             PuraButton button=item as PuraButton;if(button!=null)button.palette=p;}
-        language.BackColor=p.paper;
+        language.BackColor=report.BackColor=p.paper;
         foreach(Label n in new[]{app,version,section,help})n.BackColor=p.paper;
         foreach(Label n in new[]{version,section,help,status})n.ForeColor=p.sub;
         foreach(Label n in new[]{ticket,caption,clock}){n.BackColor=p.soft;n.ForeColor=p.accent;}
@@ -532,6 +609,7 @@ internal sealed class MainWindow:Form {
         int y=Paragraph(status,inner,S(138),row);
         foreach(Control n in new Control[]{caption,ticket,clock,steps,help,complete})n.Visible=pairedPage;
         foreach(Control n in new Control[]{section,wifi,reset})n.Visible=!pairedPage&&!working;
+        report.Visible=!pairedPage&&!working;
         retry.Visible=!pairedPage;proceed.Visible=!pairedPage&&rndis;
         codeBox=actions=Rectangle.Empty;
         if(pairedPage){
@@ -554,6 +632,7 @@ internal sealed class MainWindow:Form {
             section.SetBounds(left+S(14),y+S(13),row,S(26));
             actions=new Rectangle(left,section.Bottom+S(5),w,S(119));
             wifi.SetBounds(inner,actions.Top+S(4),row,S(54));reset.SetBounds(inner,actions.Top+S(61),row,S(54));y=actions.Bottom;
+            report.SetBounds(inner,y+S(12),row,S(44));y=report.Bottom;
         }
         int full=y+S(20);
         int height=Math.Min(full,preview?testHeight:Screen.FromControl(this).WorkingArea.Height-S(74));
@@ -600,7 +679,7 @@ internal sealed class MainWindow:Form {
         pairedPage=false;ready=done;rndis=warning;working=running||settingUp;
         ticket.Text=clock.Text="";rawTitle=heading;rawStatus=text;
         RenderText();
-        retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=!working;
+        report.Enabled=retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=!working;
         Arrange();
     }
     void TickCode(int left){
@@ -612,7 +691,7 @@ internal sealed class MainWindow:Form {
         if(!WifiWizard.Pairing(code)||left<1)throw new ArgumentException();
         pairedPage=true;working=false;rndis=false;finishRequested=false;
         rawTitle="Сопряжение по Wi-Fi";
-        rawStatus="На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».";
+        rawStatus="На главном экране Pura нажми «Связать». Дождись результата на телефоне.";
         ticket.Text=code.Substring(0,5)+" "+code.Substring(5);
         RenderText();
         complete.Enabled=true;TickCode(left);Arrange();
@@ -630,11 +709,31 @@ internal sealed class MainWindow:Form {
         }
         return ticket.Text.Length==0&&card.Contains(retry.Bounds)&&retry.Top>status.Bottom
             &&(!rndis||(proceed.Left>retry.Right&&card.Contains(proceed.Bounds)))
+            &&report.Top>actions.Bottom&&report.Bottom<=AutoScrollMinSize.Height
             &&actions.Contains(wifi.Bounds)&&actions.Contains(reset.Bounds)&&actions.Top>card.Bottom;
     }
+    bool copying;
+    async void CopyReport(){
+        if(copying||settingUp||running||pairedPage||preview)return;
+        copying=true;
+        report.Enabled=retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=false;
+        report.Text=T("Подожди…");
+        // Only predefined status text. Never include a setup question, ticket or raw exception.
+        string stage=Support.Stage(rawTitle,rawStatus,english);
+        try{
+            string result=await System.Threading.Tasks.Task.Run(()=>Support.Collect(stage,Usb.Installed(),Usb.Run));
+            if(IsDisposed)return;
+            Clipboard.SetText(result);
+            report.Text=T("Отчёт скопирован");
+        }catch(Exception){if(!IsDisposed)report.Text=T("Повторить копирование");}
+        finally{
+            copying=false;
+            if(!IsDisposed)report.Enabled=retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=true;
+        }
+    }
     async void Configure(bool revoke){
-        if(running||settingUp||preview)return;
-        settingUp=true;finishRequested=false;
+        if(running||settingUp||copying||preview)return;
+        settingUp=true;finishRequested=false;report.Enabled=false;
         retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=false;
         bool finish=false,changed=false;
         try{
@@ -680,11 +779,11 @@ internal sealed class MainWindow:Form {
             }finally{
                 settingUp=false;
                 if(changed)ShowMessage(rawTitle,rawStatus,ready,rndis);
-                else retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=true;
+                else report.Enabled=retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=true;
             }
     }
     async void Begin(bool continueOnRndis=false){
-        if(running||settingUp||preview)return;
+        if(running||settingUp||copying||preview)return;
         running=true;
         ShowMessage("Подключение по USB","В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В отдельном запросе Android разреши отладку по USB только для своего ПК.",false,false);
         try{

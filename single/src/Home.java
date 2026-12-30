@@ -165,12 +165,14 @@ public final class Home extends Player {
         connect.setText(a.enabled()?UiText.t("Как запустить"):UiText.t("Разрешить подключение"));
         connect.setEnabled(!a.busy&&!a.attached&&!a.call());
     }
-    private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};
-    @Override protected void onResume(){super.onResume();App.self.connect();refresh.run();updates.onResume();}
-    @Override protected void onPause(){dismissMenu();state.removeCallbacks(refresh);super.onPause();}
+    private final Runnable refresh=new Runnable(){public void run(){update();WifiOffer.tick(Home.this);state.postDelayed(this,1500);}};
+    @Override protected void onResume(){super.onResume();WifiOffer.enter(this);App.self.connect();refresh.run();updates.onResume();}
+    @Override protected void onPause(){WifiOffer.leave(this);dismissMenu();state.removeCallbacks(refresh);super.onPause();}
     @Override public void dump(String prefix,FileDescriptor fd,PrintWriter pw,String[] args){
         super.dump(prefix,fd,pw,args);
         boolean live=App.self.permission();
+        if(args!=null&&java.util.Arrays.asList(args).contains("pura-support"))
+            pw.println("PuraCheck "+SetupReport.flags(App.self));
         pw.println("PuraLaunch "+App.self.launchText(live));
         pw.println("PuraSingle enabled="+App.self.enabled()+" live="+live+" recording="+App.self.busy+" auto="+(App.self.mode()!=RecordingRules.Mode.MANUAL)+" mode="+App.self.mode()+" "+App.self.diagnostic+" updates="+Updates.status());
     }

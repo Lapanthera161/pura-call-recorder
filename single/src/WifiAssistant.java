@@ -24,6 +24,9 @@ public final class WifiAssistant {
         service=Class.forName("android.debug.IAdbManager$Stub").getMethod("asInterface",IBinder.class).invoke(null,binder);
     }
     private static String point()throws Exception{
+        // FIX: older firmware may lack this advisory query. Only an explicit false is definitive.
+        try{if(Boolean.FALSE.equals(invoke("isAdbWifiSupported")))return "UNSUPPORTED";}
+        catch(ReflectiveOperationException ignored){}
         if(ctx.getSystemService(android.app.KeyguardManager.class).isDeviceLocked()||
             ctx.getSystemService(android.media.AudioManager.class).getMode()!=android.media.AudioManager.MODE_NORMAL)
             return "LOCKED";
@@ -62,6 +65,10 @@ public final class WifiAssistant {
         for(int i=0;i<10;i++)secret.append(rng.nextInt(10));
         String name="Pura-"+java.util.UUID.randomUUID();
         api.getMethod("enablePairingByQrCode",String.class,String.class).invoke(service,name,secret.toString());
+        // FIX: an in-process phone prompt is optional. No PIN in intents, logs, arguments or storage.
+        Bundle data=new Bundle();data.putString("pin",secret.toString());
+        data.putLong("created",SystemClock.elapsedRealtime());
+        try{SingleServer.send("wifi-ticket",data);}catch(Exception|LinkageError unsupported){}
         return secret.toString();
     }
     public static void main(String[] args){
@@ -71,6 +78,7 @@ public final class WifiAssistant {
             if(args.length==1&&"point".equals(args[0]))result=point();
             if(args.length==2&&"pair".equals(args[0]))result=pair(args[1]);
             if(args.length==1&&"finish".equals(args[0])){
+                try{SingleServer.send("wifi-end",null);}catch(Exception|LinkageError ignored){}
                 invoke("disablePairing");result="END";
             }
         }catch(Exception|LinkageError e){result="ERROR_"+e.getClass().getSimpleName()+"_"+e.getStackTrace()[0].getLineNumber();}

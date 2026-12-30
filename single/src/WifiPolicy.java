@@ -1,6 +1,11 @@
 package local.pura;
 // FIX: the service, consent to local recovery and a completed pairing are independent.
 final class WifiPolicy {
+    // FIX: the code stays in phone memory and can only be offered during a foreground session.
+    static boolean offer(int uid,boolean home,boolean idle,long created,long now,String pin){
+        return uid==2000&&home&&idle&&created>=0&&now>=created&&now-created<90000&&code(pin);
+    }
+    static boolean reuse(boolean paired,boolean granted,boolean key){return paired&&granted&&key;}
     static boolean eligible(boolean consent,boolean opt,boolean paired,boolean wifi,boolean live,boolean call){
         return consent&&opt&&paired&&wifi&&!live&&!call;
     }

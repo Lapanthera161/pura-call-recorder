@@ -22,6 +22,18 @@ public final class SingleServer {
     // FIX: use the same external provider API as the Android shell and Shizuku.
     // Attribute the request to the actual shell UID and release the reference even on failure.
     private static Bundle providerCall(CallGuard.Event lost) throws Exception {
+        Bundle extras=new Bundle();
+        extras.putBinder("journal",journalSource);
+        // FIX: reoffer the worker's original launch on every reconnect. No new server arguments.
+        extras.putString("launch",System.getenv("PURA_START"));
+        // FIX: carry the previous client death only, without any call identity.
+        if(lost!=null){
+            extras.putLong("lostAt",lost.at);extras.putLong("lostGap",lost.gap);
+        }
+        return send("offer",extras);
+    }
+    // FIX: only the existing signature-protected provider, with the caller's real shell identity.
+    static Bundle send(String action,Bundle extras)throws Exception{
         Class<?> api=Class.forName("android.app.IActivityManager");
         Object am=Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
         android.os.Binder token=new android.os.Binder();
@@ -32,17 +44,9 @@ public final class SingleServer {
             Object provider=holder.getClass().getField("provider").get(holder);
             AttributionSource source=new AttributionSource.Builder(android.os.Process.myUid())
                 .setPackageName("com.android.shell").build();
-            Bundle extras=new Bundle();
-            extras.putBinder("journal",journalSource);
-            // FIX: reoffer the worker's original launch on every reconnect. No new server arguments.
-            extras.putString("launch",System.getenv("PURA_START"));
-            // FIX: carry the previous client death only, without any call identity.
-            if(lost!=null){
-                extras.putLong("lostAt",lost.at);extras.putLong("lostGap",lost.gap);
-            }
             return (Bundle)Class.forName("android.content.IContentProvider")
                 .getMethod("call",AttributionSource.class,String.class,String.class,String.class,Bundle.class)
-                .invoke(provider,source,Session.AUTH,"offer",Integer.toString(Session.VERSION),extras);
+                .invoke(provider,source,Session.AUTH,action,Integer.toString(Session.VERSION),extras);
         }finally{
             api.getMethod("removeContentProviderExternal",String.class,IBinder.class).invoke(am,Session.AUTH,token);
         }

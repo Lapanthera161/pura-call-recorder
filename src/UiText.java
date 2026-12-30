@@ -8,6 +8,32 @@ public final class UiText {
     public static String t(String key){
         if(!english||key==null)return key;
         switch(key){
+            case "После потери связи": return "After connection loss";
+            case "Отладка по Wi-Fi, ожидает отключения, задача, снимок сбоя, запуск EMUI, ключ": return "Wireless debugging, cleanup pending, scheduled job, loss snapshot, EMUI app launch, key";
+            case "Для переходов выбери папку CallRecord. Затем в специальных возможностях включи «Pura · Переходы из вызовов» и вернись назад. Служба проверяет окно «Диктофона» и нажимает «Назад». Текст не читает. Для записи она не нужна.": return "For shortcuts, select the CallRecord folder. Then enable Pura · Call shortcuts under Accessibility and go back. The service checks the Recorder window and presses Back. It does not read text. Recording works without it.";
+            case "1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start 2.1.0 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».": return "1. Connect to your home Wi-Fi and allow the recording service on the Pura home screen.\n\n2. Connect USB in Charge only mode. Cancel PC Manager. Select Set up Wi-Fi in Pura Start 2.1.0 on Windows.\n\n3. Confirm your network on the PC and tap Pair on the Pura home screen. If there is no prompt, use Enter code in Pura Wi-Fi settings and enter the ten digits from the PC. Select Finish on the computer. Never share the code. Enable manual App launch management in EMUI.\n\n4. To test, unplug USB, restart the phone and unlock it on the same network. Wait for Ready to record.";
+            case "Выбери функции и нажми «Начать настройку». Android попросит подтвердить доступ. Любой шаг можно пропустить.": return "Choose your features and tap Start setup. Android will ask you to confirm access. You can skip any step.";
+            case "Включи «Pura · Переходы из вызовов» и вернись назад. Если открылся общий список, найди Pura в «Установленных службах» или «Загруженных приложениях».": return "Turn on Pura · Call shortcuts and go back. If you see the full list, look for Pura under Installed services or Downloaded apps.";
+            case "Включить автозапуск по Wi-Fi?": return "Enable Wi-Fi auto-start?";
+            case "Подтверди, только если ты сейчас настраиваешь Pura Start на своём компьютере в домашней сети. Код уже передан. Pura получит доступ к локальному ADB и сможет временно включать беспроводную отладку. В это время смогут подключаться ранее разрешённые устройства.": return "Confirm only if you are setting up Pura Start on your computer on your home network. The code has been transferred. Pura will get local ADB access and can temporarily enable wireless debugging. Previously authorized devices can connect during that time.";
+            case "\n\nНажми «Завершить» на компьютере.": return "\n\nSelect Finish on your computer.";
+            case "Включить с сохранённым ключом": return "Enable with the saved key";
+            case "Для сопряжения нужен Pura Start на компьютере.": return "Pairing requires Pura Start on your computer.";
+            case "1 — да, 0 — нет, ? — нет данных": return "1 = yes, 0 = no, ? = unavailable";
+            case "Подключение, связь, запись, автозапись на паузе": return "Allowed, connected, recording, auto-recording paused";
+            case "Контакты, имена, журнал, направление": return "Contacts, names, call log, direction";
+            case "Папка, удаление, плеер, список": return "Folder, delete, player, list";
+            case "Спецвозможности, подключение службы переходов": return "Accessibility, shortcut service connected";
+            case "Энергосбережение, исключение из оптимизации, ограничение фона": return "Battery saver, optimization exemption, background restriction";
+            case "Режим разработчика, USB, отладка при зарядке": return "Developer mode, USB debugging, charging-only debugging";
+            case "Wi-Fi, автозапуск, сопряжение, доступ к настройкам": return "Wi-Fi, auto-start, pairing, settings permission";
+            case "Отладка по Wi-Fi, ожидает отключения, задача, запуск EMUI, ключ": return "Wireless debugging, cleanup pending, scheduled job, EMUI app launch, key";
+            case "Последняя проверка Wi-Fi": return "Last Wi-Fi check";
+            case "Последнее завершение приложения по данным Android": return "Last app exit reported by Android";
+            case "Диспетчер запуска Huawei проверь вручную. Текущие ограничения не доказывают причину остановки службы.": return "Check Huawei App launch manually. Current restrictions do not establish why the service stopped.";
+            case "Часть проверок недоступна": return "Some checks are unavailable";
+            case "Не удалось скопировать отчёт": return "Could not copy the report";
+            case "Отчёт для поддержки содержит настройки, ограничения фона и события. Без номеров, имён, звука, адресов сети и кодов.": return "The support report includes settings, background restrictions and events. It excludes numbers, names, audio, network addresses and codes.";
             case "О приложении": return "About";
             case "Pura Запись": return "Pura Call Recorder";
             case "Версия ": return "Version ";

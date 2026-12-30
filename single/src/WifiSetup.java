@@ -11,7 +11,7 @@ import android.graphics.*;
 public final class WifiSetup extends Activity {
     private TextView title,detail,hint;
     private Button start;
-    private TextView disable,pairing;
+    private TextView disable,pairing,reuse;
     private PuraStyle s;
     private boolean running;
     @Override public void onCreate(Bundle b){
@@ -25,6 +25,7 @@ public final class WifiSetup extends Activity {
         hint=s.note(l,"");
         LinearLayout setup=s.card(l);
         s.action(setup,UiText.t("Доступ и безопасность"),"details",v->security());
+        reuse=s.action(setup,UiText.t("Включить с сохранённым ключом"),"again",v->confirm(true));
         pairing=s.action(setup,UiText.t("Повторить сопряжение"),"usb",v->confirm());
         disable=s.action(s.card(l),UiText.t("Выключить автозапуск"),null,v->{
             WifiRecovery.disable(App.self);refresh();
@@ -39,19 +40,20 @@ public final class WifiSetup extends Activity {
     }
     private void instructions(){
         new AlertDialog.Builder(this).setTitle(UiText.t("Один раз с компьютером"))
-            .setMessage(UiText.t("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start 2.1.0 выбери «Настроить Wi-Fi».\n\n3. Проверь точку доступа. Вернись на этот экран и нажми «Ввести код». Введи десять цифр с компьютера и заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи»."))
+            .setMessage(UiText.t("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start 2.1.0 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи»."))
             .setPositiveButton(UiText.t("Понятно"),null).show();
     }
     private void begin(){
         if(WifiRecovery.enabled(App.self)){attempt(null);return;}
         if(!WifiRecovery.granted(App.self))instructions();else confirm();
     }
-    private void confirm(){
+    private void confirm(){confirm(false);}
+    private void confirm(boolean saved){
         if(!App.self.enabled()){App.self.notice(UiText.t("Сначала разреши подключение на главной"));return;}
         if(!WifiRecovery.granted(App.self)){instructions();return;}
         new AlertDialog.Builder(this).setTitle(UiText.t("Разрешить восстановление?"))
             .setMessage(UiText.t("Pura получит доступ к локальному ADB с правами shell и сможет временно включать беспроводную отладку. Android проверяет доверие к точке Wi-Fi. Другие доверенные устройства тоже смогут подключиться в это время.\n\nДоступ к системным настройкам и доверие Android сохраняются отдельно. Включай только на своём телефоне и в домашней сети."))
-            .setPositiveButton(UiText.t("Продолжить"),(d,w)->pairDialog()).setNegativeButton(UiText.t("Отмена"),null).show();
+            .setPositiveButton(UiText.t("Продолжить"),(d,w)->{if(saved)attempt(null,true);else pairDialog();}).setNegativeButton(UiText.t("Отмена"),null).show();
     }
     private EditText field(LinearLayout fields,String label,int max){
         EditText e=new EditText(this);e.setHint(label);e.setSingleLine();e.setSaveEnabled(false);
@@ -71,13 +73,15 @@ public final class WifiSetup extends Activity {
             String code=pin.getText().toString();pin.setText("");d.dismiss();attempt(code);
         });
     }
-    private void attempt(String code){
+    private void attempt(String code){attempt(code,false);}
+    private void attempt(String code,boolean saved){
         if(running)return;
         running=true;refresh();
-        WifiRecovery.manual(App.self,code,result->runOnUiThread(()->{
+        java.util.function.Consumer<String> done=result->runOnUiThread(()->{
             running=false;
             if(!isFinishing()&&!isDestroyed()){refresh();detail.setText(result);}
-        }));
+        });
+        if(saved)WifiRecovery.reuse(App.self,done);else WifiRecovery.manual(App.self,code,done);
     }
     private void refresh(){
         App a=App.self;
@@ -88,6 +92,8 @@ public final class WifiSetup extends Activity {
         hint.setText(on?UiText.t("Если служба не восстановилась, используй обычный запуск по USB."):UiText.t("Для первой настройки нужны Pura Start 2.1.0 для Windows и USB-кабель."));
         start.setText(on?UiText.t("Проверить сейчас"):granted?UiText.t("Ввести код"):UiText.t("Как настроить с компьютером"));
         pairing.setVisibility(on&&granted?View.VISIBLE:View.GONE);
+        reuse.setVisibility(!on&&granted&&WifiRecovery.paired(a)?View.VISIBLE:View.GONE);
+        reuse.setEnabled(!running);
         pairing.setEnabled(!running);start.setEnabled(!running);disable.setVisibility(on?View.VISIBLE:View.GONE);
         ((View)disable.getParent()).setVisibility(on?View.VISIBLE:View.GONE);
     }

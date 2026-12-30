@@ -3,6 +3,15 @@ import static local.pura.WifiPolicy.*;
 public final class WifiPolicyTest {
     static void expect(boolean v){if(!v)throw new AssertionError();}
     public static void main(String[] args){
+        // TEST: foreground handoff only, not a way to pair when the owner is absent.
+        expect(offer(2000,true,true,100,101,"0123456789"));
+        expect(!offer(10000,true,true,100,101,"0123456789"));
+        expect(!offer(2000,false,true,100,101,"0123456789"));
+        expect(!offer(2000,true,false,100,101,"0123456789"));
+        expect(!offer(2000,true,true,100,90100,"0123456789"));
+        expect(!offer(2000,true,true,100,99,"0123456789"));
+        expect(!offer(2000,true,true,100,101,"0123456789Z"));
+        expect(!reuse(false,true,true)&&!reuse(true,false,true)&&!reuse(true,true,false)&&reuse(true,true,true));
         // TEST: refuse automatic starts until BOTH opt-ins, a saved pairing, Wi-Fi and idle call state.
         for(int i=0;i<64;i++){
             boolean run=eligible((i&1)!=0,(i&2)!=0,(i&4)!=0,(i&8)!=0,(i&16)!=0,(i&32)!=0);

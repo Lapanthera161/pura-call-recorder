@@ -6,7 +6,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import static local.pura.SetupPolicy.*;
@@ -16,7 +15,7 @@ public final class FirstSetup extends Activity {
     private static final String SEEN="setup_seen", SHOW="show";
     private static final String CONTACTS=android.Manifest.permission.READ_CONTACTS;
     private static final String CALLS=android.Manifest.permission.READ_CALL_LOG;
-    private static final int CHOOSE=0, RUN=1, RESULT=2, EXPLAIN=3;
+    private static final int CHOOSE=0, RUN=1, RESULT=2;
     private int show,chosen,phase,pending,waiting;
     private boolean resumed;
     private PuraStyle s;
@@ -82,7 +81,6 @@ public final class FirstSetup extends Activity {
             }
         }
         if(phase==RESULT)results();
-        else if(phase==EXPLAIN)explain();
         else choices();
     }
     @Override protected void onSaveInstanceState(Bundle b){
@@ -95,7 +93,7 @@ public final class FirstSetup extends Activity {
         LinearLayout footer=s.box(false);
         body=SettingsHub.screen(this,s,UiText.t("Мастер настройки"),footer);
         read=remove=play=list=null;
-        s.note(body,UiText.t("Отметь нужные функции. Pura запросит доступ по очереди. Любой шаг можно пропустить."));
+        s.note(body,UiText.t("Выбери функции и нажми «Начать настройку». Android попросит подтвердить доступ. Любой шаг можно пропустить."));
         int done=ready(this);
         LinearLayout card=s.card(body);
         option(card,SERVICE,done,UiText.t("Подключение службы"),UiText.t("Разрешить подключение к службе с правами ADB. Для запуска нужен Pura Start на доверенном ПК. Получи согласие собеседника. Pura его не предупреждает."));
@@ -106,7 +104,7 @@ public final class FirstSetup extends Activity {
         option(card,PLAY,done,UiText.t("Плеер из журнала вызовов"),UiText.t("Открывать нужный разговор по кнопке ▶."));
         option(card,LIST,done,UiText.t("Список из меню «Вызовы»"),UiText.t("Открывать записи Pura через четыре точки."));
         if((show&(PLAY|LIST|ACCESS))!=0)
-            s.note(body,UiText.t("Оба перехода требуют чтения CallRecord и службы «Pura · Переходы из вызовов» в специальных возможностях. Служба проверяет окно «Диктофона» и нажимает «Назад» для перехода. Текст не читает."));
+            s.note(body,UiText.t("Для переходов выбери папку CallRecord. Затем в специальных возможностях включи «Pura · Переходы из вызовов» и вернись назад. Служба проверяет окно «Диктофона» и нажимает «Назад». Текст не читает. Для записи она не нужна."));
         s.pill(footer,UiText.t("Начать настройку"),v->begin());
         link(footer,UiText.t("Пропустить"),this::finish);
     }
@@ -162,38 +160,40 @@ public final class FirstSetup extends Activity {
         if(phase!=RUN||!resumed||waiting!=0||isFinishing()||isDestroyed())return;
         if(busy()){results();return;}
         if(pending==0){results();return;}
+        // FIX: never repeat a rejected permission when the system returned a partial grant.
+        int reads=pending&(NAMES|LOG);
+        if(reads!=0){
+            int missing=SetupPolicy.batch(reads,grants(this));
+            pending&=~reads;
+            activate(reads&~missing);
+            if(missing==0){advance();return;}
+            waiting=missing;
+            String[] wanted=missing==(NAMES|LOG)?new String[]{CONTACTS,CALLS}:
+                new String[]{missing==NAMES?CONTACTS:CALLS};
+            try{requestPermissions(wanted,missing);}
+            catch(RuntimeException denied){waiting=0;App.self.notice(UiText.t("Android не открыл запрос доступа"));advance();}
+            return;
+        }
         int step=Integer.lowestOneBit(pending);
         // Ask for the folder before opening system accessibility settings, even with write selected.
         if((pending&WRITE)!=0&&step==ACCESS)step=WRITE;
         pending&=~step;
         if((grants(this)&step)!=0){activate(step);advance();return;}
-        if(step==ACCESS){explain();return;}
+        // FIX: the selected shortcuts and scope were explained before the owner's Start tap.
+        if(step==ACCESS){
+            waiting=ACCESS;
+            if(!SettingsHub.openAccess(this,ACCESS)){waiting=0;advance();}
+            return;
+        }
         waiting=step;
         try{
-            if(step==LOG||step==NAMES)requestPermissions(new String[]{step==LOG?CALLS:CONTACTS},step);
-            else startActivityForResult(Player.folderIntent(step==WRITE),step);
+            startActivityForResult(Player.folderIntent(step==WRITE),step);
         }catch(RuntimeException e){waiting=0;App.self.notice(UiText.t("Android не открыл запрос доступа"));advance();}
-    }
-    // FIX: explain the two actions before leaving Pura. Never toggle system services programmatically.
-    private void explain(){
-        phase=EXPLAIN;
-        body=SettingsHub.screen(this,s,UiText.t("Специальные возможности"));
-        s.note(body,UiText.t("Для переходов открой «Установленные службы» или «Загруженные приложения». Включи «Pura · Переходы из вызовов» и вернись назад."));
-        s.note(body,UiText.t("Служба работает только с окном «Диктофона». Она проверяет его структуру и нажимает «Назад», чтобы открыть список или плеер Pura. Для самой записи звонков этот доступ не требуется."));
-        s.pill(body,UiText.t("Открыть специальные возможности"),v->{
-            if(waiting!=0||phase!=EXPLAIN)return;
-            if(busy()){results();return;}
-            phase=RUN;
-            waiting=ACCESS;
-            try{startActivityForResult(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),ACCESS);}
-            catch(RuntimeException e){waiting=0;App.self.notice(UiText.t("Открой специальные возможности в настройках"));advance();}
-        });
-        link(body,UiText.t("Пропустить"),this::results);
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(waiting!=code||(code!=NAMES&&code!=LOG))return;
-        if(results.length==1&&results[0]==PackageManager.PERMISSION_GRANTED)activate(grants(this)&code);
+        if(waiting!=code||code==0||(code&~(NAMES|LOG))!=0)return;
+        activate(grants(this)&code);
         waiting=0;advance();
     }
     @Override protected void onActivityResult(int code,int result,Intent data){

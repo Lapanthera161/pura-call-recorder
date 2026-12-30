@@ -4,6 +4,14 @@ package local.pura;
 public final class SetupPolicyTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
+        // TEST: request both groups together, accept only the grants Android actually returned.
+        int reads=SetupPolicy.NAMES|SetupPolicy.LOG;
+        check(SetupPolicy.batch(reads|SetupPolicy.ACCESS|SetupPolicy.FOLDER,0)==reads);
+        check(SetupPolicy.batch(reads,SetupPolicy.NAMES)==SetupPolicy.LOG);
+        check(SetupPolicy.batch(SetupPolicy.LOG,0)==SetupPolicy.LOG);
+        check(SetupPolicy.batch(reads,reads)==0);
+        check(SetupPolicy.batch(SetupPolicy.FOLDER,0)==0);
+        check(SetupPolicy.batch(SetupPolicy.NAMES,SetupPolicy.LOG)==SetupPolicy.NAMES);
         int base=SetupPolicy.LEGACY;
         int next=1<<12;
         check(SetupPolicy.offer(false,-1,base,0)==base);

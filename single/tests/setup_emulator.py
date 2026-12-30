@@ -68,19 +68,24 @@ else:
         shell('mkdir -p /sdcard/Sounds/CallRecord')
         if case=='allow':tap('Удаление записей')
         tap('Начать настройку')
-        tap('Allow','Разрешить')
-        if case=='allow':
-            # // TEST: the system permission controller can use its own locale for the app label.
-            find("Allow Pura Call Recorder to access your phone call logs?",
-                 "Allow Pura Запись to access your phone call logs?")
-            tap('Allow','Разрешить')
-        else:tap("Don't allow","Don’t allow",'Deny','Не разрешать')
+        # // TEST: Android chooses the order for a batch. Respond by scope, not position.
+        seen=set()
+        for _ in range(2):
+            dialog=next(n.get('text','').casefold() for n in view()
+                        if n.get('resource-id','').endswith(':id/permission_message'))
+            scope='contacts' if 'contact' in dialog or 'контакт' in dialog else 'log'
+            seen.add(scope)
+            if case=='allow' or scope=='contacts':tap('Allow','Разрешить')
+            else:tap("Don't allow","Don’t allow",'Deny','Не разрешать')
+        assert seen=={'log','contacts'}
         tap('Use this folder');tap('Allow')
-        find('Открыть специальные возможности')
+        # // TEST: no extra navigation button after authorizing the call folder.
+        for _ in range(12):
+            if 'com.android.settings' in shell('dumpsys window | grep mCurrentFocus'):break
+            time.sleep(.5)
+        else:raise AssertionError('Did not reach the accessibility screen')
+        assert 'Accessibility' in shell('dumpsys window | grep mCurrentFocus')
         snap('access')
-        tap('Открыть специальные возможности')
-        time.sleep(1)
-        assert 'com.android.settings' in shell('dumpsys window | grep mCurrentFocus')
         shell('input keyevent BACK')
         find('Результат настройки')
         text='\n'.join(n.get('text','') for n in view())
@@ -90,6 +95,11 @@ else:
         else:
             assert 'Направление звонков · выключено' in text and 'только чтение' in text,text
         assert 'Для записи запусти Pura Start' in text
+        # // TEST: only the safe summary provided for the matching Windows helper.
+        check=shell('dumpsys activity '+pkg+'/local.pura.Home pura-support | grep PuraCheck')
+        for field in ('contacts=1 names=1','folder=1','accessibility=0 bound=0','emui_launch=?','saver=','restricted=','paired=0','grant=0'):
+            assert field in check,check
+        assert ('log=1 directions=1' if case=='allow' else 'log=0 directions=0') in check
         snap('result' if case=='fresh' else 'allowed')
         shell('cmd uimode night yes');time.sleep(1.7)
         find('Результат настройки');snap('dark')

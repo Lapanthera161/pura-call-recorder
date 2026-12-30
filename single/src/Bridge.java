@@ -9,6 +9,12 @@ public final class Bridge extends ContentProvider {
     public boolean onCreate(){return true;}
     @Override public Bundle call(String method,String version,Bundle extras){
         App app=App.self;
+        // FIX: this separate request never returns a worker, grants access or starts pairing.
+        if("wifi-ticket".equals(method)||"wifi-end".equals(method)){
+            if(app!=null&&Binder.getCallingUid()==2000&&Integer.toString(Session.VERSION).equals(version))
+                WifiOffer.receive(app,method,extras);
+            return null;
+        }
         if(app==null||!"offer".equals(method)||!Integer.toString(Session.VERSION).equals(version)
                 ||!Session.accept(Binder.getCallingUid(),app.enabled(),app.permission(),Session.VERSION))return null;
         Bundle r=new Bundle();

@@ -57,13 +57,17 @@ Pura Start 2.1.0 · 2103 · Windows x64, .NET Framework 4.8
    В Pura 2.1.0 виден способ запуска. Основной — setsid, резервный — nohup.
    Подключение кабеля само по себе не меняет способ запуска уже работающей службы.
 
+При сбое нажми «Скопировать отчёт» в Pura Start. На телефоне та же кнопка находится
+в разделе «Диагностика». В отчётах нет кодов, номеров или аудио. Отправки нет.
+
 Необязательно, только для Pura 2.1.0. Чтобы восстанавливать службу после загрузки без ПК,
 нажми «Настроить Wi-Fi» в своей защищённой сети. Проверь адрес точки по роутеру.
 Потребуется право менять системные настройки, а после сопряжения приложение сможет
 выполнять действия с правами ADB. Доверие Android к точке и ключу сохраняется отдельно.
 Пока настройка идёт, оставь кабель подключённым. Не передавай код и не публикуй его.
-На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi → Ввести код.
-Введи десять цифр с компьютера. Нажми «Завершить» на ПК и проверь отключение отладки
+На главной Pura нажми «Связать». Если запроса нет, открой
+четыре точки → Настройки → Автозапуск по Wi-Fi и введи десять цифр с ПК. Дождись результата на телефоне.
+Нажми «Завершить» на ПК и проверь отключение отладки
 по Wi-Fi. Для отмены отключи автозапуск в Pura и нажми «Отозвать доступ» в Pura Start.
 Без настроенного Wi-Fi после перезагрузки повтори запуск через USB.
 Во время использования Pura на некоторых прошивках нужно оставлять все три переключателя включёнными.
@@ -87,12 +91,16 @@ top right. On the phone, use Pura → four dots → Settings → Language. Choic
    Pura → four dots → Diagnostics for Service connected. Pura 2.1.0 shows the original
    launch method (setsid or the nohup fallback). Reconnecting USB does not change it.
 
+For support, select Copy report in Pura Start and in Diagnostics on your phone.
+Reports exclude pairing codes, phone numbers and audio. Nothing is sent automatically.
+
 Optional Wi-Fi auto-start requires the matching 2103 APK. On your secure home network,
 select Set up Wi-Fi and check the access point address against your router. This grants
 system settings access and allows local ADB shell actions after pairing. Android stores
 trust for the network and key separately. Keep USB connected. Do not share the code.
-Open Pura → four dots → Settings → Wi-Fi auto-start → Enter code. Enter all ten digits,
-select Finish on your PC and verify wireless debugging is off. To undo, turn off auto-start
+Tap Pair on the Pura home screen. If you see no prompt, open the four dots → Settings →
+Wi-Fi auto-start and enter all ten digits from the PC. Wait for the result on your phone.
+Select Finish on your PC and verify wireless debugging is off. To undo, turn off auto-start
 in Pura, then select Revoke access on your PC. Without Wi-Fi setup, repeat USB startup
 after restarting your phone. On some firmware all three developer switches must stay
 enabled while using Pura. Turn off debugging when you stop using Pura.

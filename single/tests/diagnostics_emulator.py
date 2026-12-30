@@ -52,6 +52,10 @@ assert session(pid)==pid
 shell('kill -TERM '+pid)
 lost=expect('Нет связи со службой','Процесс службы завершился')
 assert lost.count('Процесс службы завершился')==1
+# // TEST: one context snapshot on loss, removed along with the event history.
+def sampled():
+    return 'loss_sample=1' in shell('dumpsys activity '+pkg+'/local.pura.Home pura-support | grep PuraCheck')
+assert sampled()
 # // TEST: after loss, keep only the historical row. Force a failed probe on this AVD, once.
 assert 'Запуск по' not in lost.split('Скопировать отчёт')[0] and 'Запуск по USB · setsid' in lost
 cmd=cmd.replace('/system/bin/setsid /system/bin/true','/system/bin/setsid /system/bin/false')
@@ -85,4 +89,5 @@ x,y,r,b=map(int,re.findall(r'\d+',buttons[0].get('bounds')))
 shell('input tap %s %s'%((x+r)//2,(y+b)//2))
 expect('Служба на связи','Событий пока нет','Запуск по USB · nohup (резерв)')
 shell('input keyevent BACK')
+assert 'loss_sample=0' in shell('dumpsys activity '+pkg+'/local.pura.Home pura-support | grep PuraCheck')
 print('PASS: journal cleared, service still ready',flush=True)

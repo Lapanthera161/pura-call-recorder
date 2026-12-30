@@ -71,7 +71,24 @@ entry=(p/'src/Home.java').read_text(encoding="utf-8")
 assert 'Intent.ACTION_MAIN.equals(launch.getAction())' in entry
 assert 'launch.hasCategory(Intent.CATEGORY_LAUNCHER))FirstSetup.offer(this)' in entry
 setup=(p/'src/FirstSetup.java').read_text(encoding="utf-8")
-assert 'ACTION_ACCESSIBILITY_SETTINGS' in setup and 'RecorderButton.connected' in setup
+assert 'SettingsHub.openAccess(' in setup and 'RecorderButton.connected' in setup
+# // TEST: direct details only when allowed, fail back to the standard Android page.
+assert 'android.settings.ACCESSIBILITY_DETAILS_SETTINGS' in hub and 'Intent.EXTRA_COMPONENT_NAME' in hub
+assert 'requestPermissions(' in setup and 'SetupPolicy.batch(' in setup
+assert 'Settings.Secure.put' not in hub and 'explain();' not in setup
+# // TEST: collect only system flags on disconnection and forget the snapshot when clearing events.
+history=(p/'src/ServiceJournal.java').read_text(encoding="utf-8")
+assert 'powerAtLoss' in history and 'isPowerSaveMode' in history and 'isBackgroundRestricted' in history
+assert 'remove("powerAtLoss")' in history and 'sampleLoss(' in history
+report=(p/'src/SetupReport.java').read_text(encoding="utf-8")
+for field in ('isPowerSaveMode','isBackgroundRestricted','isIgnoringBatteryOptimizations','allow_charging_adb','READ_CALL_LOG','READ_CONTACTS','RecorderButton.connected','WifiRecovery','getHistoricalProcessExitReasons'):
+    assert field in report,field
+for unsafe in ('getSSID','getBSSID','getLine1Number','getSubscriberId','getDescription()','getMessage()','getSerial('):
+    assert unsafe not in report,unsafe
+handoff=(p/'src/WifiOffer.java').read_text(encoding="utf-8")
+assert 'FLAG_SECURE' in handoff and 'WifiPolicy.offer(' in handoff
+assert all(k not in handoff for k in ('putExtra(', 'getSharedPreferences', 'Log.', 'Clipboard', 'System.out'))
+assert 'Binder.getCallingUid()' in (p/'src/Bridge.java').read_text(encoding='utf-8')
 assert 'Settings.Secure.put' not in setup and 'WifiRecovery.enable' not in setup
 assert 'Мастер настройки' in hub and 'FirstSetup.class' in hub
 

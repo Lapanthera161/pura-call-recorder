@@ -18,6 +18,19 @@ final class WifiRecovery {
     private static final AtomicBoolean running=new AtomicBoolean();
     private static final NetworkRequest WIFI=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
     private static SharedPreferences prefs(Context a){return a.getSharedPreferences("wifi_restore",0);}
+    static boolean paired(Context a){return prefs(a).getBoolean("paired",false);}
+    static boolean pending(Context a){return prefs(a).getBoolean(PENDING,false);}
+    static boolean connected(App a){return network(a)!=null;}
+    static boolean scheduled(App a){return a.getSystemService(JobScheduler.class).getPendingJob(ID)!=null;}
+    static String lastCheck(App a){
+        SharedPreferences p=prefs(a);
+        long at=p.getLong("checked",0);
+        if(at<=0)return "—";
+        String phase=p.getString("stage","?");
+        if(!phase.matches("[a-z-]{1,24}"))phase="?";
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",java.util.Locale.ROOT).format(at)
+            +" · "+phase+" · "+localized(p.getString("detail",""));
+    }
     static boolean enabled(Context a){return prefs(a).getBoolean("opt",false)&&prefs(a).getBoolean("paired",false);}
     static boolean granted(Context a){return a.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS")==PackageManager.PERMISSION_GRANTED;}
     static String summary(Context a){
@@ -87,7 +100,7 @@ final class WifiRecovery {
     static synchronized void disable(App a){
         stopWaiting(a);
         generation.incrementAndGet();
-        prefs(a).edit().remove("opt").remove("detail").apply();
+        prefs(a).edit().remove("opt").remove("detail").remove("stage").remove("checked").apply();
         a.getSystemService(JobScheduler.class).cancel(ID);
         if(!running.get())cleanup(a);
     }
@@ -109,14 +122,14 @@ final class WifiRecovery {
                 return false;
             }
         });
-        if(!accepted)prefs(a).edit().putString("detail","Не удалось поставить задачу. Проверь запуск вручную.").apply();
+        if(!accepted)prefs(a).edit().putString("stage","schedule").putLong("checked",System.currentTimeMillis()).putString("detail","Не удалось поставить задачу. Проверь запуск вручную.").apply();
     }
     public static final class Boot extends BroadcastReceiver {
         @Override public void onReceive(Context c,Intent i){
             boolean booted=Intent.ACTION_BOOT_COMPLETED.equals(i.getAction());
             if(!booted&&!Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()))return;
             App a=(App)c.getApplicationContext();
-            if(booted)prefs(a).edit().remove("detail").apply();
+            if(booted)prefs(a).edit().remove("detail").remove("checked").remove("stage").apply();
             schedule(a,0,booted);
         }
     }
@@ -139,7 +152,7 @@ final class WifiRecovery {
                 });
                 return true;
             }
-            runAsync(a,null,()->stamp==token,result->getMainExecutor().execute(()->{
+            runAsync(a,null,false,()->stamp==token,result->getMainExecutor().execute(()->{
                 if(current!=p||stamp!=token)return;
                 current=null;jobFinished(p,false);
                 if(!a.permission())schedule(a,p.getExtras().getInt("attempt",0)+1);
@@ -153,9 +166,16 @@ final class WifiRecovery {
         }
     }
     static void manual(App a,String code,Consumer<String> done){
-        runAsync(a,code,()->true,done);
+        runAsync(a,code,false,()->true,done);
     }
-    static int wireless(Context a){return Settings.Global.getInt(a.getContentResolver(),WIRELESS,-1);}
+    // FIX: explicit reuse only. Never replace a missing/revoked key or create an Android pairing.
+    static void reuse(App a,Consumer<String> done){
+        runAsync(a,null,true,()->true,done);
+    }
+    static int wireless(Context a){
+        try{return Settings.Global.getInt(a.getContentResolver(),WIRELESS,-1);}
+        catch(SecurityException unavailable){return -1;}
+    }
     private static boolean developer(App a){
         return WifiPolicy.allowed(Settings.Global.getInt(a.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0),
             Settings.Global.getInt(a.getContentResolver(),Settings.Global.ADB_ENABLED,0));
@@ -188,38 +208,46 @@ final class WifiRecovery {
         }
         return text.toString();
     }
-    private static void runAsync(App a,String code,BooleanSupplier current,Consumer<String> done){
+    private static void runAsync(App a,String code,boolean reuse,BooleanSupplier current,Consumer<String> done){
         if(!running.compareAndSet(false,true)){done.accept(UiText.t("Проверка уже идёт"));return;}
         int stamp=generation.get();
         new Thread(()->{
             String result;
+            AtomicReference<String> stage=new AtomicReference<>("preflight");
             try{
-                result=attempt(a,code,()->current.getAsBoolean()&&stamp==generation.get());
+                result=attempt(a,code,reuse,()->current.getAsBoolean()&&stamp==generation.get(),stage::set);
             }
             catch(java.net.SocketTimeoutException e){result="Не найден локальный канал ADB. Проверь доверие к домашней сети в Pura Start.";}
             catch(InterruptedException e){result="Проверка прервана. Попробуй после звонка в той же сети.";}
             catch(IllegalStateException e){result="Служба не ответила. Используй Pura Start через USB."+kind(e);}
             catch(Exception|LinkageError e){result=code==null?"Соединение не подтверждено. Повтори сопряжение в Pura Start.":"Проверь код и доступ к сети. Сопряжение не подтверждено.";result+=kind(e);}
-            finally{cleanup(a);running.set(false);}
-            if(prefs(a).getBoolean(PENDING,false))result="Проверь беспроводную отладку. Выключение не подтверждено.";
-            if(stamp==generation.get())prefs(a).edit().putString("detail",result).apply();
+            finally{cleanup(a);}
+            synchronized(WifiRecovery.class){
+                if(pending(a)){stage.set("cleanup");result="Проверь беспроводную отладку. Выключение не подтверждено.";}
+                if(stamp==generation.get())prefs(a).edit().putString("detail",result)
+                    .putString("stage",stage.get()).putLong("checked",System.currentTimeMillis()).apply();
+                running.set(false);
+            }
             done.accept(localized(result));
         },"Pura-restore").start();
     }
-    private static String attempt(App a,String code,BooleanSupplier current)throws Exception {
-        boolean pair=code!=null;
+    private static String attempt(App a,String code,boolean reuse,BooleanSupplier current,Consumer<String> stage)throws Exception {
+        boolean pair=code!=null,interactive=pair||reuse;
+        if(reuse&&!WifiPolicy.reuse(paired(a),granted(a),LocalClient.keyState()==1))
+            return "Для сопряжения нужен Pura Start на компьютере.";
         if(!cleanup(a))return "Проверь состояние отладки по Wi-Fi";
-        if(!current.getAsBoolean()||!a.enabled()||(!pair&&!enabled(a)))return "Восстановление выключено";
-        if(!pair&&a.permission())return "Служба уже на связи";
+        if(!current.getAsBoolean()||!a.enabled()||(!interactive&&!enabled(a)))return "Восстановление выключено";
+        if(!interactive&&a.permission())return "Служба уже на связи";
         if(!granted(a)||!developer(a))return "Проверь отладку по USB и настрой доступ в Pura Start.";
         Network start=network(a);
         if(start==null)return "Ждём подключения к Wi-Fi";
-        if(!WifiPolicy.eligible(a.enabled(),pair||enabled(a),pair||prefs(a).getBoolean("paired",false),
-                true,!pair&&a.permission(),a.busy||a.attached||a.call()))return "Дождись завершения разговора";
+        if(!WifiPolicy.eligible(a.enabled(),interactive||enabled(a),interactive||prefs(a).getBoolean("paired",false),
+                true,!interactive&&a.permission(),a.busy||a.attached||a.call()))return "Дождись завершения разговора";
         long end=SystemClock.elapsedRealtime()+24000;
         BooleanSupplier ok=()->current.getAsBoolean()&&a.enabled()&&!a.busy&&!a.attached&&!a.call()
             &&SystemClock.elapsedRealtime()<end&&start.equals(network(a))&&granted(a)&&developer(a);
         if(!ok.getAsBoolean())throw new InterruptedException();
+        stage.accept("wifi");
         int before=wireless(a);
         if(before<0)return "Прошивка не сообщает состояние отладки по Wi-Fi";
         if(pair&&before!=1)return "Сначала запусти сопряжение в Pura Start.";
@@ -235,7 +263,8 @@ final class WifiRecovery {
         AtomicBoolean expired=new AtomicBoolean();
         BooleanSupplier valid=()->!expired.get()&&ok.getAsBoolean()&&wireless(a)==1;
         FutureTask<Void> request=new FutureTask<>(()->{
-            LocalClient client=new LocalClient(pair);
+            stage.accept("key");
+            LocalClient client=new LocalClient(pair,stage);
             if(pair)client.pair(a,code,valid);
             if(!valid.getAsBoolean())throw new InterruptedException();
             client.verifyOrStart(a,valid);
@@ -253,13 +282,15 @@ final class WifiRecovery {
             expired.set(true);request.cancel(true);
         }
         if(!ok.getAsBoolean()||!a.permission())throw new InterruptedException();
-        if(pair){
+        if(interactive){
+            stage.accept("save");
             synchronized(WifiRecovery.class){
                 if(!current.getAsBoolean())throw new InterruptedException();
                 if(!prefs(a).edit().putBoolean("opt",true).putBoolean("paired",true).commit())
                     return "Не удалось сохранить настройку";
             }
         }
+        stage.accept("verified");
         return "Локальный канал проверен. Служба на связи.";
     }
 }

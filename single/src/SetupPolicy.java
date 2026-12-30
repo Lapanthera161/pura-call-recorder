@@ -9,6 +9,8 @@ final class SetupPolicy {
         int known=seen>=0?seen:(upgrade?LEGACY:0);
         return available&~known&~ready;
     }
+    // FIX: batch only opted-in dangerous permissions. SAF and accessibility are separate.
+    static int batch(int pending,int granted){return pending&~granted&(NAMES|LOG);}
     static int steps(int selected,int granted){
         int required=selected&(NAMES|LOG|FOLDER|WRITE);
         if((selected&(PLAY|LIST))!=0)required|=FOLDER|ACCESS;

@@ -102,6 +102,27 @@ public final class SettingsHub extends Activity {
                 });
         }catch(RuntimeException unsupported){App.self.notice(manual);}
     }
+    // FIX: on devices where Details is system-only, Settings is still available.
+    static boolean openAccess(Activity host,int request){
+        String component=new ComponentName(host,RecorderButton.class).flattenToString();
+        Intent details=new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            .putExtra(Intent.EXTRA_COMPONENT_NAME,component);
+        Intent list=new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .putExtra(":settings:fragment_args_key",component);
+        for(Intent i:new Intent[]{details,list}){
+            try{
+                android.content.pm.ResolveInfo best=host.getPackageManager().resolveActivity(i,
+                    android.content.pm.PackageManager.MATCH_SYSTEM_ONLY|android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                if(best!=null&&best.activityInfo!=null){
+                    if(best.activityInfo.permission!=null&&host.checkSelfPermission(best.activityInfo.permission)
+                            !=android.content.pm.PackageManager.PERMISSION_GRANTED)continue;
+                    i.setClassName(best.activityInfo.packageName,best.activityInfo.name);
+                }else if(i==details)continue;
+                host.startActivityForResult(i,request);return true;
+            }catch(RuntimeException unsupported){/* try the public screen */}
+        }
+        App.self.notice(UiText.t("Открой специальные возможности в настройках"));return false;
+    }
     private void powerHelp(){powerHelp(this);}
     static void powerHelp(Activity host){
         new android.app.AlertDialog.Builder(host).setTitle(UiText.t("Ручное управление запуском"))
@@ -123,8 +144,7 @@ public final class SettingsHub extends Activity {
         ready=s.note(page,"");
         LinearLayout access=s.card(page);
         permission=description(access,s.action(access,UiText.t("Специальные возможности"),"tune",v->{
-            try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
-            catch(RuntimeException e){App.self.notice(UiText.t("Открой специальные возможности в настройках"));}
+            openAccess(this,-1);
         }));
         s.divider(access,36);
         folder=description(access,s.action(access,UiText.t("Папка CallRecord"),"history",v->

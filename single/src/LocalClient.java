@@ -18,7 +18,16 @@ final class LocalClient {
     private static final String KEY="pura.recovery.v2", LOCAL="127.0.0.1";
     private final PrivateKey key;
     private final Certificate cert;
-    LocalClient(boolean create) throws Exception {
+    // FIX: a diagnostic probe must never generate or export a key.
+    static int keyState(){
+        try{
+            KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
+            return store.containsAlias(KEY)?1:0;
+        }catch(Exception e){return -1;}
+    }
+    private final java.util.function.Consumer<String> stage;
+    LocalClient(boolean create,java.util.function.Consumer<String> stage) throws Exception {
+        this.stage=stage;
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
         if(!ks.containsAlias(KEY)){
             if(!create)throw new KeyStoreException();
@@ -39,8 +48,10 @@ final class LocalClient {
         // FIX: ignore cached announcements for a previous, closed local socket.
         Set<Integer> stale=new HashSet<>();
         for(int i=0;i<3;i++){
+            stage.accept("pair-discovery");
             int port=discover(a,AdbMdns.SERVICE_TYPE_TLS_PAIRING,stale);
             if(!allowed.getAsBoolean())throw new InterruptedException();
+            stage.accept("pair-auth");
             try(PairingConnectionCtx ctx=new PairingConnectionCtx(LOCAL,port,code.getBytes(StandardCharsets.US_ASCII),key,cert,"Pura-Local")){
                 ctx.start();return;
             }catch(ConnectException closed){stale.add(port);}
@@ -78,8 +89,10 @@ final class LocalClient {
     void verifyOrStart(App a,BooleanSupplier allowed) throws Exception {
         Set<Integer> stale=new HashSet<>();
         for(int i=0;i<3;i++){
+            stage.accept("local-discovery");
             int port=discover(a,AdbMdns.SERVICE_TYPE_TLS_CONNECT,stale);
             if(!allowed.getAsBoolean())throw new InterruptedException();
+            stage.accept("local-connect");
             AdbConnection conn;
             try{
                 conn=new AdbConnection.Builder(LOCAL,port).setApi(Build.VERSION.SDK_INT)
@@ -96,12 +109,15 @@ final class LocalClient {
     private void verify(App a,AdbConnection conn,BooleanSupplier allowed)throws Exception {
         if(!allowed.getAsBoolean())throw new InterruptedException();
         {
+            stage.accept("local-auth");
             if(!conn.connect(5,TimeUnit.SECONDS,true))throw new IOException();
+            stage.accept("local-verify");
             try(AdbStream s=conn.open("shell:id -u")){
                 byte[] data=new byte[32];int n=s.read(data,0,data.length);
                 if(n<=0||!"2000".equals(new String(data,0,n,StandardCharsets.US_ASCII).trim()))throw new SecurityException();
             }
             if(a.permission())return;
+            stage.accept("service-start");
             String fixed=launch(a);
             if(!allowed.getAsBoolean()||a.attached||a.busy||a.call())throw new InterruptedException();
             if(a.permission())return;
