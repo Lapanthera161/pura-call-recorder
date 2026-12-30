@@ -105,13 +105,13 @@ final class WifiRecovery {
         if(!running.get())cleanup(a);
     }
     static void schedule(App a,int attempt){schedule(a,attempt,false);}
-    private static void schedule(App a,int attempt,boolean booted){
+    private static void schedule(App a,int attempt,boolean priority){
         if(!enabled(a)||!a.enabled()||a.permission()||!WifiPolicy.retry(attempt))return;
         JobScheduler js=a.getSystemService(JobScheduler.class);
         PersistableBundle extras=new PersistableBundle();extras.putInt("attempt",attempt);
         // FIX: the expedited job permits a network constraint but no minimum latency.
         // Build a fresh normal job on refusal, retaining Wi-Fi and the same job ID.
-        boolean accepted=WifiPolicy.enqueue(attempt,booted,(expedited,delayMs)->{
+        boolean accepted=WifiPolicy.enqueue(attempt,priority,(expedited,delayMs)->{
             JobInfo.Builder builder=new JobInfo.Builder(ID,new ComponentName(a,Job.class))
                 .setRequiredNetwork(WIFI).setExtras(extras);
             try{
@@ -130,7 +130,8 @@ final class WifiRecovery {
             if(!booted&&!Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()))return;
             App a=(App)c.getApplicationContext();
             if(booted)prefs(a).edit().remove("detail").remove("checked").remove("stage").apply();
-            schedule(a,0,booted);
+            // FIX: replacing the APK ends the old worker. Reuse an existing opt-in promptly.
+            schedule(a,0,true);
         }
     }
     public static final class Job extends JobService {

@@ -28,11 +28,14 @@ assert all(v in about for v in ['Honor и Huawei','Android 12 включител
 recovery=(src/'WifiRecovery.java').read_text(encoding='utf-8')
 assert 'getBoolean("opt",false)' in recovery and 'TRANSPORT_WIFI' in recovery and 'setRequiredNetwork' in recovery
 # // TEST: a ready normal job was held by the EMUI scheduler until Pura was opened.
-# Only BOOT_COMPLETED may request expedited execution. Keep the network gate in both paths.
+# // TEST: request expedited recovery for APK replacement and boot, keeping the network gate.
 assert 'setExpedited(true)' in recovery, 'boot recovery uses an ordinary batched job'
 assert 'WifiPolicy.enqueue(' in recovery
 assert 'if(expedited)' in recovery and 'else builder.setMinimumLatency(' in recovery
-assert 'schedule(a,0,booted)' in recovery and 'boolean booted=Intent.ACTION_BOOT_COMPLETED.equals(' in recovery
+receiver=recovery.split('class Boot extends BroadcastReceiver',1)[1].split('class Job extends JobService',1)[0]
+assert 'Intent.ACTION_BOOT_COMPLETED.equals(' in receiver and 'Intent.ACTION_MY_PACKAGE_REPLACED.equals(' in receiver
+assert 'schedule(a,0,true)' in receiver, 'an APK-only upgrade must also request expedited recovery'
+assert 'schedule(a,attempt,false)' in recovery and 'if(!enabled(a)||!a.enabled()||a.permission()' in recovery
 assert 'setOverrideDeadline(' not in recovery and 'setUserInitiated(' not in recovery
 # // TEST: a long call must not spend any of the three connection attempts.
 body=recovery.split('boolean onStartJob(',1)[1].split('boolean onStopJob(',1)[0]

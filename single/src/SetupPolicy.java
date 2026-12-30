@@ -11,6 +11,11 @@ final class SetupPolicy {
     }
     // FIX: batch only opted-in dangerous permissions. SAF and accessibility are separate.
     static int batch(int pending,int granted){return pending&~granted&(NAMES|LOG);}
+    // FIX: an existing read grant permits an immediate, explicit upgrade to write access.
+    static int defer(int pending,int granted,boolean connected){
+        if(connected||(granted&FOLDER)!=0)return 0;
+        return pending&(FOLDER|WRITE);
+    }
     static int steps(int selected,int granted){
         int required=selected&(NAMES|LOG|FOLDER|WRITE);
         if((selected&(PLAY|LIST))!=0)required|=FOLDER|ACCESS;

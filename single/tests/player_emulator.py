@@ -3,7 +3,7 @@ from pathlib import Path
 src=Path(__file__).with_name('catalog_emulator.py')
 exec(src.read_text('utf8').split('with tempfile.TemporaryDirectory()')[0])
 assert shell('getprop ro.hardware').strip()=='ranchu'
-assert 'versionCode=2103 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2110 ' in shell('dumpsys package '+pkg)
 def snap(name):
     out=Path('work')/('player-'+name+'.png')
     out.write_bytes(subprocess.check_output(['adb','-s','emulator-5582','exec-out','screencap','-p']))

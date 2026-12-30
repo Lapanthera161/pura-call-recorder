@@ -15,8 +15,15 @@ public final class Bridge extends ContentProvider {
                 WifiOffer.receive(app,method,extras);
             return null;
         }
-        if(app==null||!"offer".equals(method)||!Integer.toString(Session.VERSION).equals(version)
+        if(app==null||(!"offer".equals(method)&&!"folder-error".equals(method))
+                ||!Integer.toString(Session.VERSION).equals(version)
                 ||!Session.accept(Binder.getCallingUid(),app.enabled(),app.permission(),Session.VERSION))return null;
+        // FIX: report only a fixed error from the authorized shell. Never accept a path.
+        if("folder-error".equals(method)){
+            app.folderError=true;
+            app.journal.add(Diagnostics.Event.FOLDER_SETUP);
+            return null;
+        }
         Bundle r=new Bundle();
         r.putBinder("connection",new IShizukuServiceConnection.Stub(){
             @Override public void connected(IBinder worker)throws RemoteException {

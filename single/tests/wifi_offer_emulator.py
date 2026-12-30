@@ -2,8 +2,8 @@
 # Never print the temporary PIN, pass it via argv or persist it.
 from pathlib import Path
 import hashlib, re, subprocess, sys, time, xml.etree.ElementTree as ET
-if not __debug__ or sys.argv[1:]!=['--pair-lab']:
-    raise SystemExit('Use --pair-lab only on a temporary PuraSingle emulator with PuraLab WPA2')
+if not __debug__ or sys.argv[1:] not in (['--pair-lab'],['--pair-2103'],['--upgrade-2103']):
+    raise SystemExit('Use --pair-lab, --pair-2103 or --upgrade-2103 only on a temporary PuraSingle emulator with PuraLab WPA2')
 # Keep the entire lab, including the virtual phone, disposable.
 guard=r"""$q=Get-CimInstance Win32_Process | Where-Object {
     $_.Name -like 'qemu-system*' -and $_.CommandLine -match 'PuraSingle' -and
@@ -17,10 +17,37 @@ def shell(s):return adb('shell',s)
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert shell('getprop ro.boot.qemu')=='1' and shell('getprop ro.hardware')=='ranchu'
 assert 'connected to "PuraLab"' in shell('cmd wifi status') and shell('settings get global adb_wifi_enabled')=='0'
-assert 'versionCode=2103 ' in shell('dumpsys package '+pkg)
+# // TEST: update the signed APK alone, without any launch command, pairing or activity.
+if sys.argv[1:]==['--upgrade-2103']:
+    assert 'versionCode=2103 ' in shell('dumpsys package '+pkg)
+    assert 'auto=1 paired=1 grant=1' in shell('dumpsys activity '+pkg+'/local.pura.Home pura-support')
+    source=shell('pm path '+pkg).removeprefix('package:')
+    assert re.fullmatch(r'/data/app/[\w./=~+-]+/base.apk',source)
+    assert shell('sha256sum '+source).split()[0]=='22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21'
+    old=shell('pidof pura_single')
+    assert old.isdigit() and shell('test -e /sdcard/Sounds/CallRecord && echo found || echo absent')=='absent'
+    assert 'Success' in adb('install','-r','work/Pura-2.1.1-2110.apk')
+    assert 'versionCode=2110 ' in shell('dumpsys package '+pkg)
+    for _ in range(90):
+        pid=shell('pidof pura_single || true')
+        if pid.isdigit() and pid!=old and shell('settings get global adb_wifi_enabled')=='0' and shell('test -d /sdcard/Sounds/CallRecord && echo yes || echo no')=='yes': break
+        time.sleep(1)
+    else: raise AssertionError('No autonomous updated service or wireless debugging still active')
+    assert shell('ls -A /sdcard/Sounds/CallRecord')==''
+    shell('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n '+pkg+'/local.pura.Home')
+    state=shell('dumpsys activity '+pkg+'/local.pura.Home pura-support')
+    assert 'allow=1 live=1 recording=0' in state and 'auto=1 paired=1 grant=1 wireless=0 cleanup=0' in state
+    assert 'Wi-Fi' in shell('dumpsys activity '+pkg+'/local.pura.Home | grep PuraLaunch')
+    assert 'local.pura.Home' in shell('dumpsys window | grep mCurrentFocus')
+    print('PASS: 2103 to 2110, APK alone, new worker before UI, same Wi-Fi opt-in, empty folder, no new prompt')
+    sys.exit(0)
+# // TEST: use the actual published previous APK when preparing an upgrade.
+legacy=sys.argv[1:]==['--pair-2103']
+assert ('versionCode=2103 ' if legacy else 'versionCode=2110 ') in shell('dumpsys package '+pkg)
 path=shell('pm path '+pkg).removeprefix('package:')
 assert re.fullmatch(r'/data/app/[\w./=~+-]+/base.apk',path)
-assert shell('sha256sum '+path).split()[0]==hashlib.sha256(Path('work/2103-wifi/package/Pura-2.1.0-2103.apk').read_bytes()).hexdigest()
+expected='22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21' if legacy else hashlib.sha256(Path('work/Pura-2.1.1-2110.apk').read_bytes()).hexdigest()
+assert shell('sha256sum '+path).split()[0]==expected
 def support():
     return shell('dumpsys activity '+pkg+'/local.pura.Home pura-support | grep PuraCheck')
 def helper(action):

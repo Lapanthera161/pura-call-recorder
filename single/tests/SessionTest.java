@@ -3,9 +3,9 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,2103));
-        expect(!Session.accept(2000,false,false,2103));
-        expect(!Session.accept(2000,true,true,2103));
+        expect(!Session.accept(1000,true,false,2110));
+        expect(!Session.accept(2000,false,false,2110));
+        expect(!Session.accept(2000,true,true,2110));
         expect(!Session.accept(2000,true,false,1501));
         expect(!Session.accept(2000,true,false,1500));
         expect(!Session.accept(2000,true,false,1400));
@@ -29,7 +29,9 @@ public class SessionTest {
         expect(!Session.accept(2000,true,false,2100));
         expect(!Session.accept(2000,true,false,2101));
         expect(!Session.accept(2000,true,false,2102));
-        expect(Session.accept(2000,true,false,2103));
+        // TEST: the saved Wi-Fi key can carry over, the old worker cannot.
+        expect(!Session.accept(2000,true,false,2103));
+        expect(Session.accept(2000,true,false,2110));
         // TEST: only the same bound session can complete a late, explicit command.
         Object ui=new Object();
         Logic.StartGate start=new Logic.StartGate(100,4,ui);

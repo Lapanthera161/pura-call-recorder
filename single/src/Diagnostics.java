@@ -71,7 +71,8 @@ final class Diagnostics {
         USB_SETSID("Запуск по USB · setsid"),
         USB_NOHUP("Запуск по USB · nohup (резерв)"),
         WIFI_SETSID("Запуск по Wi-Fi · setsid"),
-        WIFI_NOHUP("Запуск по Wi-Fi · nohup (резерв)");
+        WIFI_NOHUP("Запуск по Wi-Fi · nohup (резерв)"),
+        FOLDER_SETUP("Не удалось подготовить Sounds/CallRecord. Проверь папку и повтори запуск службы.",true);
         final String text;
         String text(){return UiText.t(text);}
         final boolean problem;

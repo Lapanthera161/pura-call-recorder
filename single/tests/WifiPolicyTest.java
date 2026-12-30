@@ -34,7 +34,12 @@ public final class WifiPolicyTest {
         jobs.clear();
         expect(!enqueue(0,true,(fast,delay)->{jobs.add(fast+":"+delay);return false;}));
         expect(jobs.toString().equals("[true:0, false:3000]"));
-        // TEST: package updates, binder loss and retries stay normal, invalid attempts are inert.
+        // TEST: APK replacement can request priority once. Binder loss and retries stay normal.
+        jobs.clear();
+        expect(enqueue(0,true,(fast,delay)->jobs.add(fast+":"+delay)));
+        expect(enqueue(1,true,(fast,delay)->jobs.add(fast+":"+delay)));
+        expect(enqueue(2,true,(fast,delay)->jobs.add(fast+":"+delay)));
+        expect(jobs.toString().equals("[true:0, false:20000, false:90000]"));
         jobs.clear();
         for(int i=-1;i<=3;i++){
             expect(enqueue(i,false,(fast,delay)->jobs.add(fast+":"+delay))==retry(i));

@@ -136,13 +136,15 @@ public final class Home extends Player {
     // FIX: show a fixed activation command but never run arbitrary commands on the phone.
     static final String CMD="adb -d shell 'p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); test $(am get-current-user) = 0 && test -f \"$p\" || exit 1; via=usb; "+Session.LAUNCH+"'";
     static void instructions(Activity host){
+        // FIX: ready to paste from the existing platform-tools folder, no PATH edit.
+        String windowsCommand=".\\adb.exe"+CMD.substring(3);
         TextView t=new TextView(host);t.setTextIsSelectable(true);
         PuraStyle s=new PuraStyle(host);t.setPadding(s.dp(22),s.dp(10),s.dp(22),0);
-        t.setText(UiText.t("Подключи только этот телефон к доверенному ПК и подтверди отладку по USB. В Windows открой Pura Start. Если используешь Android Platform Tools вручную, выполни в PowerShell команду ниже.\n\n")+CMD+UiText.t("\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах."));
+        t.setText(UiText.t("Pura Start 2.1.0 не запускает эту версию по USB. Если уже настроен автозапуск, подключись к доверенной сети Wi-Fi.\n\nДля запуска по USB подключи только этот телефон к доверенному ПК и подтверди отладку. Открой PowerShell в папке с adb.exe и выполни команду ниже.\n\n")+windowsCommand+UiText.t("\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах."));
         ScrollView scroll=new ScrollView(host);scroll.addView(t);
         new android.app.AlertDialog.Builder(host).setTitle(UiText.t("Запуск через USB")).setView(scroll)
             .setPositiveButton(UiText.t("Закрыть"),null).setNeutralButton(UiText.t("Скопировать команду"),(d,w)->
-                host.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Pura",CMD))).show();
+                host.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Pura",windowsCommand))).show();
     }
     void action(){
         App a=App.self;
@@ -153,13 +155,27 @@ public final class Home extends Player {
                 a.allow(true);update();
             }).show();
     }
+    // FIX: if setup was closed before startup, resume on the home screen with the chosen scope.
+    private boolean waitingForFolder;
+    @Override boolean resumeSetupFolder(){
+        int scope=FirstSetup.deferred(this);
+        if(scope==0||!App.self.enabled())return false;
+        if(inUse())return true;
+        if(App.self.permission())pickFolder(scope==SetupPolicy.WRITE);
+        else instructions(this);
+        return true;
+    }
     void update(){
         App a=App.self;boolean live=a.permission();
+        boolean waiting=FirstSetup.deferred(this)!=0&&a.enabled()&&!live;
+        if(waiting||waitingForFolder)showFolderStep(waiting);
+        waitingForFolder=waiting;
         state.setText(live?UiText.t("Готово к записи"):a.enabled()?UiText.t("Нужен запуск службы"):UiText.t("Настройка записи"));
         boolean auto=a.mode()!=RecordingRules.Mode.MANUAL&&!a.paused();
         subtitle.setText(a.paused()?UiText.t("Автозапись приостановлена"):auto?a.mode().label():UiText.t("Ручная запись"));
         String hint=live?(a.paused()?UiText.t("Нет доступа к контактам. Открой настройки записи или записывай вручную."):""):a.enabled()?
-            (WifiRecovery.enabled(a)?WifiRecovery.detail(a):UiText.t("Подключи телефон к компьютеру и запусти Pura Start.")):UiText.t("Разреши подключение службы, затем запусти её с компьютера.");
+            (WifiRecovery.enabled(a)?WifiRecovery.detail(a):UiText.t("Нажми «Как запустить», чтобы получить команду для компьютера.")):UiText.t("Разреши подключение службы, затем запусти её с компьютера.");
+        if(!live&&a.folderError)hint=Diagnostics.Event.FOLDER_SETUP.text();
         stepText.setText(hint);stepText.setVisibility(hint.isEmpty()?View.GONE:View.VISIBLE);
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
         connect.setText(a.enabled()?UiText.t("Как запустить"):UiText.t("Разрешить подключение"));

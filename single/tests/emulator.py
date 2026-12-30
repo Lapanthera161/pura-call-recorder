@@ -33,7 +33,7 @@ def verify(enabled,live):
 def launch():shell('am start -W -n com.huawei.phone.recorder/local.pura.Home')
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert not shell('pm list packages moe.shizuku.privileged.api').strip()
-assert 'versionName=2.1.0' in shell('dumpsys package com.huawei.phone.recorder')
+assert 'versionName=2.1.1' in shell('dumpsys package com.huawei.phone.recorder')
 src=(pathlib.Path(__file__).resolve().parents[1]/'src/Home.java').read_text(encoding="utf-8")
 import json
 launcher=json.loads(re.search(r'\bLAUNCH=(".*");$',(pathlib.Path(__file__).resolve().parents[1]/'src/Session.java').read_text(encoding="utf-8"),re.M).group(1))
@@ -49,8 +49,11 @@ def rejected():
     verify(False,False)
 launch()
 verify(False,False)
+# // TEST: an unauthorized attempt must leave shared storage untouched.
+existing=shell('ls -d /sdcard/Sounds/CallRecord 2>/dev/null || true')
 shell(cmd)
 rejected()
+assert existing==shell('ls -d /sdcard/Sounds/CallRecord 2>/dev/null || true')
 click('Разрешить подключение')
 click('Разрешить')
 verify(True,False)

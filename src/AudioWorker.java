@@ -59,6 +59,14 @@ public final class AudioWorker extends Binder {
     }
     static final String TOKEN="local.pura.v3";
     private final boolean allowQuietStart;
+    // FIX: same fixed destination at connection and at capture, including after external removal.
+    static File prepareFolder(){
+        File folder=new File("/sdcard/Sounds/CallRecord");
+        try{
+            if(!folder.isDirectory()&&!folder.mkdirs()&&!folder.isDirectory())return null;
+            return folder.canWrite()?folder:null;
+        }catch(SecurityException denied){return null;}
+    }
     public AudioWorker(Context c) throws Exception {this(c,false);}
     AudioWorker(Context c,boolean allowQuietStart) throws Exception {
         this.allowQuietStart=allowQuietStart;
@@ -136,8 +144,8 @@ public final class AudioWorker extends Binder {
         File tmp=null;
         String phase="folder";
         try{
-            File folder=new File("/sdcard/Sounds/CallRecord");
-            if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
+            File folder=prepareFolder();
+            if(folder==null)throw new IOException();
             String stamp=new SimpleDateFormat("yyyyMMddHHmmss",Locale.ROOT).format(new Date());
             File finalFile=new File(folder,number+"_"+stamp+".m4a");
             if(finalFile.exists())throw new IOException();

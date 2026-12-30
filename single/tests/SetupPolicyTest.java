@@ -12,6 +12,13 @@ public final class SetupPolicyTest {
         check(SetupPolicy.batch(reads,reads)==0);
         check(SetupPolicy.batch(SetupPolicy.FOLDER,0)==0);
         check(SetupPolicy.batch(SetupPolicy.NAMES,SetupPolicy.LOG)==SetupPolicy.NAMES);
+        // TEST: delay only the missing folder, retaining scope and independent choices.
+        int folder=SetupPolicy.FOLDER, write=SetupPolicy.WRITE;
+        check(SetupPolicy.defer(folder|reads|SetupPolicy.ACCESS,0,false)==folder);
+        check(SetupPolicy.defer(write|SetupPolicy.ACCESS,0,false)==write);
+        check(SetupPolicy.defer(write,folder,false)==0);
+        check(SetupPolicy.defer(folder,0,true)==0);
+        check(SetupPolicy.defer(reads|SetupPolicy.ACCESS,0,false)==0);
         int base=SetupPolicy.LEGACY;
         int next=1<<12;
         check(SetupPolicy.offer(false,-1,base,0)==base);

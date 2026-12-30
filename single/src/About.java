@@ -36,7 +36,7 @@ public final class About extends Activity {
         s.text(author,"La_panthera",15,s.c.sub).setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         link(links,UiText.t("Проект на GitHub"),REPO);
         // FIX: use the installed version and the same locale as this screen.
-        link(links,UiText.guideTitle(Session.NAME),REPO+UiText.guidePath(Session.NAME));
+        link(links,UiText.guideTitle(Session.GUIDE),REPO+UiText.guidePath(Session.GUIDE));
     }
     private void link(LinearLayout card,String name,String url){
         s.divider(card,0);

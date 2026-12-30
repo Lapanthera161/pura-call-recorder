@@ -21,6 +21,16 @@ public final class FirstSetup extends Activity {
     private PuraStyle s;
     private LinearLayout body;
     private TextView status;
+    private Button selectFolder;
+    private static final String DEFERRED="setup_folder";
+    // FIX: store the requested scope only. A persisted Android grant remains authoritative.
+    static int deferred(Context c){
+        int scope=prefs(c).getInt(DEFERRED,0);
+        if(scope!=FOLDER&&scope!=WRITE)return 0;
+        if(JournalPlayback.folder(c)==null)return scope;
+        prefs(c).edit().remove(DEFERRED).apply();
+        return 0;
+    }
     private CheckBox read,remove,play,list;
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("single",0);}
     private static SharedPreferences titles(Context c){return c.getSharedPreferences("titles",0);}
@@ -89,6 +99,7 @@ public final class FirstSetup extends Activity {
         b.putInt("pending",pending);b.putInt("waiting",waiting);
     }
     private void choices(){
+        if(status!=null)status.removeCallbacks(refresh);
         status=null;
         LinearLayout footer=s.box(false);
         body=SettingsHub.screen(this,s,UiText.t("Мастер настройки"),footer);
@@ -96,15 +107,15 @@ public final class FirstSetup extends Activity {
         s.note(body,UiText.t("Выбери функции и нажми «Начать настройку». Android попросит подтвердить доступ. Любой шаг можно пропустить."));
         int done=ready(this);
         LinearLayout card=s.card(body);
-        option(card,SERVICE,done,UiText.t("Подключение службы"),UiText.t("Разрешить подключение к службе с правами ADB. Для запуска нужен Pura Start на доверенном ПК. Получи согласие собеседника. Pura его не предупреждает."));
+        option(card,SERVICE,done,UiText.t("Подключение службы"),UiText.t("Разрешить подключение к службе с правами ADB. Для первого запуска нужен доверенный ПК с ADB. Получи согласие собеседника. Pura его не предупреждает."));
         option(card,NAMES,done,UiText.t("Имена из контактов"),UiText.t("Показывать имя вместо номера в списке записей."));
         option(card,LOG,done,UiText.t("Журнал вызовов"),UiText.t("Определять входящие и исходящие по номеру, времени и длительности."));
-        option(card,FOLDER,done,UiText.t("Папка CallRecord"),UiText.t("Выбери Sounds → CallRecord для списка и плеера. Если папки нет, создай её в Sounds или выбери после первой записи."));
+        option(card,FOLDER,done,UiText.t("Папка CallRecord"),UiText.t("При запуске служба создаст Sounds → CallRecord. Подтверди доступ к папке для списка и плеера."));
         option(card,WRITE,done,UiText.t("Удаление записей"),UiText.t("Доступ на изменение файлов в CallRecord. Удаление всегда с подтверждением."));
         option(card,PLAY,done,UiText.t("Плеер из журнала вызовов"),UiText.t("Открывать нужный разговор по кнопке ▶."));
         option(card,LIST,done,UiText.t("Список из меню «Вызовы»"),UiText.t("Открывать записи Pura через четыре точки."));
         if((show&(PLAY|LIST|ACCESS))!=0)
-            s.note(body,UiText.t("Для переходов выбери папку CallRecord. Затем в специальных возможностях включи «Pura · Переходы из вызовов» и вернись назад. Служба проверяет окно «Диктофона» и нажимает «Назад». Текст не читает. Для записи она не нужна."));
+            s.note(body,UiText.t("Для переходов в специальных возможностях включи «Pura · Переходы из вызовов» и вернись назад. Служба проверяет окно «Диктофона» и нажимает «Назад». Текст не читает. Для записи она не нужна."));
         s.pill(footer,UiText.t("Начать настройку"),v->begin());
         link(footer,UiText.t("Пропустить"),this::finish);
     }
@@ -150,6 +161,10 @@ public final class FirstSetup extends Activity {
         activate(chosen&access);
         pending=steps(chosen,access);
         if((ready(this)&show&(PLAY|LIST))!=0&&(access&ACCESS)==0)pending|=ACCESS;
+        // FIX: keep contacts, log and accessibility independent of service startup.
+        int later=SetupPolicy.defer(pending,access,App.self.permission());
+        prefs(this).edit().putInt(DEFERRED,later).apply();
+        pending&=~later;
         advance();
     }
     private void activate(int flags){
@@ -175,7 +190,7 @@ public final class FirstSetup extends Activity {
             return;
         }
         int step=Integer.lowestOneBit(pending);
-        // Ask for the folder before opening system accessibility settings, even with write selected.
+        // If already available, ask for the folder once, including the selected write scope.
         if((pending&WRITE)!=0&&step==ACCESS)step=WRITE;
         pending&=~step;
         if((grants(this)&step)!=0){activate(step);advance();return;}
@@ -184,6 +199,10 @@ public final class FirstSetup extends Activity {
             waiting=ACCESS;
             if(!SettingsHub.openAccess(this,ACCESS)){waiting=0;advance();}
             return;
+        }
+        if(!App.self.permission()&&JournalPlayback.folder(this)==null){
+            prefs(this).edit().putInt(DEFERRED,step).apply();
+            advance();return;
         }
         waiting=step;
         try{
@@ -202,6 +221,14 @@ public final class FirstSetup extends Activity {
         if((code==FOLDER||code==WRITE)&&result==RESULT_OK&&data!=null)Player.retainFolder(this,data,code==WRITE);
         waiting=0;advance();
     }
+    private void selectPrepared(){
+        if(phase!=RESULT||waiting!=0||!App.self.permission()||busy())return;
+        int scope=deferred(this);
+        if(scope==0){updateStatus();return;}
+        phase=RUN;pending=scope;
+        status.removeCallbacks(refresh);
+        advance();
+    }
     private void results(){
         phase=RESULT;
         LinearLayout footer=s.box(false);
@@ -213,6 +240,7 @@ public final class FirstSetup extends Activity {
         s.action(card,UiText.t("Автозапуск по Wi-Fi"),"again",v->startActivity(new Intent(this,WifiSetup.class)));
         s.action(card,UiText.t("Настройки записи"),"calls",v->startActivity(new Intent(this,RecordingSettings.class)));
         s.note(body,UiText.t("Для работы в фоне в Диспетчере запуска включи ручное управление и все три переключателя. Автозапуск по Wi-Fi настраивается отдельно через Pura Start."));
+        selectFolder=s.pill(footer,UiText.t("Выбрать CallRecord"),v->selectPrepared());
         s.pill(footer,UiText.t("Готово"),v->finish());
         link(footer,UiText.t("Повторить выбор"),()->{phase=CHOOSE;chosen&=~ready(this);choices();});
         updateStatus();
@@ -221,19 +249,27 @@ public final class FirstSetup extends Activity {
         if(status==null)return;
         int flags=ready(this);
         boolean routes=(flags&(PLAY|LIST))!=0;
-        String text=App.self.permission()?UiText.t("Готово к записи"):(flags&SERVICE)==0?UiText.t("Подключение не разрешено"):UiText.t("Для записи запусти Pura Start на ПК");
+        boolean live=App.self.permission();
+        int later=deferred(this);
+        selectFolder.setVisibility(live&&later!=0?View.VISIBLE:View.GONE);
+        String text=live?UiText.t("Готово к записи"):(flags&SERVICE)==0?UiText.t("Подключение не разрешено"):UiText.t("Открой «Запуск через USB» и запусти службу с ПК");
+        if(!live&&App.self.folderError)text=Diagnostics.Event.FOLDER_SETUP.text();
         text+=UiText.t("\n\nИмена из контактов · ")+((flags&NAMES)!=0?UiText.t("включены"):UiText.t("выключены"));
         text+=UiText.t("\nНаправление звонков · ")+((flags&LOG)!=0?UiText.t("включено"):UiText.t("выключено"));
         text+="\nCallRecord · "+((flags&WRITE)!=0?UiText.t("чтение и удаление"):(flags&FOLDER)!=0?UiText.t("только чтение"):UiText.t("папка не выбрана"));
         text+=UiText.t("\nПереходы · ")+(!routes?UiText.t("выключены"):(flags&ACCESS)==0?UiText.t("нужны специальные возможности"):
             (flags&FOLDER)==0?UiText.t("нужен доступ к папке"):JournalPlayback.available(App.self)?UiText.t("готовы"):UiText.t("ожидают службу записи"));
         if(routes&&(flags&ACCESS)==0&&(flags&FOLDER)==0)text+=UiText.t(" и доступ к папке");
-        status.setText(text);
+        if(later!=0&&!live&&!App.self.folderError)text+="\n"+UiText.t("Служба создаст папку при запуске. Затем нажми «Выбрать CallRecord».");
+        if(!text.contentEquals(status.getText()))status.setText(text);
+        // FIX: refresh while the results screen waits for an external USB or Wi-Fi start.
+        status.removeCallbacks(refresh);
+        if(resumed)status.postDelayed(refresh,1000);
     }
     @Override protected void onResume(){
         super.onResume();resumed=true;
         if(phase==RUN)advance();
-        if(phase==RESULT){updateStatus();status.postDelayed(refresh,800);}
+        else if(phase==RESULT)updateStatus();
     }
     private final Runnable refresh=()->{if(resumed&&phase==RESULT&&!isDestroyed())updateStatus();};
     @Override protected void onPause(){

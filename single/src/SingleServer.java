@@ -60,6 +60,11 @@ public final class SingleServer {
             if(result==null)return false;
             IShizukuServiceConnection connection=IShizukuServiceConnection.Stub.asInterface(result.getBinder("connection"));
             if(connection==null)return false;
+            // FIX: prepare only after the owner approved the session. No audio or placeholder file.
+            if(AudioWorker.prepareFolder()==null){
+                send("folder-error",new Bundle());
+                return false;
+            }
             IBinder link=connection.asBinder();
             link.linkToDeath(()->{
                 if(client==link){

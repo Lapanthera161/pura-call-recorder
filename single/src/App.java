@@ -24,6 +24,7 @@ public final class App extends Application {
     public volatile String last="—";
     public final Handler handler=new Handler(Looper.getMainLooper());
     private volatile boolean enabled;
+    volatile boolean folderError;
     ServiceJournal journal;
     HuaweiSync summary;
     // FIX: only phone numbers explicitly picked by the user persist. No log of queried callers.
@@ -136,6 +137,7 @@ public final class App extends Application {
         if(busy||attached||call())return;
         if(!ok&&summary.opted())summary.change(false);
         enabled=ok;
+        if(!ok)folderError=false;
         if(!ok)WifiRecovery.disable(this);
         journal.observe(ok,false,false,false);
         if(!ok)save(Mode.MANUAL,selected);
@@ -159,6 +161,7 @@ public final class App extends Application {
             }
             handler.post(()->{connect();WifiRecovery.schedule(this,0);});
         },0);
+        folderError=false;
         launch=method;
         engine=b;
         journal.observe(enabled,true,true,true);
@@ -175,11 +178,24 @@ public final class App extends Application {
     // FIX: Android owns the per-app locale. Service notices follow changes even without an Activity.
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
-        UiText.language(config.getLocales().get(0).getLanguage());
+        refreshLanguage();
+    }
+    // FIX: theme and accessibility changes can deliver the device locale in the callback.
+    // Prefer the saved per-app choice, including when a wizard screen is recreated.
+    private void refreshLanguage(){
+        android.os.LocaleList locales=getResources().getConfiguration().getLocales();
+        try{
+            android.app.LocaleManager manager=getSystemService(android.app.LocaleManager.class);
+            if(manager!=null){
+                android.os.LocaleList chosen=manager.getApplicationLocales();
+                locales=chosen.isEmpty()?manager.getSystemLocales():chosen;
+            }
+        }catch(RuntimeException unavailable){/* keep the localized resources */}
+        UiText.language((locales.isEmpty()?java.util.Locale.getDefault():locales.get(0)).getLanguage());
     }
     @Override public void onCreate(){
         super.onCreate();self=this;
-        UiText.language(getResources().getConfiguration().getLocales().get(0).getLanguage());
+        refreshLanguage();
         Conference.source=JournalPlayback::conferenceWindows;
         WifiRecovery.recoverPending(this);
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);

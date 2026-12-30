@@ -579,7 +579,16 @@ public class Player extends Activity {
                 DocumentsContract.getTreeDocumentId(p.getUri()),p.isReadPermission(),p.isWritePermission()))return true;
         return false;
     }
+    // FIX: Home can resume the setup step without changing the legacy player's access dialog.
+    boolean resumeSetupFolder(){return false;}
+    void showFolderStep(boolean waiting){
+        if(folder!=null||pick==null)return;
+        pick.setVisibility(waiting?View.GONE:View.VISIBLE);
+        if(waiting)message.setText(UiText.t("Служба создаст папку при запуске. Затем нажми «Выбрать CallRecord»."));
+        else showFolderHint();
+    }
     private void choose(){
+        if(folder==null&&resumeSetupFolder())return;
         if(App.CATALOG)requestWrite(null);
         else pickFolder(false);
     }
@@ -592,7 +601,7 @@ public class Player extends Activity {
         if(folder==null)prompt.setNeutralButton(UiText.t("Только чтение"),(d,w)->pickFolder(false));
         prompt.show();
     }
-    private void pickFolder(boolean write){
+    void pickFolder(boolean write){
         pause();
         try{startActivityForResult(folderIntent(write),write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText(UiText.t("Не удалось открыть выбор папки."));}
     }
@@ -643,6 +652,9 @@ public class Player extends Activity {
             return row;
         }catch(IOException|RuntimeException unavailable){return null;}
     }
+    private void showFolderHint(){
+        message.setText(UiText.t("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте.")+(App.CATALOG?UiText.t(" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка создаётся при запуске службы."):""));
+    }
     private void load(){
         clearNames();clearDirections();
         final int g=++generation;
@@ -656,7 +668,7 @@ public class Player extends Activity {
         search.setVisibility(folder==null?View.GONE:View.VISIBLE);
         if(folder==null){
             current=null;position=0;journal=null;
-            message.setText(UiText.t("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте.")+(App.CATALOG?UiText.t(" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка появится при первой попытке записи через службу."):""));return;
+            showFolderHint();return;
         }
         message.setText(UiText.t("Читаю список…"));
         final Uri tree=folder;

@@ -13,11 +13,11 @@ final class WifiPolicy {
     static boolean code(String value){return value!=null&&value.matches("[0-9]{10}");}
     static boolean port(int value){return value>=1024&&value<=65535&&value!=5555;}
     static boolean needsEnable(int status,boolean pairing){return status==0&&!pairing;}
-    // FIX: boost only the first boot attempt. A quota refusal must not lose recovery.
+    // FIX: boost only the first attempt after boot or APK replacement. A quota refusal must not lose recovery.
     interface Submit {boolean schedule(boolean expedited,long delayMs);}
-    static boolean enqueue(int attempt,boolean booted,Submit submit){
+    static boolean enqueue(int attempt,boolean priority,Submit submit){
         if(!retry(attempt))return false;
-        if(booted&&attempt==0&&submit.schedule(true,0))return true;
+        if(priority&&attempt==0&&submit.schedule(true,0))return true;
         return submit.schedule(false,new long[]{3000,20000,90000}[attempt]);
     }
     // FIX: a busy line is not a failed connection. Keep the attempt number unchanged.
