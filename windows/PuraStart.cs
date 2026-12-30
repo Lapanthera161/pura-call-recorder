@@ -215,6 +215,110 @@ internal sealed class PhonePalette {
     }
 }
 
+// FIX: UI language is local to this Windows account. Never change the system locale or ADB data.
+internal static class StartLanguage {
+    const string Key=@"Software\PuraStart";
+    internal static string Read(){
+        try{
+            using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key)){
+                string code=key==null?null:key.GetValue("Language") as string;
+                if(code=="ru"||code=="en")return code;
+            }
+        }catch(System.Exception){ /* No access to preferences. Follow the system. */ }
+        return "system";
+    }
+    internal static bool Save(string code){
+        try{
+            using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key)){
+                if(code=="system")key.DeleteValue("Language",false);
+                else key.SetValue("Language",code);
+            }
+            return true;
+        }catch(System.Exception){return false;}
+    }
+    internal static bool English(string choice,string system){
+        return choice=="en"||(choice=="system"&&system!="ru");
+    }
+    internal static string Translate(string value){
+        switch(value){
+            case "Готово к записи": return "Ready to record";
+            case "Обнаружен сетевой режим USB (RNDIS). После отключения кабеля служба может остановиться.\r\n\r\nВ окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В запросе Android разреши отладку по USB только для своего ПК.\r\n\r\nЕсли подключение уже установлено, заверши его в PC Manager. Подключи кабель заново и нажми «Повторить».": return "USB networking (RNDIS) detected. The service may stop when you unplug the cable.\r\n\r\nSelect CANCEL in the Huawei PC Manager prompt showing a laptop. In the separate Android prompt, authorize USB debugging only for your own PC.\r\n\r\nIf already connected, disconnect in PC Manager. Reconnect the cable and select Retry.";
+            case "Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → четыре точки → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».": return "Service connected, but RNDIS is active over USB. Select CANCEL in the Huawei PC Manager laptop prompt. Authorize USB debugging only for your own PC.\r\n\r\nUnplug the cable. After 30 seconds, look for Service connected under Pura → four dots → Diagnostics. If disconnected, reconnect without PC Manager and select Retry.";
+            case "Подключи один телефон по USB и подтверди отладку на телефоне.": return "Connect one phone via USB and authorize debugging on the phone.";
+            case "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0 или 2.1.0 в основном профиле. Установка и права не изменены.": return "Install a verified build of Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0 or 2.1.0 in the primary profile. No changes were made to the app or permissions.";
+            case "Идёт запись. Повтори после разговора.": return "Recording in progress. Try again after the call.";
+            case "В Pura нажми «Разрешить подключение», подтверди и повтори запуск.": return "In Pura, tap Allow connection, confirm and try again.";
+            case "Открой главный экран Pura на телефоне и повтори запуск.": return "Open the Pura home screen on your phone and try again.";
+            case "Связь со службой не подтверждена. Проверь статус в Pura на телефоне.": return "Service connection not confirmed. Check the status in Pura on your phone.";
+            case "Разблокируй телефон и подтверди отладку только для своего ПК.": return "Unlock the phone and authorize debugging only for your own PC.";
+            case "Оставь подключённым только один телефон по USB.": return "Leave only one phone connected via USB.";
+            case "Проверь USB, отладку и доступ к телефону. Если нужно, выбери «Передача файлов».": return "Check the USB cable, debugging and phone access. If needed, select Transfer files.";
+            case "Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.1.0.": return "Connect one phone via USB. Setup requires the matching build of Pura 2.1.0.";
+            case "Неверный запрос.": return "Invalid request.";
+            case "Нужна выключенная беспроводная отладка. Проверь её в настройках телефона. Pura Start ничего не изменил.": return "Turn off wireless debugging in phone settings first. Pura Start hasn’t changed anything.";
+            case "Для настройки нужна личная сеть WPA2 или WPA3 с паролем.": return "Use a private WPA2 or WPA3 network with a password.";
+            case "Android скрывает адрес точки. Настройка остановлена. Можно использовать USB.": return "Android hides the access point address. Setup stopped. USB is still available.";
+            case "Подключи телефон к защищённой домашней сети Wi-Fi без VPN.": return "Connect your phone to your secure home Wi-Fi without a VPN.";
+            case "Разблокируй телефон и заверши разговор.": return "Unlock the phone and end the call.";
+            case "На этой прошивке не удалось проверить точку Wi-Fi. Обычный запуск по USB доступен.": return "Couldn’t verify the Wi-Fi access point on this firmware. You can still start via USB.";
+            case "Точка Wi-Fi изменилась. Повтори проверку.": return "The Wi-Fi access point changed. Check again.";
+            case "Вернись на главный экран Pura, разреши подключение и заверши звонок.": return "Return to the Pura home screen, allow connection and end the call.";
+            case "Android не подтвердил сопряжение. Прошивка может ограничивать эту функцию.": return "Android didn’t confirm pairing. Your firmware may restrict this feature.";
+            case "Проверь отладку по Wi-Fi на телефоне.": return "Check wireless debugging on your phone.";
+            case "Повторить": return "Retry";
+            case "Всё равно запустить": return "Start anyway";
+            case "Настроить Wi-Fi": return "Set up Wi-Fi";
+            case "Отозвать доступ": return "Revoke access";
+            case "Завершить": return "Finish";
+            case "Подключение по USB": return "USB connection";
+            case "Оставь телефон подключённым.": return "Keep your phone connected.";
+            case "Служба на связи. Можно отсоединить кабель.\r\n\r\nДля запуска после перезагрузки настрой домашний Wi-Fi или снова подключи телефон к ПК.": return "Service connected. You can unplug the cable.\r\n\r\nTo start the service after a restart, set up home Wi-Fi or reconnect the phone to your PC.";
+            case "Подожди…": return "Please wait…";
+            case "Готово": return "Done";
+            case "Автозапуск после перезагрузки": return "Auto-start after restart";
+            case "Сопряжение по Wi-Fi": return "Pair with this phone";
+            case "На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».": return "On your phone, open Pura → four dots → Settings → Wi-Fi auto-start. Select Enter code or Pair again.";
+            case "Одноразовый код": return "One-time code";
+            case "Введи 10 цифр и нажми «Связать». Когда в Pura появится «Включён», нажми «Завершить» на компьютере.": return "Enter the 10 digits and tap Pair. When Pura shows On, select Finish on your PC.";
+            case "Не передавай код другим. Оставь USB подключённым до отключения беспроводной отладки.": return "Don’t share this code. Keep USB connected until wireless debugging is off.";
+            case "Сначала выключи автозапуск в Pura. Отозвать право менять системные настройки? Подключённые ключи и доверие к точкам Android хранятся отдельно.": return "Turn off auto-start in Pura first. Revoke permission to change system settings? Android stores paired keys and trusted access points separately.";
+            case "Доступ Wi-Fi": return "Wi-Fi access";
+            case "Отзыв доступа": return "Revoking access";
+            case "Оставь USB подключённым.": return "Keep USB connected.";
+            case "Доступ отозван": return "Access revoked";
+            case "Право менять системные настройки отозвано. Обычный запуск через USB по-прежнему доступен.": return "Permission to change system settings revoked. USB startup is still available.";
+            case "Разрешить отладку на текущей точке Wi-Fi ": return "Allow debugging on the current Wi-Fi access point ";
+            case "? Сверь её адрес с роутером.\r\n\r\nAndroid запомнит доверие к этой точке даже после удаления приложения. Pura получит право менять системные настройки и возможность запускать свою службу через локальный ADB с правами shell. При включённой отладке могут подключиться ранее авторизованные устройства.\r\n\r\nТолько для своей защищённой сети и собственного телефона. Оставь USB подключённым. Продолжить?": return "? Check this address against your router.\r\n\r\nAndroid will remember your trust in this access point even after the app is uninstalled. Pura will be able to change system settings and start its service via local ADB with shell privileges. Previously authorized devices can connect while debugging is on.\r\n\r\nOnly proceed on your own secure network and phone. Keep USB connected. Continue?";
+            case "Автозапуск по Wi-Fi": return "Wi-Fi auto-start";
+            case "Подготовка к сопряжению": return "Preparing to pair";
+            case "Оставь USB подключённым и не закрывай главный экран Pura.": return "Keep USB connected and leave the Pura home screen open.";
+            case "Завершаю настройку": return "Finishing setup";
+            case "Проверяю отключение беспроводной отладки.": return "Checking that wireless debugging is off.";
+            case "Проверь настройки": return "Check settings";
+            case "Нет подтверждения": return "No confirmation";
+            case "Проверь кабель и доступность отладки на телефоне. Повтори попытку.": return "Check the cable and debugging on your phone, then try again.";
+            case "Отладка по Wi-Fi выключена": return "Wireless debugging is off";
+            case "Если в Pura стоит «Включён», отсоедини кабель. После перезагрузки разблокируй телефон в той же сети и проверь статус «Готово к записи».\r\n\r\nЕсли сопряжение не удалось, повтори его или отзови доступ.": return "If Pura shows On, unplug the cable. After restarting, unlock the phone on the same network and look for Ready to record.\r\n\r\nIf pairing failed, try again or revoke access.";
+            case "Проверь отладку по Wi-Fi": return "Check wireless debugging";
+            case "Отключение не подтверждено. Выключи Wi-Fi на телефоне, верни кабель и проверь параметры разработчика. Не подключайся к чужой сети.": return "Couldn’t confirm that debugging is off. Turn off Wi-Fi on your phone, reconnect USB and check Developer options. Don’t join an untrusted network.";
+            case "В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В отдельном запросе Android разреши отладку по USB только для своего ПК.": return "Select CANCEL in the Huawei PC Manager prompt showing a laptop. In the separate Android prompt, authorize USB debugging only for your own PC.";
+            case "Проверь комплект platform-tools рядом с PuraStart.exe. Нужна версия, использованная при сборке.": return "Check the platform-tools folder next to PuraStart.exe. Use the version specified for this build.";
+            case "Проверь связь без кабеля": return "Check without the cable";
+            case "Проверь подключение Huawei": return "Check Huawei connection";
+            case "Нужно действие": return "Action required";
+            case "Проверь подключение": return "Check connection";
+            case "Проверь файлы": return "Check files";
+            case "Нет связи": return "No connection";
+            case "Проверь подключение и повтори запуск.": return "Check the connection and try again.";
+            case "Как в системе": return "System default";
+            case "Язык": return "Language";
+            case "Выбор языка действует до закрытия окна. Windows не разрешила сохранить настройку.":
+                return "Language changed for this session. Windows couldn’t save the setting.";
+            default: return value;
+        }
+    }
+}
+
 // Real buttons retain keyboard focus, accessible labels and native click handling.
 internal sealed class PuraButton:Button {
     internal PhonePalette palette;
@@ -234,12 +338,21 @@ internal sealed class PuraButton:Button {
     }
     protected override void OnPaint(PaintEventArgs e){
         Graphics g=e.Graphics;var p=palette;bool pill=(glyph=="primary"||glyph=="secondary");
-        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;g.Clear(p.card);
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;g.Clear(glyph=="globe"?p.paper:p.card);
         Color fg=!Enabled?p.sub:glyph=="primary"?p.onAction:glyph=="secondary"?p.accent:glyph=="reset"?p.danger:p.ink;
         var area=new Rectangle(0,0,Width,Height);
         if(pill)PhonePalette.Fill(g,Enabled&&glyph=="primary"?p.action:p.soft,area,Height/2);
         if(Enabled&&(hover||held))PhonePalette.Fill(g,Color.FromArgb(held?36:20,p.night?Color.White:Color.Black),area,pill?Height/2:S(10));
-        if(!pill){
+        if(glyph=="globe"){
+            // FIX: vector globe at every DPI. Use a standard focusable button for keyboard access.
+            using(var line=new Pen(fg,k*1.6f)){
+                float cy=Height/2f;
+                g.DrawEllipse(line,S(7),cy-S(10),S(20),S(20));
+                g.DrawEllipse(line,S(13),cy-S(10),S(8),S(20));
+                g.DrawLine(line,S(7),cy,S(27),cy);
+            }
+            area.X=S(33);area.Width-=S(34);
+        }else if(!pill){
             using(Pen pen=new Pen(fg,k*1.65f)){
                 pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
                 float x=S(1),y=Height/2f;
@@ -274,7 +387,60 @@ internal sealed class MainWindow:Form {
     readonly bool preview;
     readonly Label app=Note(),version=Note(),title=Note(),status=Note(),ticket=Note(),clock=Note(),
                    caption=Note(),steps=Note(),help=Note(),section=Note();
-    readonly PuraButton retry,proceed,wifi,reset,complete;
+    readonly PuraButton retry,proceed,wifi,reset,complete,language;
+    string choice,rawTitle,rawStatus;
+    bool english;
+    internal string TitleText{get{return title.Text;}}
+    internal string StatusText{get{return status.Text;}}
+    string T(string value){return english?StartLanguage.Translate(value):value;}
+    void SetChoice(string value){
+        choice=value;
+        english=StartLanguage.English(choice,System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    }
+    internal void SelectLanguage(string value){
+        if(value!="system"&&value!="ru"&&value!="en")throw new ArgumentException();
+        SetChoice(value);
+        RenderText();Arrange();
+        if(!preview&&!StartLanguage.Save(value))
+            MessageBox.Show(this,T("Выбор языка действует до закрытия окна. Windows не разрешила сохранить настройку."),T("Язык"));
+    }
+    internal readonly ContextMenuStrip LanguageMenu=new ContextMenuStrip();
+    void BuildLanguageMenu(){
+        LanguageMenu.Font=Plain(15);
+        LanguageMenu.ShowImageMargin=false;LanguageMenu.ShowCheckMargin=true;
+        foreach(string value in new[]{"system","ru","en"}){
+            string code=value;
+            var item=new ToolStripMenuItem{Tag=code};
+            item.Click+=(sender,e)=>SelectLanguage(code);
+            LanguageMenu.Items.Add(item);
+        }
+        language.Click+=(s,e)=>LanguageMenu.Show(language,new Point(language.Width,language.Height),ToolStripDropDownDirection.BelowLeft);
+    }
+    protected override void Dispose(bool disposing){
+        if(disposing)LanguageMenu.Dispose();
+        base.Dispose(disposing);
+    }
+    // FIX: repaint in place. Never restart USB work or reissue the pairing ticket.
+    void RenderText(){
+        foreach(ToolStripMenuItem item in LanguageMenu.Items){
+            string code=(string)item.Tag;
+            item.Text=code=="system"?T("Как в системе"):code=="ru"?"Русский":"English";
+            item.Checked=choice==code;
+        }
+        language.Text=english?"EN":"RU";
+        language.AccessibleName=T("Язык")+" · "+language.Text;
+        proceed.Text=T("Всё равно запустить");
+        wifi.Text=T("Настроить Wi-Fi");
+        reset.Text=T("Отозвать доступ");
+        complete.Text=T("Завершить");
+        retry.Text=T(working?"Подожди…":ready?"Готово":"Повторить");
+        section.Text=T("Автозапуск после перезагрузки");
+        title.Text=T(rawTitle);
+        status.Text=T(rawStatus);
+        caption.Text=T("Одноразовый код");
+        steps.Text=T("Введи 10 цифр и нажми «Связать». Когда в Pura появится «Включён», нажми «Завершить» на компьютере.");
+        help.Text=T("Не передавай код другим. Оставь USB подключённым до отключения беспроводной отладки.");
+    }
     PhonePalette p;
     bool running,settingUp,pairedPage,ready,rndis,finishRequested,working;
     int seconds;
@@ -302,12 +468,15 @@ internal sealed class MainWindow:Form {
         status.Font=Plain(15);caption.Font=Strong(14);clock.Font=Strong(16);clock.TextAlign=ContentAlignment.MiddleRight;
         ticket.TextAlign=ContentAlignment.MiddleCenter;ticket.Font=new Font("Consolas",35*k,FontStyle.Bold,GraphicsUnit.Pixel);
         section.Font=Strong(14);help.Font=Plain(14);steps.Font=Plain(15);
+        SetChoice(preview?"system":StartLanguage.Read());
+        language=new PuraButton("","globe",p,k);
+        BuildLanguageMenu();
         retry=new PuraButton("Повторить","primary",p,k);
         proceed=new PuraButton("Всё равно запустить","secondary",p,k);
         wifi=new PuraButton("Настроить Wi-Fi","wifi",p,k);
         reset=new PuraButton("Отозвать доступ","reset",p,k);
         complete=new PuraButton("Завершить","primary",p,k);
-        Controls.AddRange(new Control[]{app,version,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete});
+        Controls.AddRange(new Control[]{app,version,language,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete});
         retry.Click+=(s,e)=>{if(ready)Close();else Begin();};
         proceed.Click+=(s,e)=>Begin(true);
         wifi.Click+=(s,e)=>Configure(false);reset.Click+=(s,e)=>Configure(true);
@@ -323,6 +492,7 @@ internal sealed class MainWindow:Form {
         BackColor=p.paper;
         foreach(Control item in Controls){item.BackColor=p.card;item.ForeColor=p.ink;
             PuraButton button=item as PuraButton;if(button!=null)button.palette=p;}
+        language.BackColor=p.paper;
         foreach(Label n in new[]{app,version,section,help})n.BackColor=p.paper;
         foreach(Label n in new[]{version,section,help,status})n.ForeColor=p.sub;
         foreach(Label n in new[]{ticket,caption,clock}){n.BackColor=p.soft;n.ForeColor=p.accent;}
@@ -333,6 +503,11 @@ internal sealed class MainWindow:Form {
         if(m.Msg==0x001a&&!preview&&p!=null&&complete!=null&&!IsDisposed){
             bool night=PhonePalette.Dark();
             if(night!=p.night){p=new PhonePalette(night);ApplyColors();}
+            if(choice=="system"&&language!=null&&rawTitle!=null){
+                bool wasEnglish=english;
+                SetChoice(choice);
+                if(wasEnglish!=english){RenderText();Arrange();}
+            }
         }
     }
     int Paragraph(Label label,int x,int y,int width){
@@ -350,7 +525,8 @@ internal sealed class MainWindow:Form {
     void Arrange(){
         SuspendLayout();AutoScrollPosition=Point.Empty;AutoScrollMinSize=Size.Empty;
         int left=S(20),inner=S(40),row=S(422),w=S(462);
-        app.SetBounds(left,S(12),S(317),S(42));version.SetBounds(S(366),S(19),S(115),S(29));
+        app.SetBounds(left,S(12),S(260),S(42));version.SetBounds(S(285),S(19),S(115),S(29));
+        language.SetBounds(S(415),S(12),S(67),S(42));
         wave=new Rectangle(inner,S(87),S(40),S(40));
         title.SetBounds(S(92),S(83),S(370),S(48));
         int y=Paragraph(status,inner,S(138),row);
@@ -422,9 +598,8 @@ internal sealed class MainWindow:Form {
     }
     internal void ShowMessage(string heading,string text,bool done,bool warning){
         pairedPage=false;ready=done;rndis=warning;working=running||settingUp;
-        ticket.Text=clock.Text="";title.Text=heading;status.Text=text;
-        retry.Text=working?"Подожди…":done?"Готово":"Повторить";
-        section.Text="Автозапуск после перезагрузки";
+        ticket.Text=clock.Text="";rawTitle=heading;rawStatus=text;
+        RenderText();
         retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=!working;
         Arrange();
     }
@@ -436,15 +611,15 @@ internal sealed class MainWindow:Form {
     internal void ShowPair(string code,int left){
         if(!WifiWizard.Pairing(code)||left<1)throw new ArgumentException();
         pairedPage=true;working=false;rndis=false;finishRequested=false;
-        title.Text="Сопряжение по Wi-Fi";
-        status.Text="На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».";
-        caption.Text="Одноразовый код";ticket.Text=code.Substring(0,5)+" "+code.Substring(5);
-        steps.Text="Введи 10 цифр и нажми «Связать». Когда в Pura появится «Включён», нажми «Завершить» на компьютере.";
-        help.Text="Не передавай код другим. Оставь USB подключённым до отключения беспроводной отладки.";
+        rawTitle="Сопряжение по Wi-Fi";
+        rawStatus="На телефоне открой Pura → четыре точки → Настройки → Автозапуск по Wi-Fi. Выбери «Ввести код» или «Повторить сопряжение».";
+        ticket.Text=code.Substring(0,5)+" "+code.Substring(5);
+        RenderText();
         complete.Enabled=true;TickCode(left);Arrange();
     }
     // TEST: check measured controls and card containment without starting the USB tool.
     internal bool LayoutValid(bool pairing){
+        if(language.Left<version.Right||language.Bottom>card.Top||language.Right>ClientSize.Width)return false;
         if(pairedPage!=pairing||card.Bottom>AutoScrollMinSize.Height||!card.Contains(status.Bounds)||!card.Contains(title.Bounds))return false;
         if(TextRenderer.MeasureText(title.Text,title.Font).Width>title.Width||status.Top<title.Bottom)return false;
         if(pairing){
@@ -464,7 +639,7 @@ internal sealed class MainWindow:Form {
         bool finish=false,changed=false;
         try{
             if(revoke){
-                if(MessageBox.Show(this,"Сначала выключи автозапуск в Pura. Отозвать право менять системные настройки? Подключённые ключи и доверие к точкам Android хранятся отдельно.","Доступ Wi-Fi",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(MessageBox.Show(this,T("Сначала выключи автозапуск в Pura. Отозвать право менять системные настройки? Подключённые ключи и доверие к точкам Android хранятся отдельно."),T("Доступ Wi-Fi"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 changed=true;
                 ShowMessage("Отзыв доступа","Оставь USB подключённым.",false,false);
                 await System.Threading.Tasks.Task.Run(()=>WifiWizard.Revoke());
@@ -472,8 +647,8 @@ internal sealed class MainWindow:Form {
             }
             string point=await System.Threading.Tasks.Task.Run(()=>WifiWizard.Read());
             if(finishRequested)return;
-            string question="Разрешить отладку на текущей точке Wi-Fi "+point+"? Сверь её адрес с роутером.\r\n\r\nAndroid запомнит доверие к этой точке даже после удаления приложения. Pura получит право менять системные настройки и возможность запускать свою службу через локальный ADB с правами shell. При включённой отладке могут подключиться ранее авторизованные устройства.\r\n\r\nТолько для своей защищённой сети и собственного телефона. Оставь USB подключённым. Продолжить?";
-            if(MessageBox.Show(this,question,"Автозапуск по Wi-Fi",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            string question=T("Разрешить отладку на текущей точке Wi-Fi ")+point+T("? Сверь её адрес с роутером.\r\n\r\nAndroid запомнит доверие к этой точке даже после удаления приложения. Pura получит право менять системные настройки и возможность запускать свою службу через локальный ADB с правами shell. При включённой отладке могут подключиться ранее авторизованные устройства.\r\n\r\nТолько для своей защищённой сети и собственного телефона. Оставь USB подключённым. Продолжить?");
+            if(MessageBox.Show(this,question,T("Автозапуск по Wi-Fi"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             changed=true;
             ShowMessage("Подготовка к сопряжению","Оставь USB подключённым и не закрывай главный экран Pura.",false,false);
             string code=await System.Threading.Tasks.Task.Run(()=>WifiWizard.Begin(point,()=>finish=true));
@@ -496,7 +671,7 @@ internal sealed class MainWindow:Form {
             try{
                 if(finish){
                     await System.Threading.Tasks.Task.Run(()=>WifiWizard.Close());
-                    if(title.Text=="Завершаю настройку"){
+                    if(rawTitle=="Завершаю настройку"){
                         ShowMessage("Отладка по Wi-Fi выключена","Если в Pura стоит «Включён», отсоедини кабель. После перезагрузки разблокируй телефон в той же сети и проверь статус «Готово к записи».\r\n\r\nЕсли сопряжение не удалось, повтори его или отзови доступ.",true,false);
                     }
                 }
@@ -504,7 +679,7 @@ internal sealed class MainWindow:Form {
                 ShowMessage("Проверь отладку по Wi-Fi","Отключение не подтверждено. Выключи Wi-Fi на телефоне, верни кабель и проверь параметры разработчика. Не подключайся к чужой сети.",false,false);
             }finally{
                 settingUp=false;
-                if(changed)ShowMessage(title.Text,status.Text,ready,rndis);
+                if(changed)ShowMessage(rawTitle,rawStatus,ready,rndis);
                 else retry.Enabled=proceed.Enabled=wifi.Enabled=reset.Enabled=true;
             }
     }
@@ -525,7 +700,7 @@ internal sealed class MainWindow:Form {
         catch(Exception){if(!IsDisposed)ShowMessage("Нет связи","Проверь подключение и повтори запуск.",false,false);}
         finally{
             running=false;
-            if(!IsDisposed)ShowMessage(title.Text,status.Text,ready,rndis);
+            if(!IsDisposed)ShowMessage(rawTitle,rawStatus,ready,rndis);
         }
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool SetProcessDPIAware();

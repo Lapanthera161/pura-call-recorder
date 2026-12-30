@@ -60,11 +60,11 @@ final class RecordingView extends LinearLayout {
             setPadding(s.left,s.top,s.right,s.bottom);return in;
         });
         LinearLayout top=line(true);top.setPadding(dp(8),0,dp(8),0);addView(top,lp(-1,dp(56)));
-        back=icon("previous","Назад",host::onBackPressed);top.addView(back,lp(dp(48),dp(48)));
+        back=icon("previous",UiText.t("Назад"),host::onBackPressed);top.addView(back,lp(dp(48),dp(48)));
         title=text(20,c.ink);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(5),0,0,0);
         top.addView(title,new LayoutParams(0,-1,1));
-        more=icon("dots","Ещё",()->{if(editing)save(false);else menu();});
+        more=icon("dots",UiText.t("Ещё"),()->{if(editing)save(false);else menu();});
         top.addView(more,lp(dp(48),dp(48)));
         ScrollView body=new ScrollView(host);body.setFillViewport(true);
         addView(body,new LayoutParams(-1,0,1));
@@ -77,24 +77,24 @@ final class RecordingView extends LinearLayout {
         remaining=text(16,c.sub);column.addView(remaining,lp(-1,dp(26)));
         tags=line(false);tags.setPadding(dp(18),dp(12),dp(18),dp(4));column.addView(tags,lp(-1,-2));
         tools=line(true);addView(tools,lp(-1,dp(62)));
-        tool(tools,"trim","Изменить",1f,()->editor(true));
-        skip=tool(tools,"silence","Пропустить паузы",1.58f,()->{
-            if(peaks==null){notice(analyzing?"Строится волна":"Для этой записи паузы недоступны");return;}
+        tool(tools,"trim",UiText.t("Изменить"),1f,()->editor(true));
+        skip=tool(tools,"silence",UiText.t("Пропустить паузы"),1.58f,()->{
+            if(peaks==null){notice(analyzing?UiText.t("Строится волна"):UiText.t("Для этой записи паузы недоступны"));return;}
             skipping=!skipping;paintSkip();
-            notice(skipping?(skips.length==0?"Длинных пауз нет":"Пропуск пауз включён"):"Пропуск пауз выключен");
+            notice(skipping?(skips.length==0?UiText.t("Длинных пауз нет"):UiText.t("Пропуск пауз включён")):UiText.t("Пропуск пауз выключен"));
         });
-        speed=tool(tools,"speed","Скорость",.95f,this::speedDialog);
-        tool(tools,"tag","Тег",.78f,this::mark);
+        speed=tool(tools,"speed",UiText.t("Скорость"),.95f,this::speedDialog);
+        tool(tools,"tag",UiText.t("Тег"),.78f,this::mark);
         range=line(true);addView(range,lp(-1,dp(62)));range.setVisibility(GONE);
-        tool(range,"trim","Обрезать",1,this::trimDialog);
+        tool(range,"trim",UiText.t("Обрезать"),1,this::trimDialog);
         LinearLayout footer=line(true);addView(footer,lp(-1,dp(93)));
-        play=icon("listen","Воспроизвести",()->{
+        play=icon("listen",UiText.t("Воспроизвести"),()->{
             if(editing&&(pos<left||pos>=right))host.jump(left);
             host.toggle();
         });
         GradientDrawable bg=new GradientDrawable();bg.setShape(GradientDrawable.OVAL);bg.setColor(c.card);
         play.setBackground(bg);play.setElevation(dp(2));footer.addView(play,lp(dp(68),dp(68)));
-        clock.setText("00:00,00");remaining.setText("Открываю…");play.setEnabled(false);
+        clock.setText("00:00,00");remaining.setText(UiText.t("Открываю…"));play.setEnabled(false);
         title.setText(host.detailTitle());readTags();
     }
     void notice(String t){App.self.notice(t);}
@@ -122,7 +122,7 @@ final class RecordingView extends LinearLayout {
     }
     void playing(boolean on){
         play.setImageDrawable(host.icon(on?"hold":"listen"));
-        play.setContentDescription(on?"Пауза":"Воспроизвести");
+        play.setContentDescription(on?UiText.t("Пауза"):UiText.t("Воспроизвести"));
     }
     int next(int ms){return skipping&&!editing?ClipPolicy.next(skips,ms):ms;}
     void dispose(){disposed=true;worker.shutdownNow();}
@@ -132,18 +132,18 @@ final class RecordingView extends LinearLayout {
     }
     void setRate(float value){
         rate=value;
-        speed.setText(rate==1f?"Скорость":Float.toString(rate).replace('.',',')+"×");
+        speed.setText(rate==1f?UiText.t("Скорость"):Float.toString(rate).replace('.',',')+"×");
         speed.getCompoundDrawables()[1].setTint(rate==1f?c.ink:c.accent);
     }
     void speedDialog(){
         float[] speeds={.5f,.75f,1f,1.25f,1.5f,1.75f,2f};
         String[] names={"0,5×","0,75×","1,0×","1,25×","1,5×","1,75×","2,0×"};
         int choice=2;for(int i=0;i<speeds.length;i++)if(rate==speeds[i])choice=i;
-        new AlertDialog.Builder(host).setTitle("Скорость воспроизведения").setSingleChoiceItems(names,choice,(d,i)->{
+        new AlertDialog.Builder(host).setTitle(UiText.t("Скорость воспроизведения")).setSingleChoiceItems(names,choice,(d,i)->{
             d.dismiss();
             if(disposed||!host.setSpeed(speeds[i]))return;
             setRate(speeds[i]);
-        }).setNegativeButton("Отмена",null).show();
+        }).setNegativeButton(UiText.t("Отмена"),null).show();
     }
     String key(){return "tags/"+hash;}
     void readTags(){
@@ -163,18 +163,18 @@ final class RecordingView extends LinearLayout {
     }
     void mark(){
         if(length==0||hash==null)return;
-        if(marks.size()>=500){notice("Достигнут предел тегов");return;}
+        if(marks.size()>=500){notice(UiText.t("Достигнут предел тегов"));return;}
         int at=Math.min(length-1,pos);
         if(marks.containsKey(at)){editTag(at);return;}
-        marks.put(at,"Тег "+(marks.size()+1));saveTags();
+        marks.put(at,UiText.t("Тег ")+(marks.size()+1));saveTags();
     }
     void editTag(int at){
         EditText t=new EditText(host);t.setText(marks.get(at));t.setSingleLine(true);t.selectAll();
         t.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
-        new AlertDialog.Builder(host).setTitle("Изменить тег").setView(t)
-            .setNeutralButton("Удалить",(d,i)->{marks.remove(at);saveTags();})
-            .setPositiveButton("Сохранить",(d,i)->{String s=t.getText().toString().trim();if(!s.isEmpty()){marks.put(at,s);saveTags();}})
-            .setNegativeButton("Отмена",null).show();
+        new AlertDialog.Builder(host).setTitle(UiText.t("Изменить тег")).setView(t)
+            .setNeutralButton(UiText.t("Удалить"),(d,i)->{marks.remove(at);saveTags();})
+            .setPositiveButton(UiText.t("Сохранить"),(d,i)->{String s=t.getText().toString().trim();if(!s.isEmpty()){marks.put(at,s);saveTags();}})
+            .setNegativeButton(UiText.t("Отмена"),null).show();
     }
     void showTags(){
         tags.removeAllViews();
@@ -185,25 +185,25 @@ final class RecordingView extends LinearLayout {
             t.setText(ClipPolicy.clock(at)+"     "+e.getValue());t.setGravity(Gravity.CENTER_VERTICAL);
             t.setOnClickListener(v->{if(editing&&(at<left||at>right))return;host.jump(at);});
             row.addView(t,new LayoutParams(0,-1,1));
-            row.addView(icon("rename","Изменить тег",()->editTag(at)),lp(dp(48),dp(48)));
+            row.addView(icon("rename",UiText.t("Изменить тег"),()->editTag(at)),lp(dp(48),dp(48)));
         }
     }
     void menu(){
         PopupMenu m=new PopupMenu(host,more);
-        for(String s:new String[]{"Отправить","Настроить как сигнал","Переименовать","Удалить","Сведения"})m.getMenu().add(s);
+        for(String s:new String[]{UiText.t("Отправить"),UiText.t("Настроить как сигнал"),UiText.t("Переименовать"),UiText.t("Удалить"),UiText.t("Сведения")})m.getMenu().add(s);
         m.setOnMenuItemClickListener(item->{
             if(disposed)return true;
             String name=item.getTitle().toString();
-            if(name.equals("Настроить как сигнал"))save(true);else host.detailAction(name);
+            if(name.equals(UiText.t("Настроить как сигнал")))save(true);else host.detailAction(name);
             return true;
         });m.show();
     }
     void editor(boolean on){
-        if(length<500&&on){notice("Запись слишком короткая");return;}
+        if(length<500&&on){notice(UiText.t("Запись слишком короткая"));return;}
         host.pauseDetail();editing=on;left=0;right=length;
-        title.setText(on?"Изменить":host.detailTitle());
-        back.setImageDrawable(host.icon(on?"cancel":"previous"));back.setContentDescription(on?"Отмена":"Назад");
-        more.setImageDrawable(host.icon(on?"done":"dots"));more.setContentDescription(on?"Сохранить копию":"Ещё");
+        title.setText(on?UiText.t("Изменить"):host.detailTitle());
+        back.setImageDrawable(host.icon(on?"cancel":"previous"));back.setContentDescription(on?UiText.t("Отмена"):UiText.t("Назад"));
+        more.setImageDrawable(host.icon(on?"done":"dots"));more.setContentDescription(on?UiText.t("Сохранить копию"):UiText.t("Ещё"));
         range.setVisibility(on?VISIBLE:GONE);tools.setVisibility(on?GONE:VISIBLE);sync(pos);
     }
     void trimDialog(){
@@ -213,7 +213,7 @@ final class RecordingView extends LinearLayout {
         TextView limits=text(16,c.ink);l.addView(limits,lp(-1,dp(36)));
         for(int i=0;i<2;i++){
             boolean first=i==0;SeekBar s=new SeekBar(host);s.setMax(length);s.setProgress(first?left:right);
-            s.setContentDescription(first?"Начало фрагмента":"Конец фрагмента");l.addView(s,lp(-1,dp(46)));
+            s.setContentDescription(first?UiText.t("Начало фрагмента"):UiText.t("Конец фрагмента"));l.addView(s,lp(-1,dp(46)));
             s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 public void onStartTrackingTouch(SeekBar b){}
                 public void onStopTrackingTouch(SeekBar b){host.jump(left);}
@@ -226,17 +226,17 @@ final class RecordingView extends LinearLayout {
             });
         }
         limits.setText(ClipPolicy.clock(left)+"  –  "+ClipPolicy.clock(right));
-        new AlertDialog.Builder(host).setTitle("Обрезать").setView(l).setNegativeButton("К плееру",null)
-            .setPositiveButton("Сохранить копию",(d,i)->save(false)).show();
+        new AlertDialog.Builder(host).setTitle(UiText.t("Обрезать")).setView(l).setNegativeButton(UiText.t("К плееру"),null)
+            .setPositiveButton(UiText.t("Сохранить копию"),(d,i)->save(false)).show();
     }
     void save(boolean tone){
         if(exporting||length==0)return;
         if(!tone&&!ClipPolicy.trim(left,right,length)){trimDialog();return;}
         host.pauseDetail();
-        String question=tone?"Создать копию для сигнала?":"Сохранить фрагмент?";
-        String hint=tone?"Разговор станет доступен другим приложениям как мелодия в Ringtones. Затем выбери файл в настройках звука.":"Копия появится в «Файлы → Музыка → Pura». Оригинал и связь с журналом сохранятся.";
-        new AlertDialog.Builder(host).setTitle(question).setMessage(hint).setNegativeButton("Отмена",null)
-            .setPositiveButton("Сохранить",(d,i)->{
+        String question=tone?UiText.t("Создать копию для сигнала?"):UiText.t("Сохранить фрагмент?");
+        String hint=tone?UiText.t("Разговор станет доступен другим приложениям как мелодия в Ringtones. Затем выбери файл в настройках звука."):UiText.t("Копия появится в «Файлы → Музыка → Pura». Оригинал и связь с журналом сохранятся.");
+        new AlertDialog.Builder(host).setTitle(question).setMessage(hint).setNegativeButton(UiText.t("Отмена"),null)
+            .setPositiveButton(UiText.t("Сохранить"),(d,i)->{
                 if(disposed||exporting)return;
                 exporting=true;int a=left,b=right;
                 worker.execute(()->{
@@ -247,12 +247,12 @@ final class RecordingView extends LinearLayout {
                     host.runOnUiThread(()->{
                         if(disposed)return;
                         exporting=false;
-                        if(copy==null){notice("Не удалось создать копию. Проверь доступ и свободное место");return;}
-                        if(!tone){editor(false);notice("Копия сохранена в Music/Pura");return;}
-                        new AlertDialog.Builder(host).setTitle("Копия в Ringtones").setMessage("В настройках звука выбери новую мелодию Pura.")
-                            .setNegativeButton("Закрыть",null).setPositiveButton("Настройки звука",(dialog,j)->{
+                        if(copy==null){notice(UiText.t("Не удалось создать копию. Проверь доступ и свободное место"));return;}
+                        if(!tone){editor(false);notice(UiText.t("Копия сохранена в Music/Pura"));return;}
+                        new AlertDialog.Builder(host).setTitle(UiText.t("Копия в Ringtones")).setMessage(UiText.t("В настройках звука выбери новую мелодию Pura."))
+                            .setNegativeButton(UiText.t("Закрыть"),null).setPositiveButton(UiText.t("Настройки звука"),(dialog,j)->{
                                 try{host.startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));}
-                                catch(RuntimeException e){notice("Открой настройки звука на телефоне");}
+                                catch(RuntimeException e){notice(UiText.t("Открой настройки звука на телефоне"));}
                             }).show();
                     });
                 });
@@ -263,7 +263,7 @@ final class RecordingView extends LinearLayout {
         float startX,center;
         int original,handle;
         Wave(){
-            super(host);setContentDescription("Звуковая волна. Проведи для перемотки");setFocusable(true);
+            super(host);setContentDescription(UiText.t("Звуковая волна. Проведи для перемотки"));setFocusable(true);
         }
         float unit(){return getResources().getDisplayMetrics().density*.03f;}
         float x(int ms){return center+(ms-pos)*unit();}
@@ -291,7 +291,7 @@ final class RecordingView extends LinearLayout {
                 }
             }else if(length>0){
                 paint.setColor(c.sub);paint.setTextSize(dp(13));
-                canvas.drawText(analyzing?"Строится волна…":"Волна недоступна",center,mid,paint);
+                canvas.drawText(analyzing?UiText.t("Строится волна…"):UiText.t("Волна недоступна"),center,mid,paint);
             }
             paint.setColor(c.accent);
             for(Integer i:marks.keySet())canvas.drawCircle(x(i),h-dp(12),dp(4),paint);

@@ -11,7 +11,8 @@ def adb(*args):
 def shell(cmd):return adb('shell',cmd).strip()
 assert adb('emu','avd','name').splitlines()[0]=='PuraSingle'
 assert shell('getprop ro.boot.qemu')=='1' and shell('getprop ro.hardware')=='ranchu'
-assert 'versionCode=2102 ' in shell('dumpsys package '+pkg)
+assert 'versionCode=2103 ' in shell('dumpsys package '+pkg)
+shell('cmd locale set-app-locales '+pkg+' --locales ru')
 def view():
     for _ in range(4):
         x=adb('exec-out','uiautomator','dump','/dev/tty')
@@ -39,7 +40,7 @@ def restart():
     open_app()
     home()
 def snap(name):
-    file=Path('work/2102')/('setup-'+name+'.png')
+    file=Path('work/2103')/('setup-'+name+'.png')
     file.parent.mkdir(parents=True,exist_ok=True)
     file.write_bytes(subprocess.check_output(['adb','-s','emulator-5582','exec-out','screencap','-p']))
 before=shell('settings get secure enabled_accessibility_services')
@@ -69,7 +70,9 @@ else:
         tap('Начать настройку')
         tap('Allow','Разрешить')
         if case=='allow':
-            find("Allow Pura Запись to access your phone call logs?")
+            # // TEST: the system permission controller can use its own locale for the app label.
+            find("Allow Pura Call Recorder to access your phone call logs?",
+                 "Allow Pura Запись to access your phone call logs?")
             tap('Allow','Разрешить')
         else:tap("Don't allow","Don’t allow",'Deny','Не разрешать')
         tap('Use this folder');tap('Allow')

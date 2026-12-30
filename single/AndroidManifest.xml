@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="2102" android:versionName="2.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.huawei.phone.recorder" android:versionCode="2103" android:versionName="2.1.0">
  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_CONTACTS"/>
  <uses-permission android:name="android.permission.READ_CALL_LOG"/>
@@ -8,23 +8,23 @@
  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
- <application android:name="local.pura.App" android:label="Pura Запись" android:icon="@mipmap/pura" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false" android:theme="@style/PuraTheme">
+ <application android:name="local.pura.App" android:localeConfig="@xml/pura_locales" android:label="@string/pura_name" android:icon="@mipmap/pura" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false" android:theme="@style/PuraTheme">
   <provider android:name="local.pura.Bridge" android:authorities="com.huawei.phone.recorder.single" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
   <activity android:name="local.pura.Home" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
    <!-- FIX: user-selected text only. Never accept a path or a playback command. -->
-   <intent-filter android:label="Найти запись в Pura">
+   <intent-filter android:label="@string/pura_find">
     <action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/>
     <data android:mimeType="text/plain"/>
    </intent-filter>
-   <intent-filter android:label="Найти запись в Pura">
+   <intent-filter android:label="@string/pura_find">
     <action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/>
     <data android:mimeType="text/plain"/>
    </intent-filter>
   </activity>
   <activity android:name="local.pura.DiagnosticsActivity" android:exported="false"/>
   <activity android:name="local.pura.Player" android:exported="false"/>
-  <activity android:name="local.pura.RecordingSettings" android:exported="false" android:label="Настройки записи"/>
+  <activity android:name="local.pura.RecordingSettings" android:exported="false" android:label="@string/pura_settings"/>
   <!-- FIX: the phone app explicitly launches this alias. Only privileged telephony may use it. -->
   <activity-alias android:name="com.android.phone.recorder.autorecord.AutoRecordCall"
      android:targetActivity="local.pura.RecordingSettings" android:exported="true"
@@ -32,12 +32,12 @@
   <service android:name="com.android.phone.recorder.RecorderServer" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE">
    <intent-filter><action android:name="com.android.phone.action.voiceRecoderService"/></intent-filter>
   </service>
-  <service android:name="local.pura.JournalTile" android:label="Записи разговоров" android:icon="@drawable/pura_calls"
+  <service android:name="local.pura.JournalTile" android:label="@string/pura_calls_title" android:icon="@drawable/pura_calls"
     android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
    <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
   </service>
   <!-- FIX: the OS requires explicit user activation. Only the Huawei recorder is subscribed. -->
-  <service android:name="local.pura.RecorderButton" android:label="Pura · Переходы из вызовов"
+  <service android:name="local.pura.RecorderButton" android:label="@string/pura_shortcuts"
      android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
     <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
     <meta-data android:name="android.accessibilityservice" android:resource="@xml/pura_recorder_access"/>

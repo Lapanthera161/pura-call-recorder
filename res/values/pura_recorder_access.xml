@@ -1,3 +1,8 @@
 <resources>
-    <string name="pura_recorder_description">Служба нужна для перехода из «Вызовов» в Pura. Проверяет структуру окна «Диктофона» Huawei и воспроизведение, нажимает стрелку «Назад» и открывает выбранную запись или список. На пустом экране возможна кнопка ручного перехода. Не читает текст и не выполняет жестов. Запись разговоров работает и без этого доступа.</string>
+    <string name="pura_name">Pura Call Recorder</string>
+    <string name="pura_find">Find recording in Pura</string>
+    <string name="pura_settings">Recording settings</string>
+    <string name="pura_calls_title">Call recordings</string>
+    <string name="pura_shortcuts">Pura · Call shortcuts</string>
+    <string name="pura_recorder_description">This service opens Pura from Calls. It checks the Huawei Recorder window structure and playback state, presses Back, then opens the selected recording or the list. A manual shortcut may appear on an empty screen. The service does not read text or perform gestures. Call recording works without this access.</string>
 </resources>

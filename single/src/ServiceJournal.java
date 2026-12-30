@@ -37,7 +37,7 @@ final class ServiceJournal {
         usb=powered;
     }
     synchronized String powerText(){
-        return usb==null?"Нет данных о питании по USB":usb?"Есть питание по USB":"Нет питания по USB";
+        return usb==null?UiText.t("Нет данных о питании по USB"):usb?UiText.t("Есть питание по USB"):UiText.t("Нет питания по USB");
     }
     synchronized void observe(boolean allowed,boolean present,boolean alive,boolean ping){
         enabled=allowed;
@@ -52,8 +52,8 @@ final class ServiceJournal {
     synchronized int revision(){return log.revision();}
     synchronized void clear(){log.clear();save();}
     synchronized String report(String state,String launch){
-        return "Pura Запись "+Session.NAME+" ("+Session.VERSION+")\n"+state+"\n"+
+        return UiText.t("Pura Запись ")+Session.NAME+" ("+Session.VERSION+")\n"+state+"\n"+
             (launch.isEmpty()?"":launch+"\n")+powerText()+
-            "\nВремя телефона, от новых событий к старым\n"+log.report();
+            UiText.t("\nВремя телефона, от новых событий к старым\n")+log.report();
     }
 }

@@ -14,7 +14,10 @@ assert 'takePersistableUriPermission' not in src('App')
 # // TEST: read-only stays read-only even when the provider offers both grants.
 player=src('Player')
 assert 'boolean wantWrite=App.CATALOG && request==WRITE_TREE;' in player
-assert 'i.getFlags() & (wantWrite ? READ|WRITE : READ)' in player
+# // TEST: check both the request flag and its use by the shared folder picker.
+assert 'if(!retainFolder(this,i,wantWrite))return;' in player
+grant=player.split('static boolean retainFolder(Context context,Intent i,boolean write){',1)[1].split('takePersistableUriPermission(u,flags)',1)[0]
+assert 'i.getFlags() & (write ? READ|WRITE : READ)' in grant
 assert 'if((flags&READ)==0)' in player
 assert 'takePersistableUriPermission(u,flags)' in player
 assert 'releasePersistableUriPermission(folder,WRITE)' in player

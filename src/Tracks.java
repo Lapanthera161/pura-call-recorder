@@ -15,7 +15,7 @@ final class Tracks implements Comparable<Tracks> {
     private final LocalDateTime date;
     private Tracks(String number,LocalDateTime date){
         this.date=date; caption=LABEL.format(date);
-        this.number=number.equals("unknown")?"Без номера":number;
+        this.number=number.equals("unknown")?UiText.t("Без номера"):number;
     }
     static boolean validFolder(String auth,String id){return AUTH.equals(auth)&&DIR.equals(id);}
     static Tracks parse(String name){
@@ -44,8 +44,8 @@ final class Tracks implements Comparable<Tracks> {
     boolean sameDay(Tracks other){return date.toLocalDate().equals(other.date.toLocalDate());}
     String dayTitle(LocalDate today){
         LocalDate day=date.toLocalDate();
-        if(day.equals(today))return "Сегодня";
-        if(day.equals(today.minusDays(1)))return "Вчера";
+        if(day.equals(today))return UiText.t("Сегодня");
+        if(day.equals(today.minusDays(1)))return UiText.t("Вчера");
         return caption.substring(0,10);
     }
     String clock(){return caption.substring(caption.length()-8);}

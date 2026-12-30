@@ -216,7 +216,7 @@ public final class RecorderButton extends AccessibilityService {
     }
     private void unavailable(String why){
         phase=why;cancel();
-        App.self.notice("Переход недоступен. Найди запись на главном экране Pura");
+        App.self.notice(UiText.t("Переход недоступен. Найди запись на главном экране Pura"));
     }
     private void update(){
         if(leaving)return;
@@ -233,7 +233,7 @@ public final class RecorderButton extends AccessibilityService {
             try{
                 shown=active;
                 button=new Button(this);
-                button.setAllCaps(false);button.setText("Закрыть и открыть в Pura");button.setTextSize(16);
+                button.setAllCaps(false);button.setText(UiText.t("Закрыть и открыть в Pura"));button.setTextSize(16);
                 button.setMinHeight(dp(50));button.setPadding(dp(22),dp(10),dp(22),dp(10));
                 GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(dp(28));
                 shape.setColor(color("action"));button.setTextColor(color("on_action"));

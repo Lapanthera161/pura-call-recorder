@@ -73,6 +73,7 @@ final class Diagnostics {
         WIFI_SETSID("Запуск по Wi-Fi · setsid"),
         WIFI_NOHUP("Запуск по Wi-Fi · nohup (резерв)");
         final String text;
+        String text(){return UiText.t(text);}
         final boolean problem;
         Event(String text){this(text,false);}
         Event(String text,boolean problem){this.text=text;this.problem=problem;}
@@ -143,10 +144,10 @@ final class Diagnostics {
         final long duration;
         Entry(long t,Event e,long ms){time=t;event=e;duration=ms;}
         String message(){
-            if(duration==0)return event.text;
-            String label=event.worker()&&event!=Event.RECORDED_MS?" · с последнего запроса Pura ":" · ";
+            if(duration==0)return event.text();
+            String label=event.worker()&&event!=Event.RECORDED_MS?UiText.t(" · с последнего запроса Pura "):" · ";
             String clock=duration>=10000?String.format(Locale.ROOT," (%02d:%02d)",duration/60000,duration/1000%60):"";
-            return event.text+label+duration+" мс"+clock;
+            return event.text()+label+duration+UiText.t(" мс")+clock;
         }
         String stamp(){return CLOCK.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()));}
     }

@@ -30,11 +30,11 @@ final class HuaweiSync {
         int previous=send(app.engine,last,target);
         if(previous==-2){
             p.edit().clear().apply();
-            app.notice("Настройка Huawei изменилась. Синхронизация отключена.");
+            app.notice(UiText.t("Настройка Huawei изменилась. Синхронизация отключена."));
             return false;
         }
         if(!PhonePolicy.bit(previous)){
-            app.notice("Не удалось обновить подпись Huawei. Проверь службу и повтори после разговора.");
+            app.notice(UiText.t("Не удалось обновить подпись Huawei. Проверь службу и повтори после разговора."));
             return false;
         }
         if(enable)p.edit().putBoolean("on",true).putInt("original",opted()?original:previous)

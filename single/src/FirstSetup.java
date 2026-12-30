@@ -93,22 +93,22 @@ public final class FirstSetup extends Activity {
     private void choices(){
         status=null;
         LinearLayout footer=s.box(false);
-        body=SettingsHub.screen(this,s,"Мастер настройки",footer);
+        body=SettingsHub.screen(this,s,UiText.t("Мастер настройки"),footer);
         read=remove=play=list=null;
-        s.note(body,"Отметь нужные функции. Pura запросит доступ по очереди. Любой шаг можно пропустить.");
+        s.note(body,UiText.t("Отметь нужные функции. Pura запросит доступ по очереди. Любой шаг можно пропустить."));
         int done=ready(this);
         LinearLayout card=s.card(body);
-        option(card,SERVICE,done,"Подключение службы","Разрешить подключение к службе с правами ADB. Для запуска нужен Pura Start на доверенном ПК. Получи согласие собеседника. Pura его не предупреждает.");
-        option(card,NAMES,done,"Имена из контактов","Показывать имя вместо номера в списке записей.");
-        option(card,LOG,done,"Журнал вызовов","Определять входящие и исходящие по номеру, времени и длительности.");
-        option(card,FOLDER,done,"Папка CallRecord","Выбери Sounds → CallRecord для списка и плеера. Если папки нет, создай её в Sounds или выбери после первой записи.");
-        option(card,WRITE,done,"Удаление записей","Доступ на изменение файлов в CallRecord. Удаление всегда с подтверждением.");
-        option(card,PLAY,done,"Плеер из журнала вызовов","Открывать нужный разговор по кнопке ▶.");
-        option(card,LIST,done,"Список из меню «Вызовы»","Открывать записи Pura через четыре точки.");
+        option(card,SERVICE,done,UiText.t("Подключение службы"),UiText.t("Разрешить подключение к службе с правами ADB. Для запуска нужен Pura Start на доверенном ПК. Получи согласие собеседника. Pura его не предупреждает."));
+        option(card,NAMES,done,UiText.t("Имена из контактов"),UiText.t("Показывать имя вместо номера в списке записей."));
+        option(card,LOG,done,UiText.t("Журнал вызовов"),UiText.t("Определять входящие и исходящие по номеру, времени и длительности."));
+        option(card,FOLDER,done,UiText.t("Папка CallRecord"),UiText.t("Выбери Sounds → CallRecord для списка и плеера. Если папки нет, создай её в Sounds или выбери после первой записи."));
+        option(card,WRITE,done,UiText.t("Удаление записей"),UiText.t("Доступ на изменение файлов в CallRecord. Удаление всегда с подтверждением."));
+        option(card,PLAY,done,UiText.t("Плеер из журнала вызовов"),UiText.t("Открывать нужный разговор по кнопке ▶."));
+        option(card,LIST,done,UiText.t("Список из меню «Вызовы»"),UiText.t("Открывать записи Pura через четыре точки."));
         if((show&(PLAY|LIST|ACCESS))!=0)
-            s.note(body,"Оба перехода требуют чтения CallRecord и службы «Pura · Переходы из вызовов» в специальных возможностях. Служба проверяет окно «Диктофона» и нажимает «Назад» для перехода. Текст не читает.");
-        s.pill(footer,"Начать настройку",v->begin());
-        link(footer,"Пропустить",this::finish);
+            s.note(body,UiText.t("Оба перехода требуют чтения CallRecord и службы «Pura · Переходы из вызовов» в специальных возможностях. Служба проверяет окно «Диктофона» и нажимает «Назад» для перехода. Текст не читает."));
+        s.pill(footer,UiText.t("Начать настройку"),v->begin());
+        link(footer,UiText.t("Пропустить"),this::finish);
     }
     private void option(LinearLayout card,int bit,int done,String name,String hint){
         if((show&bit)==0)return;
@@ -123,7 +123,7 @@ public final class FirstSetup extends Activity {
         if(bit==PLAY)play=check;
         if(bit==LIST)list=check;
         card.addView(check,-1,-2);
-        TextView detail=s.text(card,complete?"Уже настроено":hint,14,s.c.sub);
+        TextView detail=s.text(card,complete?UiText.t("Уже настроено"):hint,14,s.c.sub);
         detail.setPadding(s.dp(32),0,0,s.dp(10));
         check.setOnCheckedChangeListener((v,on)->{
             chosen=on?chosen|bit:chosen&~bit;
@@ -143,7 +143,7 @@ public final class FirstSetup extends Activity {
     private boolean busy(){App a=App.self;return a.busy||a.attached||a.call();}
     private void begin(){
         if(phase!=CHOOSE)return;
-        if(busy()){App.self.notice("Дождись завершения вызова");return;}
+        if(busy()){App.self.notice(UiText.t("Дождись завершения вызова"));return;}
         phase=RUN;
         if((chosen&SERVICE)!=0&&!App.self.enabled())App.self.allow(true);
         if((chosen&PLAY)!=0)JournalPlayback.enable(this,true);
@@ -172,23 +172,23 @@ public final class FirstSetup extends Activity {
         try{
             if(step==LOG||step==NAMES)requestPermissions(new String[]{step==LOG?CALLS:CONTACTS},step);
             else startActivityForResult(Player.folderIntent(step==WRITE),step);
-        }catch(RuntimeException e){waiting=0;App.self.notice("Android не открыл запрос доступа");advance();}
+        }catch(RuntimeException e){waiting=0;App.self.notice(UiText.t("Android не открыл запрос доступа"));advance();}
     }
     // FIX: explain the two actions before leaving Pura. Never toggle system services programmatically.
     private void explain(){
         phase=EXPLAIN;
-        body=SettingsHub.screen(this,s,"Специальные возможности");
-        s.note(body,"Для переходов открой «Установленные службы» или «Загруженные приложения». Включи «Pura · Переходы из вызовов» и вернись назад.");
-        s.note(body,"Служба работает только с окном «Диктофона». Она проверяет его структуру и нажимает «Назад», чтобы открыть список или плеер Pura. Для самой записи звонков этот доступ не требуется.");
-        s.pill(body,"Открыть специальные возможности",v->{
+        body=SettingsHub.screen(this,s,UiText.t("Специальные возможности"));
+        s.note(body,UiText.t("Для переходов открой «Установленные службы» или «Загруженные приложения». Включи «Pura · Переходы из вызовов» и вернись назад."));
+        s.note(body,UiText.t("Служба работает только с окном «Диктофона». Она проверяет его структуру и нажимает «Назад», чтобы открыть список или плеер Pura. Для самой записи звонков этот доступ не требуется."));
+        s.pill(body,UiText.t("Открыть специальные возможности"),v->{
             if(waiting!=0||phase!=EXPLAIN)return;
             if(busy()){results();return;}
             phase=RUN;
             waiting=ACCESS;
             try{startActivityForResult(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),ACCESS);}
-            catch(RuntimeException e){waiting=0;App.self.notice("Открой специальные возможности в настройках");advance();}
+            catch(RuntimeException e){waiting=0;App.self.notice(UiText.t("Открой специальные возможности в настройках"));advance();}
         });
-        link(body,"Пропустить",this::results);
+        link(body,UiText.t("Пропустить"),this::results);
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
@@ -205,29 +205,29 @@ public final class FirstSetup extends Activity {
     private void results(){
         phase=RESULT;
         LinearLayout footer=s.box(false);
-        body=SettingsHub.screen(this,s,"Результат настройки",footer);
+        body=SettingsHub.screen(this,s,UiText.t("Результат настройки"),footer);
         status=s.note(body,"");status.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout card=s.card(body);
-        if(!App.self.permission())s.action(card,"Запуск через USB","usb",v->Home.instructions(this));
-        s.action(card,"Диспетчер запуска Huawei","tune",v->SettingsHub.powerHelp(this));
-        s.action(card,"Автозапуск по Wi-Fi","again",v->startActivity(new Intent(this,WifiSetup.class)));
-        s.action(card,"Настройки записи","calls",v->startActivity(new Intent(this,RecordingSettings.class)));
-        s.note(body,"Для работы в фоне в Диспетчере запуска включи ручное управление и все три переключателя. Автозапуск по Wi-Fi настраивается отдельно через Pura Start.");
-        s.pill(footer,"Готово",v->finish());
-        link(footer,"Повторить выбор",()->{phase=CHOOSE;chosen&=~ready(this);choices();});
+        if(!App.self.permission())s.action(card,UiText.t("Запуск через USB"),"usb",v->Home.instructions(this));
+        s.action(card,UiText.t("Диспетчер запуска Huawei"),"tune",v->SettingsHub.powerHelp(this));
+        s.action(card,UiText.t("Автозапуск по Wi-Fi"),"again",v->startActivity(new Intent(this,WifiSetup.class)));
+        s.action(card,UiText.t("Настройки записи"),"calls",v->startActivity(new Intent(this,RecordingSettings.class)));
+        s.note(body,UiText.t("Для работы в фоне в Диспетчере запуска включи ручное управление и все три переключателя. Автозапуск по Wi-Fi настраивается отдельно через Pura Start."));
+        s.pill(footer,UiText.t("Готово"),v->finish());
+        link(footer,UiText.t("Повторить выбор"),()->{phase=CHOOSE;chosen&=~ready(this);choices();});
         updateStatus();
     }
     private void updateStatus(){
         if(status==null)return;
         int flags=ready(this);
         boolean routes=(flags&(PLAY|LIST))!=0;
-        String text=App.self.permission()?"Готово к записи":(flags&SERVICE)==0?"Подключение не разрешено":"Для записи запусти Pura Start на ПК";
-        text+="\n\nИмена из контактов · "+((flags&NAMES)!=0?"включены":"выключены");
-        text+="\nНаправление звонков · "+((flags&LOG)!=0?"включено":"выключено");
-        text+="\nCallRecord · "+((flags&WRITE)!=0?"чтение и удаление":(flags&FOLDER)!=0?"только чтение":"папка не выбрана");
-        text+="\nПереходы · "+(!routes?"выключены":(flags&ACCESS)==0?"нужны специальные возможности":
-            (flags&FOLDER)==0?"нужен доступ к папке":JournalPlayback.available(App.self)?"готовы":"ожидают службу записи");
-        if(routes&&(flags&ACCESS)==0&&(flags&FOLDER)==0)text+=" и доступ к папке";
+        String text=App.self.permission()?UiText.t("Готово к записи"):(flags&SERVICE)==0?UiText.t("Подключение не разрешено"):UiText.t("Для записи запусти Pura Start на ПК");
+        text+=UiText.t("\n\nИмена из контактов · ")+((flags&NAMES)!=0?UiText.t("включены"):UiText.t("выключены"));
+        text+=UiText.t("\nНаправление звонков · ")+((flags&LOG)!=0?UiText.t("включено"):UiText.t("выключено"));
+        text+="\nCallRecord · "+((flags&WRITE)!=0?UiText.t("чтение и удаление"):(flags&FOLDER)!=0?UiText.t("только чтение"):UiText.t("папка не выбрана"));
+        text+=UiText.t("\nПереходы · ")+(!routes?UiText.t("выключены"):(flags&ACCESS)==0?UiText.t("нужны специальные возможности"):
+            (flags&FOLDER)==0?UiText.t("нужен доступ к папке"):JournalPlayback.available(App.self)?UiText.t("готовы"):UiText.t("ожидают службу записи"));
+        if(routes&&(flags&ACCESS)==0&&(flags&FOLDER)==0)text+=UiText.t(" и доступ к папке");
         status.setText(text);
     }
     @Override protected void onResume(){

@@ -44,17 +44,17 @@ public final class RecordingSettings extends Activity {
             v.setPadding(i.left+dp(16),i.top+dp(6),i.right+dp(16),i.bottom+dp(6));return in;
         });
         setContentView(root);
-        s.header(root,"Настройки записи",true);
+        s.header(root,UiText.t("Настройки записи"),true);
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=s.box(false);scroll.addView(body);
         // FIX: same private library for the protected dialer alias and the launcher.
-        s.action(s.card(body),"Записи разговоров","history",v->startActivity(new Intent(this,Player.class)));
-        s.note(body,"Сейчас · "+app.mode().label).setPadding(dp(16),dp(20),dp(8),0);
+        s.action(s.card(body),UiText.t("Записи разговоров"),"history",v->startActivity(new Intent(this,Player.class)));
+        s.note(body,UiText.t("Сейчас · ")+app.mode().label()).setPadding(dp(16),dp(20),dp(8),0);
         LinearLayout modes=s.card(body);
         for(Mode m:Mode.values()){
             if(!radios.isEmpty())s.divider(modes,0);
             RadioButton radio=new RadioButton(this);radio.setSaveEnabled(false);
-            radio.setText(m.label);radio.setMinHeight(dp(56));radio.setTextSize(17);radio.setTextColor(s.c.ink);
+            radio.setText(m.label());radio.setMinHeight(dp(56));radio.setTextSize(17);radio.setTextColor(s.c.ink);
             radio.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);radio.setTextDirection(View.TEXT_DIRECTION_LTR);
             radio.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);radio.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
             radio.setButtonTintList(new android.content.res.ColorStateList(
@@ -64,20 +64,20 @@ public final class RecordingSettings extends Activity {
         }
         hint=s.note(body,"");
         selection=s.card(body);
-        s.action(selection,"Выбрать контакт",null,v->pick());
+        s.action(selection,UiText.t("Выбрать контакт"),null,v->pick());
         s.divider(selection,0);
-        s.action(selection,"Добавить номер",null,v->enter());
+        s.action(selection,UiText.t("Добавить номер"),null,v->enter());
         items=s.box(false);selection.addView(items);
-        s.note(body,"Режим изменится после сохранения. Чтобы остановить запись во время разговора, нажми «Запись».");
+        s.note(body,UiText.t("Режим изменится после сохранения. Чтобы остановить запись во время разговора, нажми «Запись»."));
         if("HUAWEI".equalsIgnoreCase(android.os.Build.MANUFACTURER)){
             LinearLayout extra=s.card(body);
-            sync=new Switch(this);sync.setText("Синхронизация с «Вызовами»");
+            sync=new Switch(this);sync.setText(UiText.t("Синхронизация с «Вызовами»"));
             sync.setTextSize(16);sync.setTextColor(s.c.ink);sync.setSwitchPadding(dp(12));
             sync.setMinHeight(dp(54));sync.setSaveEnabled(false);
             sync.setOnClickListener(v->toggleSync());extra.addView(sync,-1,-2);
-            s.note(body,"Отдельный переключатель меняет подпись «Включено» или «Выключено» сразу для сохранённого режима. Готовность службы смотри в Pura.");
+            s.note(body,UiText.t("Отдельный переключатель меняет подпись «Включено» или «Выключено» сразу для сохранённого режима. Готовность службы смотри в Pura."));
         }
-        apply=s.pill(root,"Сохранить",v->save());
+        apply=s.pill(root,UiText.t("Сохранить"),v->save());
     }
     @Override protected void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);state.putString("draft",draft.name());
@@ -89,12 +89,12 @@ public final class RecordingSettings extends Activity {
         boolean before=app.summary.opted();
         sync.setChecked(before);
         if(!app.permission()||app.attached||app.busy||app.call()){
-            app.notice("Нужна запущенная служба и завершённый звонок");return;
+            app.notice(UiText.t("Нужна запущенная служба и завершённый звонок"));return;
         }
         if(before){app.summary.change(false);sync.setChecked(app.summary.opted());return;}
-        new AlertDialog.Builder(this).setTitle("Обновлять подпись в «Вызовах»?")
-            .setMessage("Pura будет менять системную настройку автозаписи Huawei для сохранённого режима. Это может ограничить перевод во время звонка. Сам режим записи не изменится.\n\nВыключи синхронизацию до удаления Pura, чтобы вернуть исходное значение.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(UiText.t("Обновлять подпись в «Вызовах»?"))
+            .setMessage(UiText.t("Pura будет менять системную настройку автозаписи Huawei для сохранённого режима. Это может ограничить перевод во время звонка. Сам режим записи не изменится.\n\nВыключи синхронизацию до удаления Pura, чтобы вернуть исходное значение."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Включить"),(d,w)->{
                 app.summary.change(true);sync.setChecked(app.summary.opted());
             }).show();
     }
@@ -104,72 +104,72 @@ public final class RecordingSettings extends Activity {
         selection.setVisibility(draft==Mode.SELECTED?View.VISIBLE:View.GONE);
         String msg;
         switch(draft){
-            case ALL:msg="Входящие и исходящие звонки по SIM после ответа.";break;
-            case SELECTED:msg="Только добавленные номера. Для контакта с несколькими номерами добавь каждый нужный номер отдельно.";break;
-            case OUTSIDE:msg="Только определившиеся номера, которых нет в телефонной книге. "+
-                (app.readable()?"При ошибке поиска автозаписи не будет.":"Для проверки нужен доступ к контактам. Без доступа автозапись этого режима приостановлена.");break;
-            default:msg="Начинай запись кнопкой в звонилке после ответа.";
+            case ALL:msg=UiText.t("Входящие и исходящие звонки по SIM после ответа.");break;
+            case SELECTED:msg=UiText.t("Только добавленные номера. Для контакта с несколькими номерами добавь каждый нужный номер отдельно.");break;
+            case OUTSIDE:msg=UiText.t("Только определившиеся номера, которых нет в телефонной книге. ")+
+                (app.readable()?UiText.t("При ошибке поиска автозаписи не будет."):UiText.t("Для проверки нужен доступ к контактам. Без доступа автозапись этого режима приостановлена."));break;
+            default:msg=UiText.t("Начинай запись кнопкой в звонилке после ответа.");
         }
-        if(!app.enabled())msg="Сначала разреши подключение службы на главном экране Pura.";
+        if(!app.enabled())msg=UiText.t("Сначала разреши подключение службы на главном экране Pura.");
         hint.setText(msg);
         apply.setEnabled(app.enabled()&&(draft!=Mode.SELECTED||!list.isEmpty()));
         apply.setAlpha(apply.isEnabled()?1f:.48f);
         items.removeAllViews();
         if(draft!=Mode.SELECTED)return;
-        line(items,list.isEmpty()?"Добавь хотя бы один номер.":"Номеров в списке · "+list.size(),14,s.c.sub);
+        line(items,list.isEmpty()?UiText.t("Добавь хотя бы один номер."):UiText.t("Номеров в списке · ")+list.size(),14,s.c.sub);
         list.forEach((n,name)->{
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);items.addView(row);
             TextView contact=line(row,name.isEmpty()?n:name+"\n"+n,16,s.c.ink);
             contact.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-            ImageButton remove=new ImageButton(this);remove.setContentDescription("Убрать "+n);
+            ImageButton remove=new ImageButton(this);remove.setContentDescription(UiText.t("Убрать ")+n);
             remove.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);remove.setColorFilter(s.c.sub);
             remove.setBackgroundColor(Color.TRANSPARENT);row.addView(remove,dp(48),dp(48));
             remove.setOnClickListener(v->{list.remove(n);render();});
         });
     }
     private void add(String n,String name){
-        if(n.isEmpty()){app.notice("Не удалось прочитать номер. Введи его вручную.");return;}
-        if(list.containsKey(n))app.notice("Этот номер уже в списке");
+        if(n.isEmpty()){app.notice(UiText.t("Не удалось прочитать номер. Введи его вручную."));return;}
+        if(list.containsKey(n))app.notice(UiText.t("Этот номер уже в списке"));
         if(!list.containsKey(n)||!name.isEmpty())list.put(n,name);
         draft=Mode.SELECTED;render();
     }
     private void enter(){
         EditText number=new EditText(this);number.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
         number.setHint("+7 …");number.setSingleLine(true);number.setPadding(dp(24),dp(16),dp(24),dp(16));
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Добавить номер").setView(number)
-            .setNegativeButton("Отмена",null).setPositiveButton("Добавить",null).show();
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(UiText.t("Добавить номер")).setView(number)
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Добавить"),null).show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=key(number.getText().toString());
-            if(n.isEmpty()){number.setError("Нужен номер из 5–15 цифр без добавочного");return;}
+            if(n.isEmpty()){number.setError(UiText.t("Нужен номер из 5–15 цифр без добавочного"));return;}
             add(n,"");d.dismiss();
         });
     }
     private void pick(){
         try{startActivityForResult(new Intent(Intent.ACTION_PICK,Phone.CONTENT_URI),PICK);}
-        catch(ActivityNotFoundException|SecurityException e){app.notice("Выбор контакта недоступен. Добавь номер вручную.");}
+        catch(ActivityNotFoundException|SecurityException e){app.notice(UiText.t("Выбор контакта недоступен. Добавь номер вручную."));}
     }
     @Override public void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
         if(!"content".equals(uri.getScheme())||!android.provider.ContactsContract.AUTHORITY.equals(uri.getAuthority())){
-            app.notice("Выбери номер в системных контактах или введи его вручную.");return;
+            app.notice(UiText.t("Выбери номер в системных контактах или введи его вручную."));return;
         }
         try(Cursor c=getContentResolver().query(uri,new String[]{Phone.NUMBER,Phone.DISPLAY_NAME},null,null,null)){
             if(c!=null&&c.moveToFirst()){
                 String n=key(c.getString(0)),label=c.getString(1);
-                if(c.moveToNext()){app.notice("Выбери один номер.");return;}
+                if(c.moveToNext()){app.notice(UiText.t("Выбери один номер."));return;}
                 add(n,label==null?"":label);return;
             }
         }catch(SecurityException ex){
             if(!app.readable()){
-                new AlertDialog.Builder(this).setTitle("Нет доступа к выбранному номеру")
-                    .setMessage("Можно разрешить чтение контактов и выбрать номер заново или ввести его вручную.")
-                    .setNegativeButton("Отмена",null).setPositiveButton("Разрешить",(d,w)->requestPermissions(new String[]{READ},PICK_ACCESS)).show();
+                new AlertDialog.Builder(this).setTitle(UiText.t("Нет доступа к выбранному номеру"))
+                    .setMessage(UiText.t("Можно разрешить чтение контактов и выбрать номер заново или ввести его вручную."))
+                    .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Разрешить"),(d,w)->requestPermissions(new String[]{READ},PICK_ACCESS)).show();
                 return;
             }
         }catch(RuntimeException ignored){}
-        app.notice("Не удалось получить номер. Введи его вручную.");
+        app.notice(UiText.t("Не удалось получить номер. Введи его вручную."));
     }
     private void save(){
         if(draft==Mode.MANUAL){commit();return;}
@@ -177,25 +177,25 @@ public final class RecordingSettings extends Activity {
             requestPermissions(new String[]{READ},OUTSIDE_ACCESS);return;
         }
         if(draft==app.mode() && (draft!=Mode.SELECTED||list.equals(app.selected()))){commit();return;}
-        String scope=draft==Mode.SELECTED?"Выбрано номеров · "+list.size():draft.label;
-        new AlertDialog.Builder(this).setTitle("Включить автозапись?")
-            .setMessage(scope+". Запись начнётся после ответа по SIM. Собеседник не получит уведомление. Получи согласие заранее.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Включить",(d,w)->commit()).show();
+        String scope=draft==Mode.SELECTED?UiText.t("Выбрано номеров · ")+list.size():draft.label();
+        new AlertDialog.Builder(this).setTitle(UiText.t("Включить автозапись?"))
+            .setMessage(scope+UiText.t(". Запись начнётся после ответа по SIM. Собеседник не получит уведомление. Получи согласие заранее."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Включить"),(d,w)->commit()).show();
     }
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
         super.onRequestPermissionsResult(code,names,grants);
         if(code!=OUTSIDE_ACCESS&&code!=PICK_ACCESS)return;
         if(!app.readable()){
-            app.notice("Нет доступа. Настройки не изменены.");render();return;
+            app.notice(UiText.t("Нет доступа. Настройки не изменены."));render();return;
         }
         if(code==PICK_ACCESS)pick();else if(draft==Mode.OUTSIDE)save();
     }
     private void commit(){
-        if(!app.save(draft,list)){app.notice("Проверь настройки после завершения звонка.");return;}
+        if(!app.save(draft,list)){app.notice(UiText.t("Проверь настройки после завершения звонка."));return;}
         if(app.summary.opted()){
-            if(!app.permission()){app.notice("Режим сохранён. Для обновления подписи запусти Pura Start.");finish();return;}
+            if(!app.permission()){app.notice(UiText.t("Режим сохранён. Для обновления подписи запусти Pura Start."));finish();return;}
             if(!app.summary.change(true)){finish();return;}
         }
-        app.notice("Сохранено · "+app.mode().label);finish();
+        app.notice(UiText.t("Сохранено · ")+app.mode().label());finish();
     }
 }

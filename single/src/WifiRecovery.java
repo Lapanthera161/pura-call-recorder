@@ -21,21 +21,32 @@ final class WifiRecovery {
     static boolean enabled(Context a){return prefs(a).getBoolean("opt",false)&&prefs(a).getBoolean("paired",false);}
     static boolean granted(Context a){return a.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS")==PackageManager.PERMISSION_GRANTED;}
     static String summary(Context a){
-        if(!enabled(a))return "Выключен";
-        if(!granted(a))return "Нужен доступ с компьютера";
-        return "Включён";
+        if(!enabled(a))return UiText.t("Выключен");
+        if(!granted(a))return UiText.t("Нужен доступ с компьютера");
+        return UiText.t("Включён");
     }
     static String detail(App a){
-        if(prefs(a).getBoolean(PENDING,false))return "Проверь отладку по Wi-Fi. Выключение не подтверждено.";
-        if(!enabled(a))return "После перезагрузки Pura попробует запустить службу, когда телефон будет разблокирован и подключён к доверенной сети.";
-        if(a.permission())return "Служба на связи. Запись доступна без Wi-Fi.";
-        if(!granted(a))return "Для восстановления нужен доступ через Pura Start.";
-        if(WifiPolicy.defer(a.busy,a.attached,a.call()))return "Автозапуск отложен до завершения разговора.";
-        if(running.get())return "Восстанавливаем связь со службой…";
-        if(network(a)==null)return "Ждём подключения к Wi-Fi. До запуска службы звонки не записываются.";
+        if(prefs(a).getBoolean(PENDING,false))return UiText.t("Проверь отладку по Wi-Fi. Выключение не подтверждено.");
+        if(!enabled(a))return UiText.t("После перезагрузки Pura попробует запустить службу, когда телефон будет разблокирован и подключён к доверенной сети.");
+        if(a.permission())return UiText.t("Служба на связи. Запись доступна без Wi-Fi.");
+        if(!granted(a))return UiText.t("Для восстановления нужен доступ через Pura Start.");
+        if(WifiPolicy.defer(a.busy,a.attached,a.call()))return UiText.t("Автозапуск отложен до завершения разговора.");
+        if(running.get())return UiText.t("Восстанавливаем связь со службой…");
+        if(network(a)==null)return UiText.t("Ждём подключения к Wi-Fi. До запуска службы звонки не записываются.");
         String message=prefs(a).getString("detail","");
-        if(message.isEmpty()||message.contains("на связи"))return "Ожидание запуска службы";
-        return message;
+        if(message.isEmpty()||message.contains("на связи"))return UiText.t("Ожидание запуска службы");
+        return localized(message);
+    }
+    // FIX: keep the original preference format. Exception class and stack suffixes are technical data.
+    private static String localized(String message){
+        if(message==null)return null;
+        int split=message.indexOf(". ");
+        while(split>=0){
+            String key=message.substring(0,split+1),translated=UiText.t(key);
+            if(!translated.equals(key))return translated+message.substring(split+1);
+            split=message.indexOf(". ",split+2);
+        }
+        return UiText.t(message);
     }
     private static Network network(App a){
         ConnectivityManager cm=a.getSystemService(ConnectivityManager.class);
@@ -178,7 +189,7 @@ final class WifiRecovery {
         return text.toString();
     }
     private static void runAsync(App a,String code,BooleanSupplier current,Consumer<String> done){
-        if(!running.compareAndSet(false,true)){done.accept("Проверка уже идёт");return;}
+        if(!running.compareAndSet(false,true)){done.accept(UiText.t("Проверка уже идёт"));return;}
         int stamp=generation.get();
         new Thread(()->{
             String result;
@@ -192,7 +203,7 @@ final class WifiRecovery {
             finally{cleanup(a);running.set(false);}
             if(prefs(a).getBoolean(PENDING,false))result="Проверь беспроводную отладку. Выключение не подтверждено.";
             if(stamp==generation.get())prefs(a).edit().putString("detail",result).apply();
-            done.accept(result);
+            done.accept(localized(result));
         },"Pura-restore").start();
     }
     private static String attempt(App a,String code,BooleanSupplier current)throws Exception {

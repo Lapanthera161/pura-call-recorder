@@ -27,12 +27,12 @@ final class Updates {
     private void refresh(){
         if(label==null)return;
         String tag=available();
-        label.setText(tag.isEmpty()?"Обновления":"Доступна Pura "+tag.substring(1));
+        label.setText(tag.isEmpty()?UiText.t("Обновления"):UiText.t("Доступна Pura ")+tag.substring(1));
     }
     Updates(Activity host,PuraStyle style,LinearLayout card){
         this.host=host;
         store=host.getSharedPreferences("updates",Context.MODE_PRIVATE);
-        label=card==null?null:style.action(card,"Обновления","details",v->show());
+        label=card==null?null:style.action(card,UiText.t("Обновления"),"details",v->show());
         refresh();
     }
     void onResume(){
@@ -43,35 +43,35 @@ final class Updates {
         LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.VERTICAL);
         int px=Math.round(host.getResources().getDisplayMetrics().density*22);
         l.setPadding(px,px/2,px,0);
-        Switch daily=new Switch(host);daily.setText("Раз в сутки при открытии");
+        Switch daily=new Switch(host);daily.setText(UiText.t("Раз в сутки при открытии"));
         daily.setChecked(store.getBoolean("daily",false));daily.setSwitchPadding(px/2);
         daily.setMinimumHeight(px*2);l.addView(daily,-1,-2);
         TextView info=new TextView(host);
-        info.setText("Установлена "+Session.NAME+". Проверяем только стабильные версии на GitHub. GitHub видит сетевой адрес. Номера, файлы и отчёты не отправляются.");
+        info.setText(UiText.t("Установлена ")+Session.NAME+UiText.t(". Проверяем только стабильные версии на GitHub. GitHub видит сетевой адрес. Номера, файлы и отчёты не отправляются."));
         l.addView(info);
         daily.setOnCheckedChangeListener((v,on)->store.edit().putBoolean("daily",on).apply());
         String tag=available();
-        AlertDialog.Builder d=new AlertDialog.Builder(host).setTitle("Обновления Pura").setView(l)
-            .setNegativeButton("Закрыть",null).setPositiveButton("Проверить сейчас",(w,i)->check(true));
-        if(!tag.isEmpty())d.setNeutralButton("Версия "+tag.substring(1),(w,i)->offer(tag));
+        AlertDialog.Builder d=new AlertDialog.Builder(host).setTitle(UiText.t("Обновления Pura")).setView(l)
+            .setNegativeButton(UiText.t("Закрыть"),null).setPositiveButton(UiText.t("Проверить сейчас"),(w,i)->check(true));
+        if(!tag.isEmpty())d.setNeutralButton(UiText.t("Версия ")+tag.substring(1),(w,i)->offer(tag));
         d.show();
     }
     private void offer(String tag){
         if(!ReleasePolicy.newer(tag,Session.NAME))return;
-        new AlertDialog.Builder(host).setTitle("Доступна Pura "+tag.substring(1))
-            .setMessage("Открой релиз на GitHub и скачай подписанный APK и Pura Start для этой версии. После обновления снова запусти службу по USB.")
-            .setNegativeButton("Позже",null).setPositiveButton("Открыть GitHub",(d,i)->{
+        new AlertDialog.Builder(host).setTitle(UiText.t("Доступна Pura ")+tag.substring(1))
+            .setMessage(UiText.t("Открой релиз на GitHub и скачай подписанный APK и Pura Start для этой версии. После обновления снова запусти службу по USB."))
+            .setNegativeButton(UiText.t("Позже"),null).setPositiveButton(UiText.t("Открыть GitHub"),(d,i)->{
                 try{host.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+REPO+"/releases/tag/"+tag)));}
-                catch(RuntimeException e){App.self.notice("Не удалось открыть браузер");}
+                catch(RuntimeException e){App.self.notice(UiText.t("Не удалось открыть браузер"));}
             }).show();
     }
     private void check(boolean manual){
         if(!checking.compareAndSet(false,true)){
-            if(manual)App.self.notice("Проверка уже идёт");return;
+            if(manual)App.self.notice(UiText.t("Проверка уже идёт"));return;
         }
         status="checking";
         store.edit().putLong("last",System.currentTimeMillis()).apply();
-        if(manual)App.self.notice("Проверяем GitHub…");
+        if(manual)App.self.notice(UiText.t("Проверяем GitHub…"));
         new Thread(()->{
             String result="";
             try{result=fetch();store.edit().putString("tag",result).apply();}
@@ -82,10 +82,10 @@ final class Updates {
                 if(host.isDestroyed()||host.isFinishing())return;
                 refresh();
                 if(!host.hasWindowFocus()&&!manual)return;
-                if(tag.isEmpty()){if(manual)App.self.notice("Не удалось проверить GitHub. Попробуй позже.");return;}
+                if(tag.isEmpty()){if(manual)App.self.notice(UiText.t("Не удалось проверить GitHub. Попробуй позже."));return;}
                 if(ReleasePolicy.newer(tag,Session.NAME)){
                     if(manual||store.getBoolean("daily",false))offer(tag);
-                }else if(manual)App.self.notice("Новых стабильных версий нет. На GitHub "+tag.substring(1));
+                }else if(manual)App.self.notice(UiText.t("Новых стабильных версий нет. На GitHub ")+tag.substring(1));
             });
         },"pura-updates").start();
     }

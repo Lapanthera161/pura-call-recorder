@@ -204,7 +204,7 @@ public final class RecorderServer extends Service {
                     scan="requested";
                     String path=android.os.Environment.getExternalStorageDirectory()+"/Sounds/CallRecord/"+file;
                     MediaScannerConnection.scanFile(app,new String[]{path},new String[]{"audio/mp4"},(p,u)->{
-                        scan=u==null?"not-indexed":"indexed";app.last="Файл M4A сохранён"+(u==null?" · нет в медиатеке":" · добавлен в медиатеку");
+                        scan=u==null?"not-indexed":"indexed";app.last=UiText.t("Файл M4A сохранён")+(u==null?UiText.t(" · нет в медиатеке"):UiText.t(" · добавлен в медиатеку"));
                         app.getSharedPreferences("test",0).edit().putString("scan",scan).apply();
                     });
                     // FIX: after successful save only. No indexing on the binder or capture thread.
@@ -213,7 +213,7 @@ public final class RecorderServer extends Service {
                         if(bytes>0)CatalogStore.rememberLine(app,file,slot,bytes);
                         android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->CatalogStore.register(app,file));
                     }
-                    app.notice("Запись сохранена в Sounds/CallRecord");
+                    app.notice(UiText.t("Запись сохранена в Sounds/CallRecord"));
                 }
             }else{
                 reportGuard(out,true);

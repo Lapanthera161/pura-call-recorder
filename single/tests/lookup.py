@@ -35,9 +35,9 @@ with tempfile.TemporaryDirectory() as d:
     public boolean call(){return testCall;}
     public boolean timerDelay(){
         // TEST: current launch details and existing timer diagnostics must survive in the same report.
-        String method=Diagnostics.launch("wifi-nohup").text;
+        String method=Diagnostics.launch("wifi-nohup").text();
         String report=journal.report("ready",method);
-        return report.contains(method)&&report.contains("мс")&&!journal.report("offline","").contains(method)&&journal.events().stream()
+        return report.contains(method)&&report.contains(UiText.t(" мс"))&&!journal.report("offline","").contains(method)&&journal.events().stream()
             .anyMatch(x->x.event==Diagnostics.Event.TIMER_DELAY&&x.duration>=3150);
     }
     public boolean controlGap(){
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as d:
     }"""
     (w/'App.java').write_text(code[:start]+probe+code[end:],encoding='utf-8')
     java=[src/'src'/f'{c}.java' for c in ('RecordingRules','Session','Diagnostics','ServiceJournal','HuaweiSync')]
-    java+=[src.parent/'src'/f'{c}.java' for c in ('Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
+    java+=[src.parent/'src'/f'{c}.java' for c in ('UiText','Tracks','Logic','PhonePolicy','ContactNames','CatalogStore','Catalog','RecorderServer','Conference')]
     # // TEST: synthetic call/lookup harness has no network or system settings access.
     (w/'WifiRecovery.java').write_text('package local.pura; final class WifiRecovery {static void recoverPending(App a){} static void disable(App a){} static void schedule(App a,int n){}}')
     (w/'JournalPlayback.java').write_text('package local.pura; final class JournalPlayback {static long[] conferenceWindows(){return new long[0];}}')

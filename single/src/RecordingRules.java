@@ -7,6 +7,7 @@ final class RecordingRules {
         OUTSIDE("Нет в контактах");
         final String label;
         Mode(String label){this.label=label;}
+        String label(){return UiText.t(label);}
     }
     enum Lookup { PRESENT, ABSENT, ERROR }
     // FIX: only a missing preference may inherit the original 1.3.0 opt-in.

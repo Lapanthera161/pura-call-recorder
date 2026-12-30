@@ -23,13 +23,13 @@ assert 'PKG.contentEquals' in button and 'JournalPolicy.fresh(' in button
 for token in ('performGlobalAction(', 'dispatchGesture(', 'getContentDescription(', 'getText(', 'dispatchMediaKeyEvent(', 'Log.', 'ProcessBuilder(', 'Runtime.getRuntime('):
     assert token not in watch+button,token
 # // TEST: no access menu below the list. Settings retains first-time and existing grants.
-assert player.count('forget=action(bottom,"Доступ"')==1
-assert 'if(!App.CATALOG)forget=action(bottom,"Доступ"' in player
+assert player.count('forget=action(bottom,UiText.t("Доступ")')==1
+assert 'if(!App.CATALOG)forget=action(bottom,UiText.t("Доступ")' in player
 assert 'root.post(' in player and 'forget.post(' not in player
 assert 'active||(App.CATALOG&&pick.getVisibility()!=View.VISIBLE)' in player
 assert 'putExtra("manageAccess",true)' in (src/'SettingsHub.java').read_text('utf8')
 assert 'if(folder==null)choose();else access();' in player
-assert 'pick=action(bottom,"Выбрать CallRecord"' in player
+assert 'pick=action(bottom,UiText.t("Выбрать CallRecord")' in player
 # // TEST: start the exact verified original before touching the rest of the folder.
 load=player.split("private void load(){",1)[1].split("private boolean inCall()",1)[0]
 assert load.index("firstJournalRow(")<load.index("getContentResolver().query(")

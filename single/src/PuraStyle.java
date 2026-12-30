@@ -65,7 +65,7 @@ final class PuraStyle {
     LinearLayout header(LinearLayout p,String label,boolean back){
         LinearLayout h=box(true);h.setMinimumHeight(dp(58));p.addView(h,-1,-2);
         if(back){
-            ImageButton b=new ImageButton(a);b.setImageDrawable(icon("previous"));b.setContentDescription("Назад");
+            ImageButton b=new ImageButton(a);b.setImageDrawable(icon("previous"));b.setContentDescription(UiText.t("Назад"));
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.divider),shape(c.card,24),null));
             b.setOnClickListener(v->a.finish());h.addView(b,dp(44),dp(44));
         }

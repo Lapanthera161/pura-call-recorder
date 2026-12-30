@@ -1,0 +1,8 @@
+<resources>
+    <string name="pura_name">Pura Запись</string>
+    <string name="pura_find">Найти запись в Pura</string>
+    <string name="pura_settings">Настройки записи</string>
+    <string name="pura_calls_title">Записи разговоров</string>
+    <string name="pura_shortcuts">Pura · Переходы из вызовов</string>
+    <string name="pura_recorder_description">Служба нужна для перехода из «Вызовов» в Pura. Проверяет структуру окна «Диктофона» Huawei и воспроизведение, нажимает стрелку «Назад» и открывает выбранную запись или список. На пустом экране возможна кнопка ручного перехода. Не читает текст и не выполняет жестов. Запись разговоров работает и без этого доступа.</string>
+</resources>

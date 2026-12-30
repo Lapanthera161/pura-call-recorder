@@ -78,10 +78,25 @@ class StartTest {
         Check(MainWindow.Remaining(0)==90 && MainWindow.Remaining(999)==90 &&
               MainWindow.Remaining(1000)==89 && MainWindow.Remaining(90000)==0 &&
               MainWindow.Remaining(120000)==0);
+        Check(!StartLanguage.English("system","ru") && StartLanguage.English("system","en")
+              && StartLanguage.English("system","fr") && StartLanguage.English("en","ru")
+              && !StartLanguage.English("ru","en"));
         foreach (bool dark in new[]{false,true})foreach(int dpi in new[]{96,144,192}){
             using(var win=new MainWindow(dark,dpi)){
+                // TEST: language changes only the presentation, including during pairing.
                 win.ShowReady();
-                Check(win.LayoutValid(false));
+                // TEST: use the same menu commands as a click on the globe.
+                var menu=win.LanguageMenu;
+                Check(menu.Items.Count==3 && menu.Items[1].Text=="Русский" && menu.Items[2].Text=="English");
+                menu.Items[2].PerformClick();
+                Check(((System.Windows.Forms.ToolStripMenuItem)menu.Items[2]).Checked && menu.Items[0].Text=="System default");
+                Check(win.LayoutValid(false) && win.TitleText=="Ready to record");
+                win.ShowPair("1234567890",41);
+                foreach(string lang in new[]{"ru","en","system","ru"}){
+                    menu.Items[lang=="system"?0:lang=="ru"?1:2].PerformClick();
+                    Check(win.CodeText=="12345 67890" && win.CountText=="0:41" && win.LayoutValid(true));
+                    if(lang=="en")Check(win.TitleText=="Pair with this phone");
+                }
                 win.ShowPair("1234567890",41);
                 // TEST: a short laptop screen must keep every line and the finish action reachable.
                 win.LimitHeight(455);
@@ -92,6 +107,10 @@ class StartTest {
                 Check(win.CodeText=="01234 56789" && win.CountText=="0:09");
                 win.ShowMessage("Проверь подключение Huawei",Activation.NetworkHint,false,true);
                 Check(win.CodeText=="" && win.LayoutValid(false));
+                win.SelectLanguage("en");
+                Check(win.StatusText.Contains("USB networking") && win.StatusText.Contains("RNDIS") && win.LayoutValid(false));
+                win.SelectLanguage("ru");
+                Check(win.StatusText==Activation.NetworkHint && win.LayoutValid(false));
                 win.ShowMessage("Проверь связь без кабеля",Activation.NetworkLive,false,false);
                 Check(win.LayoutValid(false));
                 win.ShowReady();

@@ -18,7 +18,7 @@ public final class App extends Application {
     private Diagnostics.Event launch;
     synchronized String launchText(boolean live){
         if(!live||engine==null||!engine.isBinderAlive())return "";
-        return launch==null?"Способ запуска неизвестен":launch.text;
+        return launch==null?UiText.t("Способ запуска неизвестен"):launch.text();
     }
     public volatile boolean busy,attached;
     public volatile String last="—";
@@ -104,24 +104,24 @@ public final class App extends Application {
         Diagnostics.Event event=Diagnostics.problem(kind);
         if(at<=0||at>now||ms<=0||ms>86400000||!event.worker())return;
         journal.addAt(System.currentTimeMillis()-(now-at),event,ms);
-        if(event.problem)notice(event.text);
+        if(event.problem)notice(event.text());
     }
     public void recordingDelay(String kind,long ms){
         Diagnostics.Event event=Diagnostics.problem(kind);
         journal.add(event,ms);
-        if(event.problem)notice(event.text);
+        if(event.problem)notice(event.text());
     }
     public void recordingProblem(String result){
         if("no-shizuku".equals(result)){
             journal.add(enabled?Diagnostics.Event.MANUAL_OFFLINE:Diagnostics.Event.ACCESS_OFF);
-            notice(enabled?"Нет связи со службой. Открой Pura → Диагностика":"Открой Pura и разреши подключение службы");
+            notice(enabled?UiText.t("Нет связи со службой. Открой Pura → Диагностика"):UiText.t("Открой Pura и разреши подключение службы"));
         }else if("no-active-call".equals(result)){
             journal.add(Diagnostics.Event.INACTIVE);
-            notice("Нужен активный звонок по SIM");
+            notice(UiText.t("Нужен активный звонок по SIM"));
         }else{
             Diagnostics.Event event=Diagnostics.problem(result);
             journal.add(event);
-            if(event.problem)notice(event.text);
+            if(event.problem)notice(event.text());
         }
     }
     public void notice(String msg){
@@ -172,8 +172,14 @@ public final class App extends Application {
             journal.observe(enabled,false,false,false);
         }
     }
+    // FIX: Android owns the per-app locale. Service notices follow changes even without an Activity.
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        UiText.language(config.getLocales().get(0).getLanguage());
+    }
     @Override public void onCreate(){
         super.onCreate();self=this;
+        UiText.language(getResources().getConfiguration().getLocales().get(0).getLanguage());
         Conference.source=JournalPlayback::conferenceWindows;
         WifiRecovery.recoverPending(this);
         enabled=getSharedPreferences("single",0).getBoolean("allow",false);

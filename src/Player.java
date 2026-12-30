@@ -43,10 +43,10 @@ public class Player extends Activity {
     }
     private void changeDirections(boolean enabled){
         if(enabled&&!canReadCalls()){
-            new AlertDialog.Builder(this).setTitle("Направление звонка")
-                .setMessage("Для значков входящих и исходящих Pura сверит номер, время и длительность с журналом вызовов на телефоне. Доступ необязателен. Запись и воспроизведение работают и без него.")
-                .setNegativeButton("Отмена",null)
-                .setPositiveButton("Продолжить",(d,w)->requestPermissions(new String[]{android.Manifest.permission.READ_CALL_LOG},DIRECTIONS)).show();
+            new AlertDialog.Builder(this).setTitle(UiText.t("Направление звонка"))
+                .setMessage(UiText.t("Для значков входящих и исходящих Pura сверит номер, время и длительность с журналом вызовов на телефоне. Доступ необязателен. Запись и воспроизведение работают и без него."))
+                .setNegativeButton(UiText.t("Отмена"),null)
+                .setPositiveButton(UiText.t("Продолжить"),(d,w)->requestPermissions(new String[]{android.Manifest.permission.READ_CALL_LOG},DIRECTIONS)).show();
             return;
         }
         titles.edit().putBoolean("directions",enabled).apply();
@@ -97,12 +97,12 @@ public class Player extends Activity {
         if(code==DIRECTIONS){
             boolean granted=results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&canReadCalls();
             changeDirections(granted);
-            if(!granted)App.self.notice("Нет доступа к журналу. Значки направления выключены");
+            if(!granted)App.self.notice(UiText.t("Нет доступа к журналу. Значки направления выключены"));
         }
         if(code==NAMES){
             boolean granted=results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&canReadNames();
             changeNames(granted);
-            if(!granted)App.self.notice("Доступ к контактам не выдан. В списке останутся номера");
+            if(!granted)App.self.notice(UiText.t("Доступ к контактам не выдан. В списке останутся номера"));
         }
     }
     private void clearNames(){
@@ -226,7 +226,7 @@ public class Player extends Activity {
     private float speed=1f;
     private String who(Row r){
         String person=contact(r);
-        return r.group?"Конференция":person.isEmpty()?r.track.number:person;
+        return r.group?UiText.t("Конференция"):person.isEmpty()?r.track.number:person;
     }
     String detailTitle(){
         Row r=detailed;
@@ -258,16 +258,16 @@ public class Player extends Activity {
         try{
             if(media.isPlaying())media.setPlaybackParams(media.getPlaybackParams().setSpeed(rate));
             speed=rate;return true;
-        }catch(RuntimeException problem){App.self.notice("Скорость недоступна");return false;}
+        }catch(RuntimeException problem){App.self.notice(UiText.t("Скорость недоступна"));return false;}
     }
     void detailAction(String name){
         if(detail==null||inCall()||!all.contains(detailed))return;
         pause();
         Row row=detailed;
-        if(name.equals("Удалить")){askDelete(Collections.singletonList(row));return;}
-        if(name.equals("Сведения")){details(Collections.singletonList(row));return;}
-        if(name.equals("Отправить")){confirmShare(Collections.singletonList(row));return;}
-        if(name.equals("Переименовать"))rename(row);
+        if(name.equals(UiText.t("Удалить"))){askDelete(Collections.singletonList(row));return;}
+        if(name.equals(UiText.t("Сведения"))){details(Collections.singletonList(row));return;}
+        if(name.equals(UiText.t("Отправить"))){confirmShare(Collections.singletonList(row));return;}
+        if(name.equals(UiText.t("Переименовать")))rename(row);
     }
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
     private LinearLayout box(boolean horizontal){
@@ -320,13 +320,13 @@ public class Player extends Activity {
             |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         if(colors==null)getWindow().getInsetsController().setSystemBarsAppearance(darkIcons,darkIcons);
         LinearLayout header=box(true);root.addView(header,new LinearLayout.LayoutParams(-1,-2));
-        exit=action(header,"‹",false,v->onBackPressed());exit.setTextSize(25);exit.setContentDescription("Назад");
+        exit=action(header,"‹",false,v->onBackPressed());exit.setTextSize(25);exit.setContentDescription(UiText.t("Назад"));
         exit.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
-        heading=label(header,App.CATALOG?"Записи разговоров":"Мои записи",20,INK,true);expand(heading);
+        heading=label(header,App.CATALOG?UiText.t("Записи разговоров"):UiText.t("Мои записи"),20,INK,true);expand(heading);
         heading.setPadding(dp(12),dp(6),dp(6),dp(6));
         if(App.CATALOG&&getResources().getConfiguration().screenWidthDp<350)heading.setTextSize(18);
         refresh=action(header,"↻",false,v->{if(folder!=null)load();else choose();});
-        refresh.setTextSize(22);refresh.setContentDescription("Обновить список");
+        refresh.setTextSize(22);refresh.setContentDescription(UiText.t("Обновить список"));
         refresh.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
         if(isHome())homeHeader(root,header,()->{if(marked.isEmpty())refresh.performClick();});
         if(App.CATALOG){
@@ -335,7 +335,7 @@ public class Player extends Activity {
             if(!callerFilter.isEmpty()){
                 LinearLayout filterBar=box(true);root.addView(filterBar,-1,-2);
                 expand(label(filterBar,callerFilter,16,INK,true));
-                resetCaller=label(filterBar,"Показать все",15,GREEN,false);
+                resetCaller=label(filterBar,UiText.t("Показать все"),15,GREEN,false);
                 resetCaller.setMinHeight(dp(48));resetCaller.setGravity(Gravity.CENTER_VERTICAL);
                 resetCaller.setOnClickListener(v->{
                     if(!marked.isEmpty())return;
@@ -344,7 +344,7 @@ public class Player extends Activity {
             }
         }
         titles=getSharedPreferences("titles",0);
-        search=new EditText(this);search.setSingleLine(true);search.setHint(isHome()?"Поиск по записям":"Поиск");search.setContentDescription("Поиск по имени, номеру, дате или названию");
+        search=new EditText(this);search.setSingleLine(true);search.setHint(isHome()?UiText.t("Поиск по записям"):UiText.t("Поиск"));search.setContentDescription(UiText.t("Поиск по имени, номеру, дате или названию"));
         search.setCompoundDrawablesWithIntrinsicBounds(icon("search"),null,null,null);search.setCompoundDrawablePadding(dp(9));
         search.setTextSize(15);search.setTextColor(INK);search.setHintTextColor(SUB);search.setPadding(dp(16),0,dp(16),0);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -369,7 +369,7 @@ public class Player extends Activity {
         }
         panel=box(false);style(panel,CARD,18);panel.setPadding(dp(13),dp(10),dp(13),dp(10));
         info=label(panel,"",14,GREEN,false);
-        bar=new SeekBar(this);bar.setContentDescription("Позиция воспроизведения");
+        bar=new SeekBar(this);bar.setContentDescription(UiText.t("Позиция воспроизведения"));
         // FIX: stock seek bar backgrounds have low alpha even when a tint is applied.
         if(colors!=null){
             GradientDrawable track=new GradientDrawable();track.setColor(colors.track);track.setCornerRadius(dp(2));
@@ -454,7 +454,7 @@ public class Player extends Activity {
                     boolean incoming=r.direction==1;
                     badge=icon(incoming?"incoming":"outgoing");
                     badge.setTint(SUB);
-                    description=(incoming?"Входящий":"Исходящий")+", "+caption;
+                    description=(incoming?UiText.t("Входящий"):UiText.t("Исходящий"))+", "+caption;
                 }
                 stamp.setContentDescription(description);
                 stamp.setCompoundDrawablePadding(dp(6));
@@ -475,12 +475,12 @@ public class Player extends Activity {
                     boolean checked=marked.contains(r);
                     control.clearColorFilter();control.setImageDrawable(icon(checked?"marked":"empty"));
                     control.setBackground(null);
-                    control.setContentDescription(checked?"Снять выделение":"Выбрать");
+                    control.setContentDescription(checked?UiText.t("Снять выделение"):UiText.t("Выбрать"));
                     control.setOnClickListener(v->mark(r));
                 }
                 summary.setOnLongClickListener(v->{mark(r);return true;});
                 summary.setFocusable(true);
-                summary.setStateDescription(selected?"Развёрнуто":"Свёрнуто");
+                summary.setStateDescription(selected?UiText.t("Развёрнуто"):UiText.t("Свёрнуто"));
                 summary.setOnClickListener(v->{
                     if(!marked.isEmpty()){mark(r);return;}
                     if(App.CATALOG){openDetail(r);return;}
@@ -499,18 +499,18 @@ public class Player extends Activity {
         tools=box(true);tools.setBackground(null);
         LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,-2);
         root.addView(tools,dock);
-        tool("Отправить","share",v->confirmShare());
-        rename=tool("Переименовать","rename",v->rename());
-        tool("Удалить","delete",v->askDelete());
-        allButton=tool("Выбрать все","all",v->{
+        tool(UiText.t("Отправить"),"share",v->confirmShare());
+        rename=tool(UiText.t("Переименовать"),"rename",v->rename());
+        tool(UiText.t("Удалить"),"delete",v->askDelete());
+        allButton=tool(UiText.t("Выбрать все"),"all",v->{
             boolean complete=marked.size()==rows.size();marked.clear();if(!complete)marked.addAll(rows);selection();
         });
-        tool("Сведения","details",v->details());
+        tool(UiText.t("Сведения"),"details",v->details());
         tools.setVisibility(View.GONE);
         bottom=box(true);root.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
-        pick=action(bottom,"Выбрать CallRecord",true,v->choose());
+        pick=action(bottom,UiText.t("Выбрать CallRecord"),true,v->choose());
         // FIX: the current app has one permission entry under Settings. Keep the legacy player usable.
-        if(!App.CATALOG)forget=action(bottom,"Доступ",false,v->access());
+        if(!App.CATALOG)forget=action(bottom,UiText.t("Доступ"),false,v->access());
         // FIX: settings opens the same permission chooser without changing grants or playing sound.
         if(b==null&&App.CATALOG&&getIntent().getBooleanExtra("manageAccess",false))
             root.post(()->{if(!isFinishing()&&!isDestroyed()){if(folder==null)choose();else access();}});
@@ -527,34 +527,34 @@ public class Player extends Activity {
         pause();
         if(App.CATALOG){
             boolean write=writable();
-            String[] options={write?"Оставить только чтение":"Разрешить удаление","Отключить доступ","Сбросить каталог",
-                namesAllowed()?"Скрыть имена из контактов":"Показать имена из контактов",
-                directionsAllowed()?"Скрыть направление звонков":"Показать направление звонков"};
-            new AlertDialog.Builder(this).setTitle(write?"CallRecord · чтение и удаление":"CallRecord · только чтение")
+            String[] options={write?UiText.t("Оставить только чтение"):UiText.t("Разрешить удаление"),UiText.t("Отключить доступ"),UiText.t("Сбросить каталог"),
+                namesAllowed()?UiText.t("Скрыть имена из контактов"):UiText.t("Показать имена из контактов"),
+                directionsAllowed()?UiText.t("Скрыть направление звонков"):UiText.t("Показать направление звонков")};
+            new AlertDialog.Builder(this).setTitle(write?UiText.t("CallRecord · чтение и удаление"):UiText.t("CallRecord · только чтение"))
                 .setItems(options,(dialog,i)->{
                     if(i==0){
                         if(write){
                             try{getContentResolver().releasePersistableUriPermission(folder,WRITE);}
-                            catch(RuntimeException e){App.self.notice("Не удалось изменить доступ");}
+                            catch(RuntimeException e){App.self.notice(UiText.t("Не удалось изменить доступ"));}
                             load();
                         }else requestWrite(null);
                     }else if(i==1)disconnect();
                     else if(i==2)resetCatalog();
                     else if(i==3)changeNames(!namesAllowed());
                     else changeDirections(!directionsAllowed());
-                }).setNegativeButton("Отмена",null).show();
+                }).setNegativeButton(UiText.t("Отмена"),null).show();
             return;
         }
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Доступ к CallRecord")
-            .setMessage("Pura перестанет показывать записи до повторного выбора папки. Все файлы останутся на месте.")
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton("Отключить",(d,w)->disconnect());
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(UiText.t("Доступ к CallRecord"))
+            .setMessage(UiText.t("Pura перестанет показывать записи до повторного выбора папки. Все файлы останутся на месте."))
+            .setNegativeButton(UiText.t("Отмена"),null)
+            .setPositiveButton(UiText.t("Отключить"),(d,w)->disconnect());
         dialog.show();
     }
     private void resetCatalog(){
-        new AlertDialog.Builder(this).setTitle("Сбросить каталог Pura?")
-            .setMessage("Локальные названия и связи будут удалены. Аудиофайлы останутся. Для повторного поиска потребуется выбрать папку. Файлы с изменёнными именами могут не распознаться.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Сбросить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(UiText.t("Сбросить каталог Pura?"))
+            .setMessage(UiText.t("Локальные названия и связи будут удалены. Аудиофайлы останутся. Для повторного поиска потребуется выбрать папку. Файлы с изменёнными именами могут не распознаться."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Сбросить"),(d,w)->{
                 generation++;
                 disconnect();
                 io.execute(()->CatalogStore.clear(getApplicationContext()));
@@ -585,16 +585,16 @@ public class Player extends Activity {
     }
     private void requestWrite(Map<String,Row> selection){
         pause();
-        AlertDialog.Builder prompt=new AlertDialog.Builder(this).setTitle("Доступ к папке CallRecord")
-            .setMessage("Выбери папку Sounds → CallRecord один раз. Android предоставит доступ к изменению файлов в этой папке. Pura удаляет только выбранные записи после твоего подтверждения.")
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton("Выбрать папку",(d,w)->{pendingDelete=selection;pickFolder(true);});
-        if(folder==null)prompt.setNeutralButton("Только чтение",(d,w)->pickFolder(false));
+        AlertDialog.Builder prompt=new AlertDialog.Builder(this).setTitle(UiText.t("Доступ к папке CallRecord"))
+            .setMessage(UiText.t("Выбери папку Sounds → CallRecord один раз. Android предоставит доступ к изменению файлов в этой папке. Pura удаляет только выбранные записи после твоего подтверждения."))
+            .setNegativeButton(UiText.t("Отмена"),null)
+            .setPositiveButton(UiText.t("Выбрать папку"),(d,w)->{pendingDelete=selection;pickFolder(true);});
+        if(folder==null)prompt.setNeutralButton(UiText.t("Только чтение"),(d,w)->pickFolder(false));
         prompt.show();
     }
     private void pickFolder(boolean write){
         pause();
-        try{startActivityForResult(folderIntent(write),write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText("Не удалось открыть выбор папки.");}
+        try{startActivityForResult(folderIntent(write),write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText(UiText.t("Не удалось открыть выбор папки."));}
     }
     // FIX: same narrow folder and grant validation for the player and first-run wizard.
     static Intent folderIntent(boolean write){
@@ -604,13 +604,13 @@ public class Player extends Activity {
     }
     static boolean retainFolder(Context context,Intent i,boolean write){
         Uri u=i.getData();
-        if(!valid(u)){App.self.notice("Нужна именно внутренняя память → Sounds → CallRecord");return false;}
+        if(!valid(u)){App.self.notice(UiText.t("Нужна именно внутренняя память → Sounds → CallRecord"));return false;}
         try{
             int flags=i.getFlags() & (write ? READ|WRITE : READ);
             if((flags&READ)==0)throw new SecurityException();
             context.getContentResolver().takePersistableUriPermission(u,flags);
             return true;
-        }catch(RuntimeException e){App.self.notice("Не удалось запомнить доступ. Файлы не удалены.");return false;}
+        }catch(RuntimeException e){App.self.notice(UiText.t("Не удалось запомнить доступ. Файлы не удалены."));return false;}
     }
     @Override protected void onActivityResult(int request,int result,Intent i){
         super.onActivityResult(request,result,i);
@@ -620,13 +620,13 @@ public class Player extends Activity {
         Map<String,Row> selected=pendingDelete;pendingDelete=null;
         if(result!=RESULT_OK||i==null)return;
         if(!retainFolder(this,i,wantWrite))return;
-        if(wantWrite && !writable()){App.self.notice("Доступ только для чтения. Файлы не удалены.");return;}
+        if(wantWrite && !writable()){App.self.notice(UiText.t("Доступ только для чтения. Файлы не удалены."));return;}
         if(wantWrite && selected!=null)confirmCatalogDelete(selected);
     }
     private void disconnect(){
         pause();
         try{if(folder!=null)getContentResolver().releasePersistableUriPermission(folder,writable()?READ|WRITE:READ);}
-        catch(RuntimeException e){App.self.notice("Проверь доступ к папке в настройках");}
+        catch(RuntimeException e){App.self.notice(UiText.t("Проверь доступ к папке в настройках"));}
         closeTrack();load();
     }
     // FIX: check only the requested, indexed original before scanning other recordings.
@@ -656,9 +656,9 @@ public class Player extends Activity {
         search.setVisibility(folder==null?View.GONE:View.VISIBLE);
         if(folder==null){
             current=null;position=0;journal=null;
-            message.setText("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте."+(App.CATALOG?" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка появится при первой попытке записи через службу.":""));return;
+            message.setText(UiText.t("Выбери папку Sounds → CallRecord во внутренней памяти. Pura запомнит выбранный доступ. Файлы останутся на месте.")+(App.CATALOG?UiText.t(" Номер, время, слот SIM и контрольная сумма хранятся в каталоге Pura. Папка появится при первой попытке записи через службу."):""));return;
         }
-        message.setText("Читаю список…");
+        message.setText(UiText.t("Читаю список…"));
         final Uri tree=folder;
         final JournalEntry first=journal;
         io.execute(()->{
@@ -668,7 +668,7 @@ public class Player extends Activity {
                 journal=null;
                 all.add(early);filter();
                 if(!rows.contains(early))return;
-                message.setText("Загружаю остальные записи…");
+                message.setText(UiText.t("Загружаю остальные записи…"));
                 select(early,first.offset,false,first);
             });
             ArrayList<Row> found=new ArrayList<>();
@@ -690,9 +690,9 @@ public class Player extends Activity {
                         files.put(name,CatalogStore.fingerprint(this,uri,c.getLong(2)));
                     }catch(IOException|RuntimeException e){unreadable++;}
                     int n=files.size()+unreadable;
-                    if(early==null&&n%20==0)ui.post(()->{if(g==generation)message.setText("Проверяю файлы · "+n);});
+                    if(early==null&&n%20==0)ui.post(()->{if(g==generation)message.setText(UiText.t("Проверяю файлы · ")+n);});
                 }
-            }catch(Exception e){ui.post(()->{if(g==generation){if(early!=null){closeTrack();all.clear();rows.clear();marked.clear();selection();}message.setText("Папка недоступна. Выбери её ещё раз.");pick.setVisibility(View.VISIBLE);bottom.setVisibility(View.VISIBLE);}});return;}
+            }catch(Exception e){ui.post(()->{if(g==generation){if(early!=null){closeTrack();all.clear();rows.clear();marked.clear();selection();}message.setText(UiText.t("Папка недоступна. Выбери её ещё раз."));pick.setVisibility(View.VISIBLE);bottom.setVisibility(View.VISIBLE);}});return;}
             if(g!=generation)return;
             String hint="";
             if(App.CATALOG){
@@ -708,10 +708,10 @@ public class Player extends Activity {
                         found.add(row);
                     }
                 }
-                if(match.restored>0)hint+="   ·   Связано по содержимому "+match.restored;
-                if(match.missing>0)hint+="   ·   Не найдено "+match.missing;
-                if(match.conflicts>0)hint+="   ·   Неоднозначных "+match.conflicts;
-                if(unreadable>0)hint+="   ·   Не прочитано "+unreadable;
+                if(match.restored>0)hint+=UiText.t("   ·   Связано по содержимому ")+match.restored;
+                if(match.missing>0)hint+=UiText.t("   ·   Не найдено ")+match.missing;
+                if(match.conflicts>0)hint+=UiText.t("   ·   Неоднозначных ")+match.conflicts;
+                if(unreadable>0)hint+=UiText.t("   ·   Не прочитано ")+unreadable;
             }
             final String summary=hint;
             Collections.sort(found,(a,b)->a.track.compareTo(b.track));
@@ -733,7 +733,7 @@ public class Player extends Activity {
                         }
                         return;
                     }
-                    App.self.notice("Запись изменилась или недоступна");
+                    App.self.notice(UiText.t("Запись изменилась или недоступна"));
                     return;
                 }
                 if(latest&&!rows.isEmpty()){latest=false;select(rows.get(0),0);return;}
@@ -780,7 +780,7 @@ public class Player extends Activity {
     private void paintControl(ImageButton control,boolean active){
         control.clearColorFilter();control.setImageDrawable(icon(active?"pause":"play"));
         control.setBackground(null);
-        control.setContentDescription(active?"Пауза":"Слушать");
+        control.setContentDescription(active?UiText.t("Пауза"):UiText.t("Слушать"));
     }
     private void playing(boolean on){
         playing=on;
@@ -797,7 +797,7 @@ public class Player extends Activity {
     private void select(Row r,int offset,boolean fromControl,JournalEntry target){
         release();current=r.uri;position=offset;playWhenReady=fromControl;speed=1f;
         info.setVisibility(View.VISIBLE);
-        info.setText("Открываю…");panel.setVisibility(View.VISIBLE);
+        info.setText(UiText.t("Открываю…"));panel.setVisibility(View.VISIBLE);
         int index=rows.indexOf(r);
         View anchor=list.getChildAt(index-list.getFirstVisiblePosition());
         int top=anchor==null?0:Math.max(0,anchor.getTop()-list.getPaddingTop());
@@ -840,7 +840,7 @@ public class Player extends Activity {
         position=pos;if(!drag){time.setText(Logic.clock(pos/1000));bar.setProgress(pos);}
     }
     private void failure(){
-        hideDetail();release();enabled(false);info.setVisibility(View.VISIBLE);info.setText("Файл недоступен. Обнови список.");
+        hideDetail();release();enabled(false);info.setVisibility(View.VISIBLE);info.setText(UiText.t("Файл недоступен. Обнови список."));
     }
     void jump(int pos){
         if(!ready)return;
@@ -894,14 +894,14 @@ public class Player extends Activity {
         if(!ready||!foreground)return;
         try{
             if(media.isPlaying()){pause();return;}
-            if(inCall()){App.self.notice("Сначала заверши звонок");return;}
+            if(inCall()){App.self.notice(UiText.t("Сначала заверши звонок"));return;}
             if(ended||position>=duration)jump(0);
             if(!ready)return;
             focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(change->{if(change<0)pause();},ui).build();
             if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
-                dropFocus();App.self.notice("Звук сейчас занят");return;
+                dropFocus();App.self.notice(UiText.t("Звук сейчас занят"));return;
             }
             if(Tracks.sendSeek(started,true,position))media.seekTo(position,MediaPlayer.SEEK_CLOSEST);
             media.start();started=true;
@@ -926,12 +926,12 @@ public class Player extends Activity {
         String q=search.getText().toString();
         for(Row r:all){
             if(!callerFilter.isEmpty()&&(r.group||!r.track.isCaller(callerFilter)))continue;
-            if((r.group&&"конференция".contains(q.trim().toLowerCase(java.util.Locale.ROOT)))||r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
+            if((r.group&&UiText.t("конференция").contains(q.trim().toLowerCase(java.util.Locale.ROOT)))||r.track.matches(q,titles.getString(r.key,""),contact(r))||r.track.isCaller(q)||(!r.line.isEmpty()&&r.line.equalsIgnoreCase(q.trim()))
                 ||r.file.toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT)))rows.add(r);
         }
         message.setVisibility(isHome()&&!rows.isEmpty()&&catalogHint.isEmpty()&&q.isEmpty()?View.GONE:View.VISIBLE);
-        message.setText((rows.isEmpty()?(all.isEmpty()?"Нет доступных записей":"Ничего не найдено"):
-            "Записей — "+rows.size()+"   ·   Сначала новые")+(q.isEmpty()?catalogHint:""));
+        message.setText((rows.isEmpty()?(all.isEmpty()?UiText.t("Нет доступных записей"):UiText.t("Ничего не найдено")):
+            UiText.t("Записей — ")+rows.size()+UiText.t("   ·   Сначала новые"))+(q.isEmpty()?catalogHint:""));
         adapter.notifyDataSetChanged();
     }
     android.graphics.drawable.Drawable icon(String name){
@@ -957,7 +957,7 @@ public class Player extends Activity {
     }
     private void selection(){
         int n=marked.size();boolean active=n>0;
-        heading.setText(active?"Выбрано — "+n:isHome()?"Pura Запись":App.CATALOG?"Записи разговоров":"Мои записи");
+        heading.setText(active?UiText.t("Выбрано — ")+n:isHome()?UiText.t("Pura Запись"):App.CATALOG?UiText.t("Записи разговоров"):UiText.t("Мои записи"));
         if(resetCaller!=null)resetCaller.setEnabled(!active);
         search.setEnabled(!active);refresh.setVisibility(active||isHome()?View.GONE:View.VISIBLE);
         if(isHome()){
@@ -968,11 +968,11 @@ public class Player extends Activity {
         }
         if(App.CATALOG&&!active)roundAction(exit,"previous");
         else{exit.setCompoundDrawables(null,null,null,null);exit.setText(active?"×":"‹");}
-        exit.setContentDescription(active?"Отмена":"Назад");
+        exit.setContentDescription(active?UiText.t("Отмена"):UiText.t("Назад"));
         tools.setVisibility(active?View.VISIBLE:View.GONE);
         bottom.setVisibility(active||(App.CATALOG&&pick.getVisibility()!=View.VISIBLE)?View.GONE:View.VISIBLE);
         rename.setEnabled(n==1);rename.setAlpha(n==1?1f:.38f);
-        allButton.setText(n>0&&n==rows.size()?"Снять все":"Выбрать все");
+        allButton.setText(n>0&&n==rows.size()?UiText.t("Снять все"):UiText.t("Выбрать все"));
         adapter.notifyDataSetChanged();
     }
     private void mark(Row r){
@@ -998,12 +998,12 @@ public class Player extends Activity {
     }
     private void rename(Row row){
         String key=row.key;
-        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Название");
+        EditText name=new EditText(this);name.setSingleLine(true);name.setHint(UiText.t("Название"));
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(70)});
         name.setText(titles.getString(key,""));name.selectAll();
-        new AlertDialog.Builder(this).setTitle("Переименовать в Pura")
-            .setMessage("Имя файла и связь с журналом сохранятся. Оставь поле пустым, чтобы убрать название.")
-            .setView(name).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(UiText.t("Переименовать в Pura"))
+            .setMessage(UiText.t("Имя файла и связь с журналом сохранятся. Оставь поле пустым, чтобы убрать название."))
+            .setView(name).setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Сохранить"),(d,w)->{
                 String text=name.getText().toString().trim();
                 if(text.isEmpty())titles.edit().remove(key).apply();else titles.edit().putString(key,text).apply();
                 marked.clear();selection();filter();
@@ -1012,19 +1012,19 @@ public class Player extends Activity {
     private void details(){details(marked);}
     private void details(java.util.List<Row> marked){
             if(marked.isEmpty())return;
-            String value="Выбрано — "+marked.size();
+            String value=UiText.t("Выбрано — ")+marked.size();
             if(marked.size()==1){
-                Row r=marked.get(0);value=(r.group?"Конференция":r.track.number)+"\n"+r.track.caption+"\nДлительность  "+r.length;
-                if(r.direction==1||r.direction==2)value+=r.direction==1?"\nВходящий":"\nИсходящий";
+                Row r=marked.get(0);value=(r.group?UiText.t("Конференция"):r.track.number)+"\n"+r.track.caption+UiText.t("\nДлительность  ")+r.length;
+                if(r.direction==1||r.direction==2)value+=r.direction==1?UiText.t("\nВходящий"):UiText.t("\nИсходящий");
                 if(!r.line.isEmpty())value+="\n"+r.line;
-                if(App.CATALOG)value+="\nФайл  "+r.file+(r.original.equals(r.file)?"":"\nСвязь восстановлена в Pura по содержимому файла.");
+                if(App.CATALOG)value+=UiText.t("\nФайл  ")+r.file+(r.original.equals(r.file)?"":UiText.t("\nСвязь восстановлена в Pura по содержимому файла."));
             }
-            AlertDialog.Builder info=new AlertDialog.Builder(this).setTitle("Сведения")
-                .setMessage(value+"\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord").setPositiveButton("Готово",null);
+            AlertDialog.Builder info=new AlertDialog.Builder(this).setTitle(UiText.t("Сведения"))
+                .setMessage(value+UiText.t("\n\nM4A · AAC\nВнутренняя память → Sounds → CallRecord")).setPositiveButton(UiText.t("Готово"),null);
             // FIX: show only this caller across both prefixes, never start audio or alter Huawei history.
             if(App.CATALOG&&marked.size()==1&&!marked.get(0).group){
                 String number=Tracks.caller(marked.get(0).track.number);
-                if(!number.isEmpty())info.setNeutralButton("Все записи номера",(d,w)->{
+                if(!number.isEmpty())info.setNeutralButton(UiText.t("Все записи номера"),(d,w)->{
                     this.marked.clear();selection();
                     startActivity(new Intent(this,Player.class).putExtra("caller",number));
                 });
@@ -1036,18 +1036,18 @@ public class Player extends Activity {
     private void confirmShare(java.util.List<Row> marked){
         if(marked.isEmpty())return;
         ArrayList<Uri> files=new ArrayList<>();for(Row r:marked)files.add(r.uri);
-        new AlertDialog.Builder(this).setTitle("Отправить записи?")
-            .setMessage("Выбрано — "+files.size()+". В именах файлов могут быть полные номера. Передавай запись только с согласия собеседника.")
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton("Выбрать приложение",(d,which)->{
+        new AlertDialog.Builder(this).setTitle(UiText.t("Отправить записи?"))
+            .setMessage(UiText.t("Выбрано — ")+files.size()+UiText.t(". В именах файлов могут быть полные номера. Передавай запись только с согласия собеседника."))
+            .setNegativeButton(UiText.t("Отмена"),null)
+            .setPositiveButton(UiText.t("Выбрать приложение"),(d,which)->{
                 if(!foreground)return;
                 Intent i=new Intent(files.size()==1?Intent.ACTION_SEND:Intent.ACTION_SEND_MULTIPLE).setType("audio/mp4");
                 if(files.size()==1)i.putExtra(Intent.EXTRA_STREAM,files.get(0));else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM,files);
                 ClipData clip=ClipData.newRawUri("M4A",files.get(0));
                 for(int k=1;k<files.size();k++)clip.addItem(new ClipData.Item(files.get(k)));
                 i.setClipData(clip);i.addFlags(READ);
-                try{startActivity(Intent.createChooser(i,"Отправить записи"));}
-                catch(RuntimeException e){App.self.notice("Не удалось открыть список приложений");}
+                try{startActivity(Intent.createChooser(i,UiText.t("Отправить записи")));}
+                catch(RuntimeException e){App.self.notice(UiText.t("Не удалось открыть список приложений"));}
             }).show();
     }
     // FIX: reuse the scoped folder grant. Keep the explicit snapshot while the picker is open.
@@ -1074,15 +1074,15 @@ public class Player extends Activity {
         for(Row r:marked)ids.put(DocumentsContract.getDocumentId(r.uri),r);
         if(App.CATALOG && writable()){confirmCatalogDelete(ids);return;}
         if(App.CATALOG){requestWrite(ids);return;}
-        new AlertDialog.Builder(this).setTitle("Доступ для удаления")
-            .setMessage("Отметь те же файлы в системном окне. Затем Pura попросит подтвердить удаление. Выбрано — "+ids.size()+".")
-            .setNegativeButton("Отмена",null).setPositiveButton("Выбрать файлы",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(UiText.t("Доступ для удаления"))
+            .setMessage(UiText.t("Отметь те же файлы в системном окне. Затем Pura попросит подтвердить удаление. Выбрано — ")+ids.size()+".")
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Выбрать файлы"),(d,w)->{
                 pendingDelete=ids;
                 Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,ids.size()>1)
                     .putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(Tracks.AUTH,Tracks.DIR))
                     .addFlags(READ|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                try{startActivityForResult(i,REMOVE);}catch(RuntimeException e){pendingDelete=null;App.self.notice("Не удалось открыть файлы");}
+                try{startActivityForResult(i,REMOVE);}catch(RuntimeException e){pendingDelete=null;App.self.notice(UiText.t("Не удалось открыть файлы"));}
             }).show();
     }
     private void confirmDelete(int result,Intent i){
@@ -1099,14 +1099,14 @@ public class Player extends Activity {
                 ids.add(id);
             }
             if(!DeleteRequest.matches(new ArrayList<>(expected.keySet()),ids,write,expected.keySet()))throw new SecurityException();
-        }catch(RuntimeException e){App.self.notice("Файлы не совпали или нет доступа. Ничего не удалено.");return;}
+        }catch(RuntimeException e){App.self.notice(UiText.t("Файлы не совпали или нет доступа. Ничего не удалено."));return;}
         confirmFiles(expected,files);
     }
     private void confirmFiles(Map<String,Row> expected,ArrayList<Uri> files){
-        new AlertDialog.Builder(this).setTitle("Удалить оригиналы?")
-            .setMessage("Файлов — "+files.size()+". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{
-                if(!foreground||inCall()||(App.CATALOG&&!writable())){App.self.notice("Сейчас удаление недоступно");return;}
+        new AlertDialog.Builder(this).setTitle(UiText.t("Удалить оригиналы?"))
+            .setMessage(UiText.t("Файлов — ")+files.size()+UiText.t(". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Удалить"),(d,w)->{
+                if(!foreground||inCall()||(App.CATALOG&&!writable())){App.self.notice(UiText.t("Сейчас удаление недоступно"));return;}
                 closeTrack();
                 io.execute(()->{
                     int removed=0;
@@ -1125,7 +1125,7 @@ public class Player extends Activity {
                         }
                     }catch(Exception ignored){}
                     final int count=removed;
-                    ui.post(()->{if(!isDestroyed()){App.self.notice("Удалено "+count+" из "+files.size());if(foreground)load();}});
+                    ui.post(()->{if(!isDestroyed()){App.self.notice(UiText.t("Удалено ")+count+UiText.t(" из ")+files.size());if(foreground)load();}});
                 });
             }).show();
     }

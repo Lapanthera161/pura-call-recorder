@@ -34,7 +34,11 @@ if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
 # FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
 $readme=@'
-Pura Start 2.1.0 · Windows x64, .NET Framework 4.8
+Pura Start 2.1.0 · 2103 · Windows x64, .NET Framework 4.8
+
+Русский
+По умолчанию действует язык системы. На компьютере нажми глобус вверху справа.
+На телефоне открой Pura → четыре точки → Настройки → Язык. Выбор независимый.
 
 1. Распакуй этот архив в отдельную папку. Если у тебя уже есть Platform Tools 37.0.1,
    можно заменить только PuraStart.exe рядом с папкой platform-tools.
@@ -64,9 +68,37 @@ Pura Start 2.1.0 · Windows x64, .NET Framework 4.8
 Без настроенного Wi-Fi после перезагрузки повтори запуск через USB.
 Во время использования Pura на некоторых прошивках нужно оставлять все три переключателя включёнными.
 Когда закончишь пользоваться Pura, отключи отладку.
+
+English
+Both apps follow the system by default. Change the PC language using the globe at the
+top right. On the phone, use Pura → four dots → Settings → Language. Choices are independent.
+
+1. Extract this ZIP to a folder. If you have Platform Tools 37.0.1, replace PuraStart.exe
+   next to your platform-tools folder.
+2. For a first installation, review Google's terms at https://developer.android.com/tools/releases/platform-tools
+   and open the Google Platform Tools 37.0.1 shortcut included here. Extract the entire
+   platform-tools folder next to PuraStart.exe. Check that platform-tools\adb.exe exists.
+3. Install Pura on the phone and allow connection. Enable Developer options, USB debugging
+   and Allow ADB debugging in charge only mode. Only authorize your own trusted PC.
+   Previously authorized computers can access the phone even while charging.
+4. Choose Charge only. Select CANCEL when Huawei PC Manager offers to connect.
+   If RNDIS is active, disconnect PC Manager, USB tethering and screen sharing.
+5. Run PuraStart.exe. Wait for Ready to record. Unplug USB and after 30 seconds check
+   Pura → four dots → Diagnostics for Service connected. Pura 2.1.0 shows the original
+   launch method (setsid or the nohup fallback). Reconnecting USB does not change it.
+
+Optional Wi-Fi auto-start requires the matching 2103 APK. On your secure home network,
+select Set up Wi-Fi and check the access point address against your router. This grants
+system settings access and allows local ADB shell actions after pairing. Android stores
+trust for the network and key separately. Keep USB connected. Do not share the code.
+Open Pura → four dots → Settings → Wi-Fi auto-start → Enter code. Enter all ten digits,
+select Finish on your PC and verify wireless debugging is off. To undo, turn off auto-start
+in Pura, then select Revoke access on your PC. Without Wi-Fi setup, repeat USB startup
+after restarting your phone. On some firmware all three developer switches must stay
+enabled while using Pura. Turn off debugging when you stop using Pura.
 '@
 $utf8=[Text.UTF8Encoding]::new($true)
-$names=@('PuraStart.exe','Прочти меня.txt','Google Platform Tools 37.0.1.url')
+$names=@('PuraStart.exe','README.txt','Google Platform Tools 37.0.1.url')
 [IO.File]::WriteAllText("$d\$($names[1])",$readme,$utf8)
 [IO.File]::WriteAllText("$d\$($names[2])","[InternetShortcut]`r`nURL=https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip`r`n",[Text.Encoding]::ASCII)
 $sums=foreach($name in $names){(Get-FileHash -LiteralPath "$d\$name" -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$name}

@@ -32,85 +32,109 @@ public final class SettingsHub extends Activity {
         TextView hint=s.text(card,"",14,s.c.sub);hint.setPadding(dp(36),0,0,dp(12));
         hint.setOnClickListener(v->{if(row.isEnabled())row.performClick();});return hint;
     }
+    // FIX: let Android persist the app override and recreate visible screens. Empty = system.
+    private int languageIndex(){
+        LocaleList chosen=getSystemService(android.app.LocaleManager.class).getApplicationLocales();
+        return chosen.isEmpty()?0:"ru".equals(chosen.get(0).getLanguage())?1:2;
+    }
+    private String[] languages(){return new String[]{UiText.t("Как в системе"),"Русский","English"};}
+    private void chooseLanguage(){
+        int current=languageIndex();
+        new android.app.AlertDialog.Builder(this).setTitle(UiText.t("Язык"))
+            .setSingleChoiceItems(languages(),current,(dialog,index)->{
+                dialog.dismiss();
+                if(index==current)return;
+                try{
+                    LocaleList chosen=index==0?LocaleList.getEmptyLocaleList():
+                        LocaleList.forLanguageTags(index==1?"ru":"en");
+                    getSystemService(android.app.LocaleManager.class).setApplicationLocales(chosen);
+                }catch(RuntimeException unavailable){
+                    App.self.notice(UiText.t("Не удалось изменить язык. Открой настройки приложения в Android."));
+                }
+            }).setNegativeButton(UiText.t("Отмена"),null).show();
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);s=new PuraStyle(this);
         if(getIntent().getBooleanExtra("transitions",false)){transitions();return;}
-        LinearLayout list=screen(this,s,"Настройки");
+        LinearLayout list=screen(this,s,UiText.t("Настройки"));
+        LinearLayout language=s.card(list);
+        description(language,s.action(language,UiText.t("Язык"),"globe",v->chooseLanguage()))
+            .setText(languages()[languageIndex()]);
         LinearLayout calls=s.card(list);
-        record=s.action(calls,"Настройки записи","calls",v->startActivity(new Intent(this,RecordingSettings.class)));
+        record=s.action(calls,UiText.t("Настройки записи"),"calls",v->startActivity(new Intent(this,RecordingSettings.class)));
         mode=description(calls,record);
         s.divider(calls,36);
-        s.action(calls,"Доступ к записям и контактам","history",v->
+        s.action(calls,UiText.t("Доступ к записям и контактам"),"history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true)));
-        s.note(list,"Файлы → Внутренняя память → Sounds → CallRecord. В имени файла может быть номер.");
+        s.note(list,UiText.t("Файлы → Внутренняя память → Sounds → CallRecord. В имени файла может быть номер."));
         LinearLayout service=s.card(list);
-        wifi=description(service,s.action(service,"Автозапуск по Wi-Fi","again",v->startActivity(new Intent(this,WifiSetup.class))));
+        wifi=description(service,s.action(service,UiText.t("Автозапуск по Wi-Fi"),"again",v->startActivity(new Intent(this,WifiSetup.class))));
         s.divider(service,36);
-        s.action(service,"Диспетчер запуска Huawei","tune",v->powerHelp());
+        s.action(service,UiText.t("Диспетчер запуска Huawei"),"tune",v->powerHelp());
         s.divider(service,36);
-        s.action(service,"Команда запуска","usb",v->Home.instructions(this));
+        s.action(service,UiText.t("Команда запуска"),"usb",v->Home.instructions(this));
         LinearLayout other=s.card(list);
-        summary=description(other,s.action(other,"Переходы из вызовов","history",v->
+        summary=description(other,s.action(other,UiText.t("Переходы из вызовов"),"history",v->
             startActivity(new Intent(this,SettingsHub.class).putExtra("transitions",true))));
         s.divider(other,36);
-        s.action(other,"Добавить в шторку","tiles",v->addTile());
+        s.action(other,UiText.t("Добавить в шторку"),"tiles",v->addTile());
         s.divider(other,36);
-        s.action(other,"Мастер настройки","tune",v->startActivity(new Intent(this,FirstSetup.class)));
+        s.action(other,UiText.t("Мастер настройки"),"tune",v->startActivity(new Intent(this,FirstSetup.class)));
     }
     @Override protected void onResume(){
         super.onResume();App a=App.self;
         if(journal!=null){journalStatus();return;}
         record.setEnabled(!a.attached&&!a.busy&&!a.call());
-        mode.setText(a.mode().label+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
+        mode.setText(a.mode().label()+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
         wifi.setText(WifiRecovery.summary(a));
         journalStatus();
     }
     private void addTile(){
-        String manual="Открой изменение значков в панели управления и найди «Записи разговоров»";
+        String manual=UiText.t("Открой изменение значков в панели управления и найди «Записи разговоров»");
         try{
             getSystemService(android.app.StatusBarManager.class).requestAddTileService(
-                new ComponentName(this,JournalTile.class),"Записи разговоров",
+                new ComponentName(this,JournalTile.class),UiText.t("Записи разговоров"),
                 android.graphics.drawable.Icon.createWithResource(this,getResources().getIdentifier("pura_calls","drawable",getPackageName())),
                 getMainExecutor(),result->{
-                    if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)App.self.notice("Значок добавлен");
-                    else if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)App.self.notice("Значок уже добавлен");
+                    if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)App.self.notice(UiText.t("Значок добавлен"));
+                    else if(result==android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)App.self.notice(UiText.t("Значок уже добавлен"));
                     else if(result<0||result>=1000)App.self.notice(manual);
                 });
         }catch(RuntimeException unsupported){App.self.notice(manual);}
     }
     private void powerHelp(){powerHelp(this);}
     static void powerHelp(Activity host){
-        new android.app.AlertDialog.Builder(host).setTitle("Ручное управление запуском")
-            .setMessage("1. Открой Настройки → Приложения → Диспетчер запуска. Если пункта нет, найди «Запуск приложений» в поиске настроек.\n\n2. Найди Pura Запись и выключи автоматическое управление только для неё.\n\n3. В ручном управлении включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме». Подтверди выбор.\n\nЭто помогает сохранить связь в фоне. Если восстановление по Wi-Fi недоступно, запусти Pura Start через USB.")
-            .setNegativeButton("Закрыть",null).setPositiveButton("Открыть настройки",(d,w)->{
+        new android.app.AlertDialog.Builder(host).setTitle(UiText.t("Ручное управление запуском"))
+            .setMessage(UiText.t("1. Открой Настройки → Приложения → Диспетчер запуска. Если пункта нет, найди «Запуск приложений» в поиске настроек.\n\n2. Найди Pura Запись и выключи автоматическое управление только для неё.\n\n3. В ручном управлении включи «Автозапуск», «Косвенный запуск» и «Работа в фоновом режиме». Подтверди выбор.\n\nЭто помогает сохранить связь в фоне. Если восстановление по Wi-Fi недоступно, запусти Pura Start через USB."))
+            .setNegativeButton(UiText.t("Закрыть"),null).setPositiveButton(UiText.t("Открыть настройки"),(d,w)->{
                 try{host.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}
-                catch(RuntimeException e){App.self.notice("Открой системные настройки вручную");}
+                catch(RuntimeException e){App.self.notice(UiText.t("Открой системные настройки вручную"));}
             }).show();
     }
     // FIX: the accessibility component and both preference keys survive upgrades.
     private void transitions(){
-        LinearLayout page=screen(this,s,"Переходы из вызовов");
+        LinearLayout page=screen(this,s,UiText.t("Переходы из вызовов"));
         LinearLayout choices=s.card(page);
-        journal=option(choices,"Плеер из журнала вызовов",
-            "Нажми ▶ у звонка. Если запись найдена точно, она продолжит играть в Pura.");
+        journal=option(choices,UiText.t("Плеер из журнала вызовов"),
+            UiText.t("Нажми ▶ у звонка. Если запись найдена точно, она продолжит играть в Pura."));
         s.divider(choices,0);
-        library=option(choices,"Список из меню «Вызовы»",
-            "Четыре точки → «Записи разговоров». Откроется список записей Pura без звука.");
+        library=option(choices,UiText.t("Список из меню «Вызовы»"),
+            UiText.t("Четыре точки → «Записи разговоров». Откроется список записей Pura без звука."));
         ready=s.note(page,"");
         LinearLayout access=s.card(page);
-        permission=description(access,s.action(access,"Специальные возможности","tune",v->{
+        permission=description(access,s.action(access,UiText.t("Специальные возможности"),"tune",v->{
             try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
-            catch(RuntimeException e){App.self.notice("Открой специальные возможности в настройках");}
+            catch(RuntimeException e){App.self.notice(UiText.t("Открой специальные возможности в настройках"));}
         }));
         s.divider(access,36);
-        folder=description(access,s.action(access,"Папка CallRecord","history",v->
+        folder=description(access,s.action(access,UiText.t("Папка CallRecord"),"history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true))));
         // FIX: Huawei decides whether to show Play before Pura receives any playback request.
-        s.note(page,"Значок ▶ показывает Huawei. Звонки через 8 и +7 могут попасть в разные группы. Набирай номер как в контактах. В Pura удерживай запись → Сведения → Все записи номера, чтобы увидеть оба варианта.");
-        TextView why=s.note(page,"Зачем нужен доступ");
+        s.note(page,UiText.t("Значок ▶ показывает Huawei. Звонки через 8 и +7 могут попасть в разные группы. Набирай номер как в контактах. В Pura удерживай запись → Сведения → Все записи номера, чтобы увидеть оба варианта."));
+        TextView why=s.note(page,UiText.t("Зачем нужен доступ"));
         why.setTypeface(Typeface.DEFAULT_BOLD);why.setTextColor(s.c.ink);
-        s.note(page,"Huawei сначала открывает «Диктофон». Служба проверяет структуру его окна, нажимает стрелку «Назад» и открывает Pura. Она не читает текст и не выполняет жестов.");
-        s.note(page,"На пустом экране «Вызовы» может остаться кнопка ручного перехода. Чтобы убрать и её, отключи службу в специальных возможностях. Для записи звонков этот доступ не нужен.");
+        s.note(page,UiText.t("Huawei сначала открывает «Диктофон». Служба проверяет структуру его окна, нажимает стрелку «Назад» и открывает Pura. Она не читает текст и не выполняет жестов."));
+        s.note(page,UiText.t("На пустом экране «Вызовы» может остаться кнопка ручного перехода. Чтобы убрать и её, отключи службу в специальных возможностях. Для записи звонков этот доступ не нужен."));
     }
     private Switch option(LinearLayout card,String title,String hint){
         Switch sw=new Switch(this);
@@ -128,16 +152,16 @@ public final class SettingsHub extends Activity {
     }
     private void journalStatus(){
         boolean play=JournalPlayback.opted(this),list=JournalPlayback.list(this);
-        String modes=play&&list?"Плеер и список":play?"Только плеер":list?"Только список":"Переходы выключены";
+        String modes=play&&list?UiText.t("Плеер и список"):play?UiText.t("Только плеер"):list?UiText.t("Только список"):UiText.t("Переходы выключены");
         boolean connected=RecorderButton.connected,read=JournalPlayback.folder(this)!=null;
-        String next=!play&&!list?"":!connected?"Включи службу в специальных возможностях":
-            !read?"Разреши чтение папки CallRecord":!JournalPlayback.available(App.self)?
-            (App.self.call()||App.self.attached?"Дождись завершения вызова":"Проверь службу записи в Pura"):"";
+        String next=!play&&!list?"":!connected?UiText.t("Включи службу в специальных возможностях"):
+            !read?UiText.t("Разреши чтение папки CallRecord"):!JournalPlayback.available(App.self)?
+            (App.self.call()||App.self.attached?UiText.t("Дождись завершения вызова"):UiText.t("Проверь службу записи в Pura")):"";
         if(summary!=null){summary.setText(next.isEmpty()?modes:modes+" · "+next);return;}
         journal.setChecked(play);library.setChecked(list);
-        permission.setText(connected?"Служба Pura подключена":"Включи «Pura · Переходы из вызовов»");
-        folder.setText(read?"Чтение разрешено":"Выбери Sounds → CallRecord. Достаточно чтения");
-        ready.setText(!next.isEmpty()?next:play||list?"Переходы готовы":"Можно включить один переход или оба");
+        permission.setText(connected?UiText.t("Служба Pura подключена"):UiText.t("Включи «Pura · Переходы из вызовов»"));
+        folder.setText(read?UiText.t("Чтение разрешено"):UiText.t("Выбери Sounds → CallRecord. Достаточно чтения"));
+        ready.setText(!next.isEmpty()?next:play||list?UiText.t("Переходы готовы"):UiText.t("Можно включить один переход или оба"));
         ready.setTextColor(!next.isEmpty()?s.c.accent:s.c.sub);
     }
 }

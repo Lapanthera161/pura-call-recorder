@@ -35,13 +35,13 @@ assert 'setOnLongClickListener' in t and 'ACTION_SEND_MULTIPLE' in t
 assert 'ACTION_OPEN_DOCUMENT)' in t and 'DeleteRequest.matches(' in t
 assert t.count('DocumentsContract.deleteDocument(')==1
 assert t.count('takePersistableUriPermission(')==1 and 'takePersistableUriPermission(u,flags)' in t
-assert 'setPositiveButton("Удалить"' in t and 'getSharedPreferences("titles"' in t
+assert 'setPositiveButton(UiText.t("Удалить")' in t and 'getSharedPreferences("titles"' in t
 assert 'r.track.matches(' in t and 'search.addTextChangedListener' in t
 # // TEST: thin vector tools, independent selected states, direct details.
 # // TEST: keep the toolbar inside the parent's clip bounds, with an opaque seek track.
 assert "dock.setMargins(-dp(" not in t
 assert "bar.setProgressDrawable(" in t and "colors.track" in t
-assert 'PopupMenu' not in t and 'tool("Сведения"' in t and 'tool("Ещё"' not in t
+assert 'PopupMenu' not in t and 'tool(UiText.t("Сведения")' in t and 'tool("Ещё"' not in t and 'tool(UiText.t("Ещё")' not in t
 assert 'checked?"marked":"empty"' in t and 'setContentDescription(checked?' in t
 for name in ('share','rename','delete','all','details','empty','marked','play','pause','search'):
     icon=ET.parse(p/'res'/'drawable'/('pura_'+name+'.xml')).getroot()

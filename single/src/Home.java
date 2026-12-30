@@ -27,9 +27,9 @@ public final class Home extends Player {
             android.content.pm.ShortcutManager sm=getSystemService(android.content.pm.ShortcutManager.class);
             // FIX: keep old pinned links working, retire the duplicate dynamic entry.
             sm.removeDynamicShortcuts(java.util.Collections.singletonList("latest"));
-            if(sm.getDynamicShortcuts().stream().noneMatch(s->"calls".equals(s.getId()))){
+            if(sm.getDynamicShortcuts().stream().noneMatch(s->"calls".equals(s.getId())&&UiText.t("Записи звонков").contentEquals(s.getShortLabel()))){
                 sm.pushDynamicShortcut(new android.content.pm.ShortcutInfo.Builder(this,"calls")
-                    .setShortLabel("Записи звонков")
+                    .setShortLabel(UiText.t("Записи звонков"))
                     .setIcon(android.graphics.drawable.Icon.createWithResource(this,android.R.drawable.ic_media_play))
                     .setIntent(new android.content.Intent(this,Home.class).setAction(LIBRARY)).build());
             }
@@ -49,7 +49,7 @@ public final class Home extends Player {
                 CharSequence raw=i.getCharSequenceExtra(Intent.ACTION_SEND.equals(action)?Intent.EXTRA_TEXT:Intent.EXTRA_PROCESS_TEXT);
                 if("text/plain".equals(i.getType())&&raw!=null&&raw.length()<=70)n=Tracks.caller(raw.toString());
             }catch(RuntimeException invalid){/* malformed share */}
-            if(n.isEmpty())App.self.notice("Выбери один номер телефона для поиска");
+            if(n.isEmpty())App.self.notice(UiText.t("Выбери один номер телефона для поиска"));
             else startActivity(new Intent(this,Player.class).putExtra("caller",n));
             finish();
         }
@@ -73,7 +73,7 @@ public final class Home extends Player {
     @Override void homeHeader(LinearLayout root,LinearLayout header,Runnable reload){
         s=new PuraStyle(this);
         menu=new ImageButton(this);
-        menu.setContentDescription("Меню");menu.setImageDrawable(s.icon("home_menu"));
+        menu.setContentDescription(UiText.t("Меню"));menu.setImageDrawable(s.icon("home_menu"));
         menu.setScaleType(ImageView.ScaleType.CENTER);s.press(menu);
         menu.setOnClickListener(v->showMenu());
         header.addView(menu,dp(48),dp(48));
@@ -83,12 +83,12 @@ public final class Home extends Player {
         ImageView wave=s.image(top,"calls",42);wave.setPadding(dp(8),dp(8),dp(8),dp(8));
         wave.setColorFilter(s.c.onAction);wave.setBackground(s.shape(s.c.action,22));
         LinearLayout titles=s.box(false);titles.setPadding(dp(12),0,0,0);top.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        state=s.text(titles,"Проверка службы",19,s.c.ink);state.setTypeface(Typeface.DEFAULT_BOLD);
+        state=s.text(titles,UiText.t("Проверка службы"),19,s.c.ink);state.setTypeface(Typeface.DEFAULT_BOLD);
         subtitle=s.text(titles,"",14,s.c.sub);subtitle.setPadding(0,dp(3),0,0);
         stepText=s.text(status,"",15,s.c.sub);stepText.setPadding(0,dp(12),0,0);
-        connect=s.pill(status,"Разрешить подключение",v->action());
+        connect=s.pill(status,UiText.t("Разрешить подключение"),v->action());
         top.setOnClickListener(v->reload.run());
-        wave.setContentDescription("Обновить список");
+        wave.setContentDescription(UiText.t("Обновить список"));
         wave.setOnClickListener(v->reload.run());
     }
     @Override void homeSelection(boolean active){
@@ -105,13 +105,13 @@ public final class Home extends Player {
     private void showMenu(){
         if(popup!=null)return;
         LinearLayout list=s.box(false);list.setPadding(0,dp(6),0,dp(6));
-        item(list,"Настройки",s.c.ink,()->startActivity(new Intent(this,SettingsHub.class)));
-        item(list,"Диагностика",s.c.ink,()->startActivity(new Intent(this,DiagnosticsActivity.class)));
-        item(list,"Обновления",s.c.ink,updates::show);
-        if(App.self.enabled())item(list,"Отключить службу",s.c.danger,this::confirmStop);
-        else item(list,"Включить службу",s.c.accent,this::action);
+        item(list,UiText.t("Настройки"),s.c.ink,()->startActivity(new Intent(this,SettingsHub.class)));
+        item(list,UiText.t("Диагностика"),s.c.ink,()->startActivity(new Intent(this,DiagnosticsActivity.class)));
+        item(list,UiText.t("Обновления"),s.c.ink,updates::show);
+        if(App.self.enabled())item(list,UiText.t("Отключить службу"),s.c.danger,this::confirmStop);
+        else item(list,UiText.t("Включить службу"),s.c.accent,this::action);
         s.divider(list,0);
-        item(list,"О приложении",s.c.ink,()->startActivity(new Intent(this,About.class)));
+        item(list,UiText.t("О приложении"),s.c.ink,()->startActivity(new Intent(this,About.class)));
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
         int width=Math.min(dp(244),Math.max(dp(160),getWindow().getDecorView().getWidth()-dp(32)));
         popup=new PopupWindow(scroll,width,ViewGroup.LayoutParams.WRAP_CONTENT,true);
@@ -123,13 +123,13 @@ public final class Home extends Player {
     private boolean inUse(){
         App a=App.self;
         if(!a.busy&&!a.attached&&!a.call())return false;
-        a.notice("Дождись завершения вызова");return true;
+        a.notice(UiText.t("Дождись завершения вызова"));return true;
     }
     private void confirmStop(){
         if(inUse())return;
-        new android.app.AlertDialog.Builder(this).setTitle("Отключить службу?")
-            .setMessage("Запись звонков и автозапуск по Wi-Fi отключатся. Для повторного запуска потребуется компьютер. Сохранённые записи останутся на телефоне.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Отключить",(d,w)->{
+        new android.app.AlertDialog.Builder(this).setTitle(UiText.t("Отключить службу?"))
+            .setMessage(UiText.t("Запись звонков и автозапуск по Wi-Fi отключатся. Для повторного запуска потребуется компьютер. Сохранённые записи останутся на телефоне."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Отключить"),(d,w)->{
                 if(!inUse()){App.self.allow(false);update();}
             }).show();
     }
@@ -138,31 +138,31 @@ public final class Home extends Player {
     static void instructions(Activity host){
         TextView t=new TextView(host);t.setTextIsSelectable(true);
         PuraStyle s=new PuraStyle(host);t.setPadding(s.dp(22),s.dp(10),s.dp(22),0);
-        t.setText("Подключи только этот телефон к доверенному ПК и подтверди отладку по USB. В Windows открой Pura Start. Если используешь Android Platform Tools вручную, выполни в PowerShell команду ниже.\n\n"+CMD+"\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах.");
+        t.setText(UiText.t("Подключи только этот телефон к доверенному ПК и подтверди отладку по USB. В Windows открой Pura Start. Если используешь Android Platform Tools вручную, выполни в PowerShell команду ниже.\n\n")+CMD+UiText.t("\n\nПеред отключением проверь статус «Готово к записи». Не подтверждай отладку на чужих устройствах."));
         ScrollView scroll=new ScrollView(host);scroll.addView(t);
-        new android.app.AlertDialog.Builder(host).setTitle("Запуск через USB").setView(scroll)
-            .setPositiveButton("Закрыть",null).setNeutralButton("Скопировать команду",(d,w)->
+        new android.app.AlertDialog.Builder(host).setTitle(UiText.t("Запуск через USB")).setView(scroll)
+            .setPositiveButton(UiText.t("Закрыть"),null).setNeutralButton(UiText.t("Скопировать команду"),(d,w)->
                 host.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Pura",CMD))).show();
     }
     void action(){
         App a=App.self;
         if(a.enabled()){a.connect();instructions(this);return;}
-        new android.app.AlertDialog.Builder(this).setTitle("Подключать службу записи?")
-            .setMessage("Служба получает права ADB после запуска с доверенного компьютера. Во время обычного звонка кнопка «Запись» сохранит оба голоса в Sounds/CallRecord. Заранее получи согласие собеседника. Pura не предупреждает его автоматически.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Разрешить",(d,w)->{
+        new android.app.AlertDialog.Builder(this).setTitle(UiText.t("Подключать службу записи?"))
+            .setMessage(UiText.t("Служба получает права ADB после запуска с доверенного компьютера. Во время обычного звонка кнопка «Запись» сохранит оба голоса в Sounds/CallRecord. Заранее получи согласие собеседника. Pura не предупреждает его автоматически."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Разрешить"),(d,w)->{
                 a.allow(true);update();
             }).show();
     }
     void update(){
         App a=App.self;boolean live=a.permission();
-        state.setText(live?"Готово к записи":a.enabled()?"Нужен запуск службы":"Настройка записи");
+        state.setText(live?UiText.t("Готово к записи"):a.enabled()?UiText.t("Нужен запуск службы"):UiText.t("Настройка записи"));
         boolean auto=a.mode()!=RecordingRules.Mode.MANUAL&&!a.paused();
-        subtitle.setText(a.paused()?"Автозапись приостановлена":auto?a.mode().label:"Ручная запись");
-        String hint=live?(a.paused()?"Нет доступа к контактам. Открой настройки записи или записывай вручную.":""):a.enabled()?
-            (WifiRecovery.enabled(a)?WifiRecovery.detail(a):"Подключи телефон к компьютеру и запусти Pura Start."):"Разреши подключение службы, затем запусти её с компьютера.";
+        subtitle.setText(a.paused()?UiText.t("Автозапись приостановлена"):auto?a.mode().label():UiText.t("Ручная запись"));
+        String hint=live?(a.paused()?UiText.t("Нет доступа к контактам. Открой настройки записи или записывай вручную."):""):a.enabled()?
+            (WifiRecovery.enabled(a)?WifiRecovery.detail(a):UiText.t("Подключи телефон к компьютеру и запусти Pura Start.")):UiText.t("Разреши подключение службы, затем запусти её с компьютера.");
         stepText.setText(hint);stepText.setVisibility(hint.isEmpty()?View.GONE:View.VISIBLE);
         connect.setVisibility(live?android.view.View.GONE:android.view.View.VISIBLE);
-        connect.setText(a.enabled()?"Как запустить":"Разрешить подключение");
+        connect.setText(a.enabled()?UiText.t("Как запустить"):UiText.t("Разрешить подключение"));
         connect.setEnabled(!a.busy&&!a.attached&&!a.call());
     }
     private final Runnable refresh=new Runnable(){public void run(){update();state.postDelayed(this,1500);}};

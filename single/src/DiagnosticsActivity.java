@@ -27,7 +27,7 @@ public final class DiagnosticsActivity extends Activity {
             v.setPadding(m.left+s.dp(16),m.top+s.dp(6),m.right+s.dp(16),m.bottom);return in;
         });
         setContentView(root);
-        s.header(root,"Диагностика",true);
+        s.header(root,UiText.t("Диагностика"),true);
         ScrollView scroll=new ScrollView(this);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=s.box(false);
@@ -39,31 +39,31 @@ public final class DiagnosticsActivity extends Activity {
         launch=s.text(card,"",15,s.c.ink);
         launch.setPadding(0,0,0,s.dp(5));
         power=s.text(card,"",14,s.c.sub);
-        s.pill(body,"Скопировать отчёт",v->copy());
-        s.note(body,"В отчёте видны способ запуска, паузы, причины остановки и длительность записи. Номера, контакты и звук в него не входят.");
+        s.pill(body,UiText.t("Скопировать отчёт"),v->copy());
+        s.note(body,UiText.t("В отчёте видны способ запуска, паузы, причины остановки и длительность записи. Номера, контакты и звук в него не входят."));
         LinearLayout title=s.box(true);title.setPadding(s.dp(15),s.dp(6),0,0);body.addView(title);
-        TextView heading=s.text(title,"События",17,s.c.ink);
+        TextView heading=s.text(title,UiText.t("События"),17,s.c.ink);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
         heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        clear=s.text(title,"Очистить",15,s.c.accent);
+        clear=s.text(title,UiText.t("Очистить"),15,s.c.accent);
         clear.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         clear.setMinHeight(s.dp(48));clear.setGravity(Gravity.CENTER);
         clear.setPadding(s.dp(12),0,s.dp(12),0);s.press(clear);
-        clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Очистить журнал событий?")
-            .setMessage("Записи разговоров и настройки сохранятся.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Очистить",(d,w)->{
+        clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(UiText.t("Очистить журнал событий?"))
+            .setMessage(UiText.t("Записи разговоров и настройки сохранятся."))
+            .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Очистить"),(d,w)->{
                 app.journal.clear();update();
             }).show());
         history=s.card(body);
-        s.note(body,"Здесь хранятся последние "+Diagnostics.LIMIT+" событий по часам телефона. Долгая пауза между запросами сама по себе не доказывает, что EMUI приостановила Pura. Питание по USB не подтверждает связь с компьютером.");
+        s.note(body,UiText.t("Здесь хранятся последние ")+Diagnostics.LIMIT+UiText.t(" событий по часам телефона. Долгая пауза между запросами сама по себе не доказывает, что EMUI приостановила Pura. Питание по USB не подтверждает связь с компьютером."));
     }
     private void update(){
         boolean live=app.permission();
-        state.setText(live?"Служба на связи":app.enabled()?"Нет связи со службой":"Подключение отключено");
+        state.setText(live?UiText.t("Служба на связи"):app.enabled()?UiText.t("Нет связи со службой"):UiText.t("Подключение отключено"));
         state.setTextColor(live?s.c.accent:s.c.ink);
-        hint.setText(live?"Pura получает ответ от службы записи.":app.enabled()?
-            "Если связь не восстановилась, подключи телефон к доверенному компьютеру и запусти Pura Start.":
-            "На главном экране нажми «Разрешить подключение».");
+        hint.setText(live?UiText.t("Pura получает ответ от службы записи."):app.enabled()?
+            UiText.t("Если связь не восстановилась, подключи телефон к доверенному компьютеру и запусти Pura Start."):
+            UiText.t("На главном экране нажми «Разрешить подключение»."));
         String method=app.launchText(live);
         launch.setText(method);
         launch.setVisibility(method.isEmpty()?View.GONE:View.VISIBLE);
@@ -74,7 +74,7 @@ public final class DiagnosticsActivity extends Activity {
         List<Diagnostics.Entry> events=app.journal.events();
         clear.setVisibility(events.isEmpty()?View.GONE:View.VISIBLE);
         history.removeAllViews();
-        if(events.isEmpty())s.text(history,"Событий пока нет",16,s.c.sub).setPadding(0,s.dp(18),0,s.dp(18));
+        if(events.isEmpty())s.text(history,UiText.t("Событий пока нет"),16,s.c.sub).setPadding(0,s.dp(18),0,s.dp(18));
         for(Diagnostics.Entry entry:events){
             if(history.getChildCount()>0)s.divider(history,0);
             TextView time=s.text(history,entry.stamp(),14,s.c.sub);
@@ -85,7 +85,7 @@ public final class DiagnosticsActivity extends Activity {
     }
     private void copy(){
         update();
-        ClipData data=ClipData.newPlainText("Диагностика Pura",app.journal.report(state.getText().toString(),launch.getText().toString()));
+        ClipData data=ClipData.newPlainText(UiText.t("Диагностика Pura"),app.journal.report(state.getText().toString(),launch.getText().toString()));
         PersistableBundle extras=new PersistableBundle();
         extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
         data.getDescription().setExtras(extras);
