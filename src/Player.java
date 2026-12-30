@@ -561,7 +561,7 @@ public class Player extends Activity {
             }).show();
     }
     // FIX: CallRecord retains its original read-only grant.
-    private boolean valid(Uri u){
+    static boolean valid(Uri u){
         try{return u!=null&&"content".equals(u.getScheme())&&DocumentsContract.isTreeUri(u)
             &&Tracks.validFolder(u.getAuthority(),DocumentsContract.getTreeDocumentId(u))
             &&u.equals(DocumentsContract.buildTreeDocumentUri(Tracks.AUTH,Tracks.DIR));}
@@ -572,8 +572,9 @@ public class Player extends Activity {
             if(p.isReadPermission()&&valid(p.getUri()))return p.getUri();
         return null;
     }
-    private boolean writable(){
-        for(UriPermission p:getContentResolver().getPersistedUriPermissions())
+    private boolean writable(){return canDelete(this);}
+    static boolean canDelete(Context context){
+        for(UriPermission p:context.getContentResolver().getPersistedUriPermissions())
             if(valid(p.getUri()) && DeleteRequest.folderGrant(p.getUri().getAuthority(),
                 DocumentsContract.getTreeDocumentId(p.getUri()),p.isReadPermission(),p.isWritePermission()))return true;
         return false;
@@ -593,10 +594,23 @@ public class Player extends Activity {
     }
     private void pickFolder(boolean write){
         pause();
-        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        try{startActivityForResult(folderIntent(write),write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText("Не удалось открыть выбор папки.");}
+    }
+    // FIX: same narrow folder and grant validation for the player and first-run wizard.
+    static Intent folderIntent(boolean write){
+        return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .putExtra(DocumentsContract.EXTRA_INITIAL_URI,DocumentsContract.buildDocumentUri(Tracks.AUTH,Tracks.DIR))
             .addFlags(READ|(write?WRITE:0)|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        try{startActivityForResult(i,write?WRITE_TREE:PICK);}catch(RuntimeException e){pendingDelete=null;message.setText("Не удалось открыть выбор папки.");}
+    }
+    static boolean retainFolder(Context context,Intent i,boolean write){
+        Uri u=i.getData();
+        if(!valid(u)){App.self.notice("Нужна именно внутренняя память → Sounds → CallRecord");return false;}
+        try{
+            int flags=i.getFlags() & (write ? READ|WRITE : READ);
+            if((flags&READ)==0)throw new SecurityException();
+            context.getContentResolver().takePersistableUriPermission(u,flags);
+            return true;
+        }catch(RuntimeException e){App.self.notice("Не удалось запомнить доступ. Файлы не удалены.");return false;}
     }
     @Override protected void onActivityResult(int request,int result,Intent i){
         super.onActivityResult(request,result,i);
@@ -605,15 +619,9 @@ public class Player extends Activity {
         if(!wantWrite && request!=PICK)return;
         Map<String,Row> selected=pendingDelete;pendingDelete=null;
         if(result!=RESULT_OK||i==null)return;
-        Uri u=i.getData();
-        if(!valid(u)){App.self.notice("Нужна именно внутренняя память → Sounds → CallRecord");return;}
-        try{
-            int flags=i.getFlags() & (wantWrite ? READ|WRITE : READ);
-            if((flags&READ)==0)throw new SecurityException();
-            getContentResolver().takePersistableUriPermission(u,flags);
-            if(wantWrite && !writable()){App.self.notice("Доступ только для чтения. Файлы не удалены.");return;}
-            if(wantWrite && selected!=null)confirmCatalogDelete(selected);
-        }catch(RuntimeException e){App.self.notice("Не удалось запомнить доступ. Файлы не удалены.");}
+        if(!retainFolder(this,i,wantWrite))return;
+        if(wantWrite && !writable()){App.self.notice("Доступ только для чтения. Файлы не удалены.");return;}
+        if(wantWrite && selected!=null)confirmCatalogDelete(selected);
     }
     private void disconnect(){
         pause();

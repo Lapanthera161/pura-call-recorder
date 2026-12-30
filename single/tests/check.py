@@ -65,6 +65,15 @@ assert 'Переходы из вызовов' in hub and 'Кнопка в «Ди
 assert 'JournalPlayback.enable(' in hub and 'JournalPlayback.enableList(' in hub
 assert 'ACTION_ACCESSIBILITY_SETTINGS' in hub and 'не читает текст' in hub
 assert app.find("activity[@"+a+"name='local.pura.SettingsHub']").get(a+'exported')=='false'
+# // TEST: the wizard is private. No unsolicited setup from a journal entry, shared number or USB helper.
+assert app.find("activity[@"+a+"name='local.pura.FirstSetup']").get(a+'exported')=='false'
+entry=(p/'src/Home.java').read_text(encoding="utf-8")
+assert 'Intent.ACTION_MAIN.equals(launch.getAction())' in entry
+assert 'launch.hasCategory(Intent.CATEGORY_LAUNCHER))FirstSetup.offer(this)' in entry
+setup=(p/'src/FirstSetup.java').read_text(encoding="utf-8")
+assert 'ACTION_ACCESSIBILITY_SETTINGS' in setup and 'RecorderButton.connected' in setup
+assert 'Settings.Secure.put' not in setup and 'WifiRecovery.enable' not in setup
+assert 'Мастер настройки' in hub and 'FirstSetup.class' in hub
 
 config=ET.parse(p.parent/'res/xml/pura_recorder_access.xml').getroot()
 assert config.get(a+'packageNames')=='com.huawei.soundrecorder'
@@ -120,7 +129,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2101' and m.get(a+'versionName')=='2.1.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2102' and m.get(a+'versionName')=='2.1.0'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -154,7 +163,7 @@ if len(sys.argv)>1:
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x835' in xml and '2.1.0' in xml
+    assert '0x836' in xml and '2.1.0' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

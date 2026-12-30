@@ -62,7 +62,12 @@ public final class Home extends Player {
         super.onCreate(b);
         updates=new Updates(this,s,null);
         shortcut();
-        if(b==null)handleShortcut(launch);
+        if(b==null){
+            handleShortcut(launch);
+            // FIX: only a normal launch. A shared number or opening a recording must not trigger setup.
+            if(launch!=null&&Intent.ACTION_MAIN.equals(launch.getAction())
+                    &&launch.hasCategory(Intent.CATEGORY_LAUNCHER))FirstSetup.offer(this);
+        }
     }
     @Override boolean isHome(){return true;}
     @Override void homeHeader(LinearLayout root,LinearLayout header,Runnable reload){

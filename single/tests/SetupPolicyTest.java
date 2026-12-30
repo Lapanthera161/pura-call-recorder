@@ -1,0 +1,25 @@
+package local.pura;
+
+// TEST: trigger only once per new setting, even after a refusal or an ordinary upgrade.
+public final class SetupPolicyTest {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    public static void main(String[] args){
+        int base=SetupPolicy.LEGACY;
+        int next=1<<12;
+        check(SetupPolicy.offer(false,-1,base,0)==base);
+        check(SetupPolicy.offer(true,-1,base,0)==0);
+        check(SetupPolicy.offer(true,-1,base|next,0)==next);
+        check(SetupPolicy.offer(true,base,base|next,0)==next);
+        check(SetupPolicy.offer(true,base,base|next,next)==0);
+        check(SetupPolicy.offer(true,base|next,base|next,0)==0);
+        check(SetupPolicy.offer(false,base,base,0)==0);
+        check(SetupPolicy.offer(false,-1,base,base)==0);
+        check(SetupPolicy.offer(false,-1,base,SetupPolicy.NAMES)==(base&~SetupPolicy.NAMES));
+        check(SetupPolicy.steps(SetupPolicy.PLAY|SetupPolicy.LIST,0)==(SetupPolicy.FOLDER|SetupPolicy.ACCESS));
+        check(SetupPolicy.steps(SetupPolicy.NAMES|SetupPolicy.LOG,SetupPolicy.NAMES)==SetupPolicy.LOG);
+        check(SetupPolicy.steps(SetupPolicy.LIST,SetupPolicy.FOLDER|SetupPolicy.ACCESS)==0);
+        check(SetupPolicy.steps(SetupPolicy.FOLDER,0)==SetupPolicy.FOLDER);
+        check(SetupPolicy.steps(0,0)==0);
+        System.out.println("PASS: clean install, migration, new item only, skip, grants and shared transition steps");
+    }
+}

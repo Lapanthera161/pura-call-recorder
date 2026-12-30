@@ -3,9 +3,9 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,2101));
-        expect(!Session.accept(2000,false,false,2101));
-        expect(!Session.accept(2000,true,true,2101));
+        expect(!Session.accept(1000,true,false,2102));
+        expect(!Session.accept(2000,false,false,2102));
+        expect(!Session.accept(2000,true,true,2102));
         expect(!Session.accept(2000,true,false,1501));
         expect(!Session.accept(2000,true,false,1500));
         expect(!Session.accept(2000,true,false,1400));
@@ -27,7 +27,8 @@ public class SessionTest {
         // TEST: an old worker cannot identify a new launch.
         expect(!Session.accept(2000,true,false,2000));
         expect(!Session.accept(2000,true,false,2100));
-        expect(Session.accept(2000,true,false,2101));
+        expect(!Session.accept(2000,true,false,2101));
+        expect(Session.accept(2000,true,false,2102));
         // TEST: only the same bound session can complete a late, explicit command.
         Object ui=new Object();
         Logic.StartGate start=new Logic.StartGate(100,4,ui);

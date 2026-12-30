@@ -18,7 +18,7 @@ $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
 $java+=@('PhonePolicy','PhoneBridge','CallGuard','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','Conference','AudioTools','ClipPolicy','RecordingView','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
 Assert-SingleStep 'compile tests'
 java -cp "$d;$d\out" local.pura.PlayerFeaturesTest
 Assert-SingleStep 'conference and audio'
@@ -44,6 +44,8 @@ python single\tests\journal_check.py
 Assert-SingleStep 'journal routing'
 java -cp "$d;$d\out" local.pura.DiagnosticsTest
 Assert-SingleStep 'service diagnostics'
+java -cp "$d;$d\out" local.pura.SetupPolicyTest
+Assert-SingleStep 'first launch and upgrades'
 java -cp "$d;$d\out" local.pura.CallGuardTest
 Assert-SingleStep 'autonomous call control'
 java -cp "$d;$d\out" local.pura.PhonePolicyTest
@@ -63,7 +65,7 @@ python single\wifi_deps.py $d package
 Assert-SingleStep 'APK and notices'
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.1.0-2101.apk'
+$apk='work\Pura-2.1.0-2102.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -72,7 +74,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.1.0-2101-unsigned.apk'
+    $apk='work\Pura-2.1.0-2102-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk
