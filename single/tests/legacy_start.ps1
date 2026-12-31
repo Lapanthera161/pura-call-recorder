@@ -1,5 +1,5 @@
 # // TEST: check the shipped 2.1.0 Windows binary offline. No USB calls, UI or changes to the archive.
-param([string]$Release='work\release2103\public',[string]$Apk='work\Pura-2.1.1-2111.apk')
+param([string]$Release='work\release2103\public',[string]$Apk='work\Pura-2.1.1-2112.apk')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=Join-Path $Release 'PuraStart-2.1.0-Windows-x64.zip'
@@ -22,4 +22,4 @@ try{$null=$activation.GetMethod('Start').Invoke($null,@($new))}
 catch{if($_.Exception.GetBaseException() -isnot [InvalidOperationException]){throw};$rejected=$true}
 $valid=$binary.GetType('WifiWizard',$true).GetMethod('Valid',[Reflection.BindingFlags]'Static,NonPublic')
 if(!$rejected -or !$valid.Invoke($null,@('device',$old)) -or $valid.Invoke($null,@('device',$new))){throw 'Unexpected Windows compatibility'}
-'PASS: published Start accepts 2103 and rejects 2111 for direct USB launch and new Wi-Fi pairing'
+'PASS: published Start accepts 2103 and rejects 2112 for direct USB launch and new Wi-Fi pairing'

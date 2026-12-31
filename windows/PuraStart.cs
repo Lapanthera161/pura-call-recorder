@@ -33,7 +33,8 @@ internal sealed class Activation {
     // FIX: retain USB startup for the signed 1.9.0 build. Pair only the current APK.
     public const string Build1905="9e207cbb0a3aa581f80b2f2f1b11b173fd62993a15c72381250e123806f30c3f";
     public const string Build2000="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4";
-    // FIX: preserve USB startup of 2103. Only the matching test build can pair.
+    // FIX: preserve USB startup of 2103 and 2111. Only the matching test build can pair.
+    public const string Build2111="edf5e05e0254aee2f3672cc34d011f19ee5d0b13aaac1558c95cf0b4f3c186a4";
     public const string Build2103="22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21";
     // FIX: same fixed command as Session.LAUNCH. Probe once, then start exactly one worker.
     const string LAUNCH="if /system/bin/setsid /system/bin/true </dev/null >/dev/null 2>&1; then runner=setsid; elif test -x /system/bin/nohup; then runner=nohup; else exit 1; fi; CLASSPATH=\"$p\" PURA_START=$via-$runner /system/bin/$runner app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &";
@@ -43,10 +44,10 @@ internal sealed class Activation {
     public const string Status="dumpsys activity com.huawei.phone.recorder/local.pura.Home | grep -Eo 'PuraSingle enabled=[^ ]+ live=[^ ]+ recording=[^ ]+' | sort -u";
     const string Home="am start -W --user 0 -n com.huawei.phone.recorder/local.pura.Home";
     public static string Start(string hash) {
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Preview)throw new InvalidOperationException();
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2111 && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
-            (hash==Preview||hash==Build2103?"via=usb; "+LAUNCH:"CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &");
+            (hash==Preview||hash==Build2111||hash==Build2103?"via=usb; "+LAUNCH:"CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &");
     }
     readonly Func<string,string> adb;
     readonly Action<int> wait;
@@ -67,7 +68,7 @@ internal sealed class Activation {
     public string Run(bool continueOnRndis=false){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0 или 2.1.1 в основном профиле. Установка и права не изменены.";
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2111 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0 или 2.1.1 в основном профиле. Установка и права не изменены.";
         string status=adb(Status);
         if(status==""){
             adb(Home);
@@ -125,7 +126,7 @@ internal static class Support {
         return safe;
     }
     internal static string Collect(string stage,bool installed,Func<string,string> probe){
-        StringBuilder text=new StringBuilder("Pura Start 2.1.1 (2111) · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+
+        StringBuilder text=new StringBuilder("Pura Start 2.1.1 (2112) · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+
             "\r\n"+stage+"\r\n1=yes 0=no ?=unknown\r\n");
         try{
             if(!installed)return text.Append("platform-tools=missing-or-modified").ToString();
@@ -135,7 +136,7 @@ internal static class Support {
             text.AppendLine("USB mode="+UsbMode(probe("getprop sys.usb.state; getprop sys.usb.config")));
             string hash=probe(Activation.Hash);
             if(hash!=Activation.Preview)return text.Append(hash.Length==0?"APK=missing-or-profile":"APK=other-build").ToString();
-            text.AppendLine("APK=2111 verified");
+            text.AppendLine("APK=2112 verified");
             string flags=Parse(probe("dumpsys activity com.huawei.phone.recorder/local.pura.Home pura-support | grep '^ *PuraCheck ' | sed 's/^ *//' ; true"));
             text.AppendLine("Pura="+flags);
             // The shell can read switches that firmware hides from applications.

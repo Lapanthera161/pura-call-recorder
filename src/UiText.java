@@ -222,6 +222,15 @@ public final class UiText {
             // FIX: recorded result codes remain stable across locale changes.
             case "Не удалось обновить статус автозаписи Huawei. ": return "Could not update Huawei auto-recording status. ";
             case "Статус обновлён": return "Status updated";
+            case "Создать параметр Huawei?": return "Create the Huawei setting?";
+            case "На этом телефоне не найден системный параметр enable_record_auto_key. Pura попробует создать его и проверить значение для сохранённого режима. Надпись в «Вызовах» может не измениться.\n\nПеред удалением Pura выключи синхронизацию при работающей службе. Pura попробует удалить созданный параметр, если значение не менялось извне.": return "The system setting enable_record_auto_key was not found. Pura will try to create it and verify the value for your saved mode. The status in Calls may stay the same.\n\nBefore uninstalling Pura, turn off sync while the service is connected. Pura will try to remove the setting it created if the value has not changed elsewhere.";
+            case "Создать и проверить": return "Create and verify";
+            case "отсутствует": return "absent";
+            case "До попытки параметр отсутствовал": return "Setting was absent before the attempt";
+            case "Параметра нет. Для создания требуется подтверждение": return "Setting absent. Confirm to create it";
+            case "Параметр создан, значение проверено": return "Setting created and verified";
+            case "Созданный Pura параметр удалён": return "Setting created by Pura was removed";
+            case "Параметр уже отсутствует": return "Setting is already absent";
             case "Статус уже совпадал": return "Status was already correct";
             case "Настройка изменена вне Pura": return "Setting changed outside Pura";
             case "Нет связи со службой записи": return "Recording service unavailable";

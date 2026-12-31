@@ -26,8 +26,8 @@ if sys.argv[1:]==['--upgrade-2103']:
     assert shell('sha256sum '+source).split()[0]=='22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21'
     old=shell('pidof pura_single')
     assert old.isdigit() and shell('test -e /sdcard/Sounds/CallRecord && echo found || echo absent')=='absent'
-    assert 'Success' in adb('install','-r','work/Pura-2.1.1-2111.apk')
-    assert 'versionCode=2111 ' in shell('dumpsys package '+pkg)
+    assert 'Success' in adb('install','-r','work/Pura-2.1.1-2112.apk')
+    assert 'versionCode=2112 ' in shell('dumpsys package '+pkg)
     for _ in range(90):
         pid=shell('pidof pura_single || true')
         if pid.isdigit() and pid!=old and shell('settings get global adb_wifi_enabled')=='0' and shell('test -d /sdcard/Sounds/CallRecord && echo yes || echo no')=='yes': break
@@ -39,14 +39,14 @@ if sys.argv[1:]==['--upgrade-2103']:
     assert 'allow=1 live=1 recording=0' in state and 'auto=1 paired=1 grant=1 wireless=0 cleanup=0' in state
     assert 'Wi-Fi' in shell('dumpsys activity '+pkg+'/local.pura.Home | grep PuraLaunch')
     assert 'local.pura.Home' in shell('dumpsys window | grep mCurrentFocus')
-    print('PASS: 2103 to 2111, APK alone, new worker before UI, same Wi-Fi opt-in, empty folder, no new prompt')
+    print('PASS: 2103 to 2112, APK alone, new worker before UI, same Wi-Fi opt-in, empty folder, no new prompt')
     sys.exit(0)
 # // TEST: use the actual published previous APK when preparing an upgrade.
 legacy=sys.argv[1:]==['--pair-2103']
-assert ('versionCode=2103 ' if legacy else 'versionCode=2111 ') in shell('dumpsys package '+pkg)
+assert ('versionCode=2103 ' if legacy else 'versionCode=2112 ') in shell('dumpsys package '+pkg)
 path=shell('pm path '+pkg).removeprefix('package:')
 assert re.fullmatch(r'/data/app/[\w./=~+-]+/base.apk',path)
-expected='22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21' if legacy else hashlib.sha256(Path('work/Pura-2.1.1-2111.apk').read_bytes()).hexdigest()
+expected='22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21' if legacy else hashlib.sha256(Path('work/Pura-2.1.1-2112.apk').read_bytes()).hexdigest()
 assert shell('sha256sum '+path).split()[0]==expected
 def support():
     return shell('dumpsys activity '+pkg+'/local.pura.Home pura-support | grep PuraCheck')

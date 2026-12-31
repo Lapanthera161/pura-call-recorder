@@ -124,6 +124,13 @@ bridge=(p.parent/'src/PhoneBridge.java').read_text(encoding="utf-8")
 assert 'getCallStateForSubscription' in bridge and 'getActiveSubscriptionInfoList' in bridge
 assert 'getContentProviderExternal' in bridge and 'removeContentProviderExternal' in bridge
 assert 'enable_record_auto_key' in bridge and 'getContentResolver()' not in bridge
+# // TEST: one fixed key only. Creation must require the second dialog and a live service.
+settings=(p/'src/RecordingSettings.java').read_text(encoding="utf-8")
+assert 'if(app.summary.requestEnable())offerCreate();' in settings
+assert 'setOnDismissListener(d->app.summary.cancelCreate())' in settings
+assert settings.count('app.summary.create()')==1 and 'Создать и проверить' in settings
+assert 'Secure.getUriFor(FLAG)' in bridge and '"DELETE_secure"' in bridge
+assert 'cursor.getCount()==0' in bridge and 'result_rows_deleted' in bridge
 assert 'getViewIdResourceName()' in button and 'call_record_list_fragment_id' in button
 # // TEST: only the app can view the local event history.
 assert app.find("activity[@"+a+"name='local.pura.DiagnosticsActivity']").get(a+'exported')=='false'
@@ -154,7 +161,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2111' and m.get(a+'versionName')=='2.1.1'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2112' and m.get(a+'versionName')=='2.1.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==1
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -185,11 +192,12 @@ if len(sys.argv)>1:
     assert b'PURA_START' in dex and b'usb-setsid' in dex and b'wifi-nohup' in dex
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
     assert b'local/pura/HuaweiStatus;' in dex and b'VERIFY_DENIED' in dex and b'WRITE_DENIED' in dex
+    assert all(v in dex for v in (b'MISSING',b'CREATED',b'REMOVED',b'DELETE_secure',b'enable_record_auto_key'))
     assert b'local/pura/ContactNames;' in dex and b'DialerTest;' not in dex and b'LookupTest;' not in dex
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x83f' in xml and '2.1.1' in xml
+    assert '0x840' in xml and '2.1.1' in xml
     assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

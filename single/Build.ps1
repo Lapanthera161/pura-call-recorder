@@ -69,7 +69,7 @@ python single\wifi_deps.py $d package
 Assert-SingleStep 'APK and notices'
 & "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.1.1-2111.apk'
+$apk='work\Pura-2.1.1-2112.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -78,7 +78,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.1.1-2111-unsigned.apk'
+    $apk='work\Pura-2.1.1-2112-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

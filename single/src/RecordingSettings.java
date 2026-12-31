@@ -94,7 +94,18 @@ public final class RecordingSettings extends Activity {
         new AlertDialog.Builder(this).setTitle(UiText.t("Обновлять статус автозаписи в «Вызовах»?"))
             .setMessage(UiText.t("Pura будет менять системную настройку автозаписи Huawei для сохранённого режима. Это может ограничить перевод во время звонка. Сам режим записи не изменится.\n\nВыключи синхронизацию до удаления Pura, чтобы вернуть исходное значение."))
             .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Включить"),(d,w)->{
-                app.summary.change(true);sync.setChecked(app.summary.opted());
+                if(app.summary.requestEnable())offerCreate();
+                sync.setChecked(app.summary.opted());
+            }).show();
+    }
+    // FIX: a second, explicit choice for a new system setting. No automatic creation.
+    private void offerCreate(){
+        new AlertDialog.Builder(this).setTitle(UiText.t("Создать параметр Huawei?"))
+            .setMessage(UiText.t("На этом телефоне не найден системный параметр enable_record_auto_key. Pura попробует создать его и проверить значение для сохранённого режима. Надпись в «Вызовах» может не измениться.\n\nПеред удалением Pura выключи синхронизацию при работающей службе. Pura попробует удалить созданный параметр, если значение не менялось извне."))
+            .setNegativeButton(UiText.t("Отмена"),null)
+            .setOnDismissListener(d->app.summary.cancelCreate())
+            .setPositiveButton(UiText.t("Создать и проверить"),(d,w)->{
+                app.summary.create();sync.setChecked(app.summary.opted());
             }).show();
     }
     private void render(){

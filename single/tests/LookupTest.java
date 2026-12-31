@@ -56,6 +56,32 @@ public final class LookupTest extends Activity {
         if(!sync.change(true))throw new AssertionError("re-enable");
         worker.result="EXTERNAL";worker.after=-1;
         if(sync.change(false)||sync.opted()||!sync.report().contains("[EXTERNAL]"))throw new AssertionError("external");
+        // TEST: a second tap is mandatory. Refresh and cancellation must never create a row.
+        worker.result="MISSING";worker.before=-2;worker.after=-1;
+        if(!sync.requestEnable()||sync.opted()||worker.expected!=-1)throw new AssertionError("offer");
+        int calls=worker.calls;
+        sync.cancelCreate();sync.create();sync.refresh();
+        if(worker.calls!=calls||!sync.report().contains("[MISSING]"))throw new AssertionError("cancel");
+        if(!sync.requestEnable())throw new AssertionError("retry after cancel");
+        calls=worker.calls;
+        app.testCall=true;sync.create();app.testCall=false;
+        if(worker.calls!=calls||sync.opted())throw new AssertionError("busy create");
+        if(!sync.requestEnable())throw new AssertionError("retry offer");
+        worker.result="VERIFY_NO_VALUE";sync.create();
+        if(sync.opted()||!sync.report().contains("[VERIFY_NO_VALUE]"))throw new AssertionError("unverified");
+        worker.result="MISSING";
+        if(!sync.requestEnable())throw new AssertionError("second offer");
+        worker.result="CREATED";worker.after=0;sync.create();
+        if(!sync.opted()||worker.expected!=-2||worker.desired!=0||!sync.report().contains("[CREATED]"))
+            throw new AssertionError("create");
+        sync=new HuaweiSync(app);sync.clearReport();
+        worker.before=0;worker.result="UNCHANGED";sync.refresh();
+        if(!sync.opted()||worker.expected!=0||worker.desired!=0)throw new AssertionError("refresh");
+        worker.result="WRITE_DENIED";worker.after=-1;
+        if(sync.change(false)||!sync.opted()||worker.desired!=-2)throw new AssertionError("restore denied");
+        worker.result="REMOVED";worker.after=-2;
+        if(!sync.change(false)||sync.opted()||worker.desired!=-2||worker.expected!=0||
+            !sync.report().contains("[REMOVED]"))throw new AssertionError("restore missing");
         sync.clearReport();UiText.language("ru");
     }
     void test(){

@@ -12,6 +12,7 @@ import local.pura.HuaweiStatus.Result;
 final class HuaweiSync {
     private final SharedPreferences p;
     private final App app;
+    private boolean offered;
     HuaweiSync(App a){app=a;p=a.getSharedPreferences("huawei_summary",Context.MODE_PRIVATE);}
     boolean opted(){return p.getBoolean("on",false);}
     private static boolean huawei(){return "HUAWEI".equalsIgnoreCase(Build.MANUFACTURER);}
@@ -25,7 +26,7 @@ final class HuaweiSync {
             out.readException();
             String result=out.readString();
             if(out.dataAvail()!=8)return HuaweiStatus.failure(Result.BAD_REPLY);
-            return HuaweiStatus.reply(result,out.readInt(),out.readInt(),desired);
+            return HuaweiStatus.reply(result,out.readInt(),out.readInt(),expected,desired);
         }catch(RemoteException unavailable){return HuaweiStatus.failure(Result.OFFLINE);}
         catch(RuntimeException invalid){return HuaweiStatus.failure(Result.BAD_REPLY);}
         finally{in.recycle();out.recycle();}
@@ -47,12 +48,31 @@ final class HuaweiSync {
         app.notice(reason(block));
         return false;
     }
+    // FIX: only a manual opt-in can offer creation. The offer never survives process death.
+    boolean requestEnable(){
+        offered=false;
+        if(opted())return false;
+        offered=apply(true,false,true)==Result.MISSING;
+        return offered;
+    }
+    void cancelCreate(){offered=false;}
+    void create(){
+        if(!offered||opted())return;
+        offered=false;
+        apply(true,true,false);
+    }
     boolean change(boolean enable){
         if(!enable&&!opted())return true;
-        if(!huawei()||!ready(enable))return false;
+        Result result=apply(enable,false,false);
+        return result==Result.UPDATED||result==Result.UNCHANGED||result==Result.REMOVED||result==Result.ALREADY_ABSENT;
+    }
+    private Result apply(boolean enable,boolean create,boolean ask){
+        if(!huawei()||!ready(enable))return null;
         int original=p.getInt("original",-1),last=p.getInt("last",-1);
         int target=target(enable);
-        HuaweiStatus status=send(app.engine,last,target);
+        int expected=create?HuaweiStatus.ABSENT:opted()?last:-1;
+        HuaweiStatus status=opted()&&!PhonePolicy.bit(last)?HuaweiStatus.failure(Result.BAD_REPLY):
+            send(app.engine,expected,target);
         SharedPreferences.Editor edit=p.edit();
         if(status.result==Result.EXTERNAL||(status.success()&&!enable)){
             edit.remove("on").remove("original").remove("last");
@@ -62,9 +82,9 @@ final class HuaweiSync {
         save(edit,enable,target,status);
         if(status.result==Result.EXTERNAL)
             app.notice(UiText.t("Настройка Huawei изменилась. Синхронизация отключена."));
-        else if(!status.success())
+        else if(!status.success()&&!(ask&&status.result==Result.MISSING))
             app.notice(UiText.t("Не удалось обновить статус автозаписи Huawei. ")+reason(status.result));
-        return status.success();
+        return status.result;
     }
     void refresh(){
         if(opted()&&app.engine!=null&&!app.busy&&!app.attached&&!app.call())change(true);
@@ -74,7 +94,9 @@ final class HuaweiSync {
         p.edit().remove("attempt").remove("sync").remove("target")
             .remove("result").remove("before").remove("after").apply();
     }
-    private static String bit(int value){return PhonePolicy.bit(value)?Integer.toString(value):"?";}
+    private static String bit(int value){
+        return value==HuaweiStatus.ABSENT?UiText.t("отсутствует"):PhonePolicy.bit(value)?Integer.toString(value):"?";
+    }
     // FIX: display a dated snapshot, never re-read or change the device setting for diagnostics.
     synchronized String report(){
         if(!huawei())return "";
@@ -86,7 +108,8 @@ final class HuaweiSync {
         try{result=Result.valueOf(p.getString("result",""));}
         catch(IllegalArgumentException unknown){return header+"\n"+UiText.t("Нет данных о последней попытке");}
         int before=p.getInt("before",-1);
-        String presence=PhonePolicy.bit(before)||result==Result.INVALID?"Параметр найден":
+        String presence=before==HuaweiStatus.ABSENT?"До попытки параметр отсутствовал":
+            PhonePolicy.bit(before)||result==Result.INVALID?"Параметр найден":
             result==Result.NO_VALUE?"Параметр без значения":"Наличие параметра неизвестно";
         return header+"\n"+UiText.t("Последняя попытка")+" · "+
             Diagnostics.CLOCK.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))+
@@ -98,6 +121,10 @@ final class HuaweiSync {
     }
     private static String reason(Result result){
         switch(result){
+            case MISSING:return UiText.t("Параметра нет. Для создания требуется подтверждение");
+            case CREATED:return UiText.t("Параметр создан, значение проверено");
+            case REMOVED:return UiText.t("Созданный Pura параметр удалён");
+            case ALREADY_ABSENT:return UiText.t("Параметр уже отсутствует");
             case UPDATED:return UiText.t("Статус обновлён");
             case UNCHANGED:return UiText.t("Статус уже совпадал");
             case EXTERNAL:return UiText.t("Настройка изменена вне Pura");

@@ -21,7 +21,7 @@ class StartTest {
         string status=launch.Run();
         Check(count==starts && success==(status==Activation.Ready));
         if(transport!="device")Check(seen.Count==1);
-        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Build2000 && hash!=Activation.Build2103 && hash!=Activation.Preview) Check(seen.Count<=2);
+        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Build2000 && hash!=Activation.Build2103 && hash!=Activation.Build2111 && hash!=Activation.Preview) Check(seen.Count<=2);
     }
     // TEST: observed USB modes before and after cancelling the Huawei prompt.
     static void CheckRndis(){
@@ -174,7 +174,7 @@ class StartTest {
         Check(simulated.Contains("contacts=1 log=0")&&simulated.Contains("charge_debug=0")&&simulated.Contains("USB mode=RNDIS"));
         Check(!simulated.Contains("PRIVATE")&&simulated.Contains("wifi_debug=?"));
         // TEST: distinguish the helper build from the exact digest used for pairing.
-        Check(simulated.Contains("2.1.1 (2111)")&&simulated.Contains("APK=2111 verified"));
+        Check(simulated.Contains("2.1.1 (2112)")&&simulated.Contains("APK=2112 verified"));
         Check(Support.Collect("ok",false,cmd=>{throw new Exception();}).Contains("missing-or-modified"));
         // TEST: reject injected or unexpected ADB output, even for an authenticated phone.
         Check(Support.UsbMode("adb,rndis\nmtp,adb")=="RNDIS");
@@ -215,6 +215,9 @@ class StartTest {
         Check(Activation.Build2103=="22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21");
         Check(Activation.Start(Activation.Build2103).Contains("then runner=setsid;"));
         Check(!WifiWizard.Valid("device",Activation.Build2103));
+        // TEST: 2111 remains launchable by USB, pairing is restricted to 2112.
+        Check(Activation.Start(Activation.Build2111).Contains("then runner=setsid;"));
+        Check(!WifiWizard.Valid("device",Activation.Build2111));
         Check(Activation.Build2000=="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4");
         Check(Activation.Start(Activation.Build2000).Contains("nohup app_process"));
         Console.WriteLine("PASS: verified USB route, setsid, nohup fallback, 2000 compatibility");
@@ -226,7 +229,7 @@ class StartTest {
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
         // TEST: keep the exact 1.6.0 APK in the allowlist when building 2.1.1.
-        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Build2000,Activation.Build2103,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
+        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Build2000,Activation.Build2103,Activation.Build2111,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
             Test("unauthorized",v,need,yes,0,false);
             Test("offline",v,need,yes,0,false);
             Test("device",v,off,yes,0,false);
