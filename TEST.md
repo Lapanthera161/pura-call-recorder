@@ -1,5 +1,22 @@
 # Проверки Pura Запись
 
+## Сборка 2112
+
+[Стабильный выпуск 2.1.1](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Проверка комплекта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/tests/release2112.py) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/SHA256SUMS.txt)
+
+На **Huawei Mate 80 Pro** после обновления с 2111 до 2112 проверили повторное включение синхронизации. Вместо ошибки `NO_VALUE` появилось предложение создать параметр. После подтверждения штатные «Вызовы» показали «Автоматическая запись разговоров — Включено». При повторной проверке Pura прочитала 1 и получила `UNCHANGED`.
+
+Для **Huawei nova 16s Pro (C636)** проверили прошивку и нашли код подключения к модулю записи. Запись обоих голосов на этой модели со сборкой 2112 пока не подтверждена.
+
+На Pura 90s Pro Max (C10) запуск без кабеля и запись обоих голосов проверяли [на сборке 2103](#сборка-2103). Каждый результат относится к конкретной модели и сценарию.
+
+| Файл | SHA-256 |
+| --- | --- |
+| [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) | `349ed2af8b8f89d66c5bc8948e246ae1ff3e32626b1bea1ed037579c221e2110` |
+| [Pura Start для Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) | `0ff8865b5e1d0cafb31863a52e64c15ff917e134766fb3208d3edf305fbb34f9` |
+
+[Сценарии проверки на Huawei и Windows](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/TEST.md#сборка-2112)
+
 ## Сборка 2103
 
 [Релиз 2.1.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-EN.pdf) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/SHA256SUMS.txt)
