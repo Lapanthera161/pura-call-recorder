@@ -1,6 +1,6 @@
-# Pura Call Recorder 2.1.0 · build 2103
+# Pura Call Recorder 2.1.1 · build 2112
 
-[Русский](README.md) · [Install](#installation) · [Wi-Fi auto-start](#wi-fi-auto-start) · [Troubleshooting](#troubleshooting) · [Source code](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.0)
+[Русский](README.md) · [Install](#installation) · [Wi-Fi auto-start](#wi-fi-auto-start) · [Troubleshooting](#troubleshooting) · [Source code](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1)
 
 Record both sides of SIM calls on compatible Huawei phones using the built-in **Record** button. Recordings stay on the phone. Inspired by native call recording on Honor and Huawei through Android 12 and on the Huawei MatePad Mini running HarmonyOS 7.
 
@@ -8,28 +8,33 @@ Record both sides of SIM calls on compatible Huawei phones using the built-in **
 
 | Android phone | Windows x64 | Setup guides |
 | --- | --- | --- |
-| [Signed APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0.apk) | [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/PuraStart-2.1.0-Windows-x64.zip) | [English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-EN.pdf) · [Русский PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-RU.pdf) |
+| [Signed APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) | [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) | [English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf) · [Русский PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf) |
 
-[Release notes](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0) · [SHA-256 checksums](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/SHA256SUMS.txt) · [Wi-Fi library source](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/spake2-android-2.2.1-source.zip) · [Test report in Russian](TEST.md#сборка-2103)
+[Release notes](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1) · [SHA-256 checksums](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/SHA256SUMS.txt) · [Wi-Fi library source](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/spake2-android-2.2.1-source.zip) · [Test report in Russian](TEST.md#сборка-2112)
 
 Get everyone’s consent before recording. Pura does not notify participants automatically. If you have a working Huawei HwCallRecorder, keep it. The two apps use the same package name with different signatures. You may be unable to restore the native module after uninstalling it.
 
 ## What’s new
 
-- A setup wizard groups the features you select. Android may still ask for separate confirmations. Skipping one permission leaves other choices intact.
-- Both apps follow the system language. On the phone, tap the four dots → **Settings → Language**. In Pura Start, click the globe at the top right. The two choices are independent. Go to **About → 2.1.0 guide · PDF** for the guide in the app’s language.
-- Pair over trusted Wi-Fi with a tap on the phone. Manual code entry is still available.
-- When the app is slow to respond, the service checks whether the same call is active on the original SIM. Recording stops if the service cannot confirm this safely.
-- USB and Wi-Fi startup try `setsid` first and fall back to `nohup` if the initial check fails. Diagnostics show the launch method, delays and available background restrictions.
+- **Sync with Calls.** Save your mode. Between calls, open **Settings → Recording settings → Sync with Calls**. If Huawei lacks `enable_record_auto_key`, only **Create and verify** authorizes Pura to create it. Pura reads the value back. Automatic modes use `1`, manual mode and pause use `0`.
+- **Diagnostics** show the latest check under **Huawei auto-recording status**. Check **Service connected** separately. Sync may affect call transfer. Before uninstalling, disable sync with the service connected and check the result. If the value still matches, Pura tries to restore the previous value or remove the setting it created.
+- **Setup.** The service prepares `Sounds/CallRecord` before the first call. Updating in place preserves the trusted Wi-Fi auto-start configuration.
+- **Windows.** In Pura Start, select **Updates → Once a day at startup** to opt in. **Check now** works at any time. Pura Start offers newer stable releases with a Windows x64 ZIP. GitHub sees your IP address. You choose when to download and install.
+
+### Device checks
+
+On **Huawei Mate 80 Pro**, build 2111 returned `NO_VALUE`. After updating to 2112, the tester confirmed creation and saw automatic call recording shown as on in Huawei Calls. A repeat check read 1 and returned `UNCHANGED`.
+
+For **Huawei nova 16s Pro (C636)** we inspected the firmware and found the recorder integration. Two-way recording on that model with build 2112 remains unverified.
 
 <img src="docs/ui/wizard2103-en.png" width="216" alt="Setup wizard with Start setup button"> <img src="docs/ui/settings2103-en.png" width="216" alt="Language, Wi-Fi auto-start, Call shortcuts and Setup wizard"> <img src="docs/ui/about2103-en.png" width="216" alt="Version, build and English PDF under About">
 
 ## Installation
 
-**Updating from 2.0.0 or a preview?** Back up important recordings. Install the APK over Pura and replace Pura Start with the one from this release. Restart the service over USB between calls. If you use a [2.1.0 preview](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0-preview.2100) or About still shows the 1.9.0 guide, download both files manually. The update checker compares version numbers, not build numbers.
+**Updating Pura?** Back up recordings. Install the APK over Pura. Finish pairing, close Pura Start and replace it with the matching version. Keep Platform Tools 37.0.1. If your trusted Wi-Fi does not restore the service, run Pura Start over USB between calls. Download the files manually for builds 2110 and 2111 with the same version number. If you already have the 2112 kit, there is no need to reinstall. The About screen still links to the 2.1.0 base guide. Use the 2.1.1 PDFs above for sync and PC updates.
 
 1. Open the APK from Downloads in the owner profile. Open Pura and choose **Service connection** in the wizard. Tap **Start setup**. On upgrade, the wizard is available under **Settings → Setup wizard**. A separate Shizuku installation is unnecessary.
-2. Select **Contact names** to display names and **Call log** to identify incoming and outgoing calls. You can enable both. For the player, grant access to **Internal storage → Sounds → CallRecord**. You can return after your first recording if the folder does not exist. File deletion requires separate access.
+2. Select **Contact names** to display names and **Call log** to identify incoming and outgoing calls. You can enable both. For the player, grant access to **Internal storage → Sounds → CallRecord**. If the folder does not exist yet, start the service and tap Select CallRecord. File deletion requires separate access.
 3. On the phone, open **Settings → About phone** and tap **Build number** seven times if Developer options are hidden. Under **System & updates → Developer options**, turn on all three switches — **Developer options**, **USB debugging** and **Allow ADB debugging in charge only mode**. Wording varies by firmware.
 4. Go to **Settings → Apps → App launch**. Disable automatic management for Pura only. Under **Manage manually**, enable Auto-launch, Secondary launch and Run in background.
 5. On a trusted Windows x64 PC with .NET Framework 4.8, extract Pura Start. The Windows executable is unsigned. Check the ZIP against the published SHA-256. Review [Google’s terms](https://developer.android.com/tools/releases/platform-tools) and download [Platform Tools 37.0.1 for Windows](https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip) separately if needed. Extract the entire `platform-tools` folder next to `PuraStart.exe`. Check for `platform-tools/adb.exe`.
@@ -47,7 +52,7 @@ Optional. You can always start via USB. Wi-Fi setup grants secure settings acces
 3. Wait for confirmation on your phone. Click **Finish** on the PC and verify wireless debugging is off. If you cannot confirm that, disconnect Wi-Fi and check the setting.
 4. Unplug USB, reboot, unlock and wait for the same Wi-Fi network. After a minute check the service. Once the service is running, recording works without USB or Wi-Fi. Outside your trusted network, use USB to restart.
 
-<img src="docs/ui/start2103-en.png" width="356" alt="Pura Start showing Ready to record, Set up Wi-Fi and Revoke access">
+<img src="docs/ui/start2112-en.png" width="356" alt="Pura Start showing Ready to record, Set up Wi-Fi and Revoke access">
 
 To reuse a valid pairing, tap **Enable with the saved key**. To revoke access, turn off auto-start in Pura and select **Revoke access** in Pura Start over USB. Android stores trust for the network and key separately.
 
@@ -62,6 +67,14 @@ To reuse a valid pairing, tap **Enable with the saved key**. To revoke access, t
 
 If Pura Start reports RNDIS, disconnect PC Manager, USB tethering and screen sharing, reconnect using Charge only, then retry. Check all three developer switches and the App launch settings. If the service or recording stops, choose **Diagnostics → Copy report** before restarting. Pura Start has its own **Copy report** button. Review the text before sharing. Neither report needs phone numbers, pairing codes or audio.
 
-On a Huawei Pura 90s Pro Max running EMUI 16 (C10), the service started via trusted Wi-Fi 41.5 seconds after boot without a PC. A manual SIM recording captured both voices. The final guide links were tested in both languages on an emulator. Results on C636 remain unconfirmed.
+On Pura 90s Pro Max with EMUI 16 (C10), trusted Wi-Fi recovery after reboot and two-way SIM call recording were verified with [build 2103](TEST.md#сборка-2103).
 
-[Version history](VERSIONS.md) · [Code map](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.0/single/README.md) · [Report an issue](https://github.com/Lapanthera161/pura-call-recorder/issues). Build the tagged source with `single/Build.ps1`. The default branch retains the original 1.0.0 code.
+## How Pura started
+
+[Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.0.0) used a separate [Shizuku](https://github.com/RikkaApps/Shizuku) app (Apache 2.0), distributed as [thedjchi’s build](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi). The integrated recorder now uses AIDL 13.1.5 and adapts the UserService approach from [Shizuku API](https://github.com/RikkaApps/Shizuku-API) by RikkaW and contributors ([MIT](https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE)). Thank you to both projects. Pura adds Huawei dialer integration, call log shortcuts and automatic recording status sync, including support for a missing setting on Mate 80 Pro. There is no need to install Shizuku separately. [Component notices](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices).
+
+## What’s next
+
+We plan to test longer calls with headsets and service recovery on more Huawei firmware versions. We are also exploring separate controls for messenger calls and whether Android permits capture of both voices. This release supports SIM calls only. There is no timeline for messenger support.
+
+[Version history](VERSIONS.md) · [Code map](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Report an issue](https://github.com/Lapanthera161/pura-call-recorder/issues). Build the tagged source with `single/Build.ps1`. The default branch retains the original 1.0.0 code.
