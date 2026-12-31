@@ -9,12 +9,16 @@ using System.Security.Cryptography;
 
 using System.Windows.Forms;
 using System.Drawing;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 
 // FIX: the Windows helper has its own version. Keep trusted historical digests alongside the new build.
 [assembly: System.Reflection.AssemblyVersion("2.1.1.0")]
 [assembly: System.Reflection.AssemblyFileVersion("2.1.1.0")]
 [assembly: System.Reflection.AssemblyProduct("Pura Start")]
 [assembly: System.Reflection.AssemblyInformationalVersion("2.1.1")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal sealed class Activation {
     public const string Release="950aa6c9621da8540454cc994e18ca446f4f1f8005169789b917b4accf2dfa75";
@@ -284,6 +288,75 @@ internal sealed class PhonePalette {
 }
 
 // FIX: UI language is local to this Windows account. Never change the system locale or ADB data.
+// FIX: a stable tag alone does not mean that a Windows build has been published.
+internal sealed class StartUpdates {
+    const string Repo="Lapanthera161/pura-call-recorder";
+    const string Key=@"Software\PuraStart\Updates";
+    internal bool Daily;
+    internal long Last;
+    internal string Tag;
+    internal static bool Due(bool enabled,long last,long now){
+        return enabled&&(last<=0||last>now||now-last>=TimeSpan.TicksPerDay);
+    }
+    static bool Valid(string tag){
+        return tag!=null&&tag.Length<=21&&Regex.IsMatch(tag,@"\Av(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}\z");
+    }
+    internal static string Link(string tag,string current){
+        if(!Valid(tag)||!Valid("v"+current)||new Version(tag.Substring(1))<=new Version(current))return null;
+        return "https://github.com/"+Repo+"/releases/tag/"+tag;
+    }
+    internal static string Parse(string json){
+        try{
+            var parser=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=524288,RecursionLimit=32};
+            var data=parser.DeserializeObject(json) as Dictionary<string,object>;
+            object tag,draft,pre,assets;
+            if(data==null||!data.TryGetValue("tag_name",out tag)||!Valid(tag as string)
+                ||!data.TryGetValue("draft",out draft)||!false.Equals(draft)
+                ||!data.TryGetValue("prerelease",out pre)||!false.Equals(pre)
+                ||!data.TryGetValue("assets",out assets)||!(assets is object[]))return null;
+            string zip="PuraStart-"+((string)tag).Substring(1)+"-Windows-x64.zip";
+            foreach(var item in (object[])assets){
+                var asset=item as Dictionary<string,object>;
+                object name,state;
+                if(asset!=null&&asset.TryGetValue("name",out name)&&zip.Equals(name)
+                    &&asset.TryGetValue("state",out state)&&"uploaded".Equals(state))return (string)tag;
+            }
+        }catch(ArgumentException){}catch(InvalidOperationException){}
+        return null;
+    }
+    internal static async System.Threading.Tasks.Task<string> Fetch(){
+        using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})){
+            client.Timeout=TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize=524288;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Pura-Start-Update-Check");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            using(var response=await client.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest").ConfigureAwait(false)){
+                if(response.StatusCode!=System.Net.HttpStatusCode.OK)return null;
+                return Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            }
+        }
+    }
+    internal void Load(){
+        try{
+            using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key)){
+                if(key==null)return;
+                Last=key.GetValue("Last") as long? ?? 0;
+                Tag=key.GetValue("Tag") as string;
+                Daily=1.Equals(key.GetValue("Daily"));
+            }
+        }catch(Exception){Daily=false;}
+    }
+    internal static bool Save(string name,object value){
+        try{
+            using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key)){
+                key.SetValue(name,value,value is long?Microsoft.Win32.RegistryValueKind.QWord:
+                    value is int?Microsoft.Win32.RegistryValueKind.DWord:Microsoft.Win32.RegistryValueKind.String);
+            }
+            return true;
+        }catch(Exception){return false;}
+    }
+}
+
 internal static class StartLanguage {
     const string Key=@"Software\PuraStart";
     internal static string Read(){
@@ -309,6 +382,18 @@ internal static class StartLanguage {
     }
     internal static string Translate(string value){
         switch(value){
+            case "Обновления": return "Updates";
+            case "Проверить сейчас": return "Check now";
+            case "Проверяю…": return "Checking…";
+            case "Есть обновление": return "Update available";
+            case "Версия актуальна": return "Up to date";
+            case "Проверка не удалась": return "Check failed";
+            case "При запуске раз в сутки": return "Once a day at startup";
+            case "Открыть на GitHub": return "Open on GitHub";
+            case "Только стабильные версии": return "Stable releases only";
+            case "GitHub видит твой IP-адрес.": return "GitHub sees your IP address.";
+            case "Не удалось сохранить настройку.": return "Could not save your preference.";
+            case "Не удалось открыть браузер.": return "Could not open your browser.";
             case "Скопировать отчёт": return "Copy report";
             case "Отчёт скопирован": return "Report copied";
             case "Повторить копирование": return "Retry copy";
@@ -481,6 +566,74 @@ internal sealed class MainWindow:Form {
             MessageBox.Show(this,T("Выбор языка действует до закрытия окна. Windows не разрешила сохранить настройку."),T("Язык"));
     }
     internal readonly ContextMenuStrip LanguageMenu=new ContextMenuStrip();
+    // FIX: checking GitHub must never restart USB activation or alter a pairing in progress.
+    readonly StartUpdates updates=new StartUpdates();
+    readonly PuraButton updateButton;
+    readonly ContextMenuStrip updateMenu=new ContextMenuStrip();
+    readonly ToolStripMenuItem checkNow=new ToolStripMenuItem();
+    internal readonly ToolStripMenuItem DailyCheck=new ToolStripMenuItem();
+    internal readonly ToolStripMenuItem UpdateOffer=new ToolStripMenuItem();
+    readonly ToolStripLabel stable=new ToolStripLabel(),privacy=new ToolStripLabel();
+    bool checking;
+    bool manualFailed,manualSuccess;
+    void BuildUpdates(){
+        if(!preview)updates.Load();
+        updateMenu.Font=Plain(14);
+        updateMenu.ShowImageMargin=false;updateMenu.ShowCheckMargin=true;
+        updateMenu.Items.AddRange(new ToolStripItem[]{UpdateOffer,checkNow,DailyCheck,new ToolStripSeparator(),stable,privacy});
+        updateButton.Click+=(s,e)=>updateMenu.Show(updateButton,new Point(updateButton.Width,updateButton.Height),ToolStripDropDownDirection.BelowLeft);
+        DailyCheck.Click+=(s,e)=>{
+            bool next=!updates.Daily;
+            if(preview||StartUpdates.Save("Daily",next?1:0))updates.Daily=next;
+            else MessageBox.Show(this,T("Не удалось сохранить настройку."),T("Обновления"));
+            RefreshUpdates();
+        };
+        checkNow.Click+=(s,e)=>CheckUpdates(true);
+        UpdateOffer.Click+=(s,e)=>{
+            string url=StartUpdates.Link(updates.Tag,Application.ProductVersion);
+            if(preview||url==null)return;
+            try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
+            catch(Exception){MessageBox.Show(this,T("Не удалось открыть браузер."),T("Обновления"));}
+        };
+    }
+    void RefreshUpdates(){
+        bool newer=StartUpdates.Link(updates.Tag,Application.ProductVersion)!=null;
+        // FIX: retain the last working link in the menu even after a failed manual check.
+        string label=checking?"Проверяю…":manualFailed?"Проверка не удалась":
+            newer?"Есть обновление":manualSuccess?"Версия актуальна":"Обновления";
+        updateButton.Text=T(label);
+        updateButton.AccessibleName=T("Обновления")+" · "+updateButton.Text;
+        checkNow.Text=T(checking?"Проверяю…":"Проверить сейчас");
+        checkNow.Enabled=!checking;
+        DailyCheck.Text=T("При запуске раз в сутки");DailyCheck.Checked=updates.Daily;
+        stable.Text=T("Только стабильные версии");
+        privacy.Text=T("GitHub видит твой IP-адрес.");
+        UpdateOffer.Text=newer?T("Открыть на GitHub")+" · "+updates.Tag:"";
+        UpdateOffer.Available=newer;
+    }
+    internal void UpdateResult(string tag,bool manual){
+        if(tag!=null){
+            updates.Tag=tag;
+            if(!preview)StartUpdates.Save("Tag",tag);
+        }
+        manualFailed=manual&&tag==null;
+        manualSuccess=manual&&tag!=null;
+        RefreshUpdates();
+    }
+    async void CheckUpdates(bool manual){
+        long now=DateTime.UtcNow.Ticks;
+        if(preview||checking||(!manual&&!StartUpdates.Due(updates.Daily,updates.Last,now)))return;
+        if(!StartUpdates.Save("Last",now)&&!manual)return;
+        checking=true;
+        updates.Last=now;
+        RefreshUpdates();
+        string tag=null;
+        try{tag=await System.Threading.Tasks.Task.Run(()=>StartUpdates.Fetch());}
+        catch(Exception){/* Offline or timeout. Keep the last successful release. */}
+        checking=false;
+        if(IsDisposed||Disposing)return;
+        UpdateResult(tag,manual);
+    }
     void BuildLanguageMenu(){
         LanguageMenu.Font=Plain(15);
         LanguageMenu.ShowImageMargin=false;LanguageMenu.ShowCheckMargin=true;
@@ -493,11 +646,12 @@ internal sealed class MainWindow:Form {
         language.Click+=(s,e)=>LanguageMenu.Show(language,new Point(language.Width,language.Height),ToolStripDropDownDirection.BelowLeft);
     }
     protected override void Dispose(bool disposing){
-        if(disposing)LanguageMenu.Dispose();
+        if(disposing){LanguageMenu.Dispose();updateMenu.Dispose();}
         base.Dispose(disposing);
     }
     // FIX: repaint in place. Never restart USB work or reissue the pairing ticket.
     void RenderText(){
+        RefreshUpdates();
         foreach(ToolStripMenuItem item in LanguageMenu.Items){
             string code=(string)item.Tag;
             item.Text=code=="system"?T("Как в системе"):code=="ru"?"Русский":"English";
@@ -548,6 +702,8 @@ internal sealed class MainWindow:Form {
         SetChoice(preview?"system":StartLanguage.Read());
         language=new PuraButton("","globe",p,k);
         BuildLanguageMenu();
+        updateButton=new PuraButton("","secondary",p,k){Name="StartUpdates"};
+        BuildUpdates();
         report=new PuraButton("Скопировать отчёт","secondary",p,k);
         report.Click+=(s,e)=>CopyReport();
         retry=new PuraButton("Повторить","primary",p,k);
@@ -555,13 +711,13 @@ internal sealed class MainWindow:Form {
         wifi=new PuraButton("Настроить Wi-Fi","wifi",p,k);
         reset=new PuraButton("Отозвать доступ","reset",p,k);
         complete=new PuraButton("Завершить","primary",p,k);
-        Controls.AddRange(new Control[]{app,version,language,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete,report});
+        Controls.AddRange(new Control[]{app,version,updateButton,language,title,status,caption,ticket,clock,steps,help,section,retry,proceed,wifi,reset,complete,report});
         retry.Click+=(s,e)=>{if(ready)Close();else Begin();};
         proceed.Click+=(s,e)=>Begin(true);
         wifi.Click+=(s,e)=>Configure(false);reset.Click+=(s,e)=>Configure(true);
         complete.Click+=(s,e)=>{finishRequested=true;complete.Enabled=false;ticket.Text="";clock.Text="";};
         FormClosing+=(s,e)=>{if(settingUp&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;finishRequested=true;ticket.Text="";}};
-        if(!preview)Shown+=(s,e)=>Begin();
+        if(!preview)Shown+=(s,e)=>{Begin();CheckUpdates(false);};
         ApplyColors();
         ShowMessage("Подключение по USB","Оставь телефон подключённым.",false,false);
     }
@@ -571,7 +727,7 @@ internal sealed class MainWindow:Form {
         BackColor=p.paper;
         foreach(Control item in Controls){item.BackColor=p.card;item.ForeColor=p.ink;
             PuraButton button=item as PuraButton;if(button!=null)button.palette=p;}
-        language.BackColor=report.BackColor=p.paper;
+        language.BackColor=report.BackColor=updateButton.BackColor=p.paper;
         foreach(Label n in new[]{app,version,section,help})n.BackColor=p.paper;
         foreach(Label n in new[]{version,section,help,status})n.ForeColor=p.sub;
         foreach(Label n in new[]{ticket,caption,clock}){n.BackColor=p.soft;n.ForeColor=p.accent;}
@@ -604,7 +760,8 @@ internal sealed class MainWindow:Form {
     void Arrange(){
         SuspendLayout();AutoScrollPosition=Point.Empty;AutoScrollMinSize=Size.Empty;
         int left=S(20),inner=S(40),row=S(422),w=S(462);
-        app.SetBounds(left,S(12),S(260),S(42));version.SetBounds(S(285),S(19),S(115),S(29));
+        app.SetBounds(left,S(12),S(145),S(42));version.SetBounds(S(167),S(19),S(49),S(29));
+        updateButton.SetBounds(S(229),S(14),S(176),S(38));
         language.SetBounds(S(415),S(12),S(67),S(42));
         wave=new Rectangle(inner,S(87),S(40),S(40));
         title.SetBounds(S(92),S(83),S(370),S(48));
@@ -700,7 +857,11 @@ internal sealed class MainWindow:Form {
     }
     // TEST: check measured controls and card containment without starting the USB tool.
     internal bool LayoutValid(bool pairing){
-        if(language.Left<version.Right||language.Bottom>card.Top||language.Right>ClientSize.Width)return false;
+        if(app.Right>version.Left||version.Right>updateButton.Left||updateButton.Right>language.Left||
+            language.Bottom>card.Top||language.Right>ClientSize.Width)return false;
+        foreach(Control item in new Control[]{app,version,updateButton}){
+            if(TextRenderer.MeasureText(item.Text,item.Font).Width>item.Width)return false;
+        }
         if(pairedPage!=pairing||card.Bottom>AutoScrollMinSize.Height||!card.Contains(status.Bounds)||!card.Contains(title.Bounds))return false;
         if(TextRenderer.MeasureText(title.Text,title.Font).Width>title.Width||status.Top<title.Bottom)return false;
         if(pairing){

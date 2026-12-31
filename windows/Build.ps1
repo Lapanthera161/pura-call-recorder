@@ -22,7 +22,7 @@ foreach($file in $map.Keys){
  Copy-Item -LiteralPath $f -Destination $tools
 }
 [IO.File]::WriteAllText("$d\PuraStart.cs",$source,[Text.UTF8Encoding]::new($true))
-$flags=@('/nologo','/utf8output','/codepage:65001','/optimize+','/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
+$flags=@('/nologo','/utf8output','/codepage:65001','/optimize+','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Net.Http.dll','/r:System.Web.Extensions.dll')
 & $compiler @flags /target:exe /main:StartTest "/out:$d\StartTest.exe" "$d\PuraStart.cs" "$PSScriptRoot\StartTest.cs"
 if($LASTEXITCODE){throw 'Windows compile'}
 
@@ -39,6 +39,10 @@ Pura Start 2.1.1 · 2111 · Windows x64, .NET Framework 4.8
 Русский
 По умолчанию действует язык системы. На компьютере нажми глобус вверху справа.
 На телефоне открой Pura → четыре точки → Настройки → Язык. Выбор независимый.
+Вверху окна Pura Start нажми «Обновления» → «Проверить сейчас». По желанию включи
+проверку при запуске раз в сутки. GitHub видит сетевой адрес. Файлы и отчёты не передаются.
+Для установки открой предлагаемый выпуск на GitHub, скачай ZIP и соответствующий APK.
+Заверши сопряжение и закрой Pura Start перед заменой EXE. Автоматической установки нет.
 
 1. Распакуй этот архив в отдельную папку. Если у тебя уже есть Platform Tools 37.0.1,
    можно заменить только PuraStart.exe рядом с папкой platform-tools.
@@ -76,6 +80,10 @@ Pura Start 2.1.1 · 2111 · Windows x64, .NET Framework 4.8
 English
 Both apps follow the system by default. Change the PC language using the globe at the
 top right. On the phone, use Pura → four dots → Settings → Language. Choices are independent.
+Select Updates → Check now at the top of Pura Start. Daily checks at startup are optional.
+GitHub sees your IP address. No files or reports are sent. Open the suggested GitHub release
+to get the Windows ZIP and matching APK. Finish pairing and close Pura Start before replacing
+the EXE. Updates are never installed automatically.
 
 1. Extract this ZIP to a folder. If you have Platform Tools 37.0.1, replace PuraStart.exe
    next to your platform-tools folder.

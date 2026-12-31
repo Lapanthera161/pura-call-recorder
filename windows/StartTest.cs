@@ -73,6 +73,25 @@ class StartTest {
         Check(activation.Run(true)==late && starts==1);
         Console.WriteLine("PASS: RNDIS exact tokens, Huawei hint, normal MTP, retry, late mode change and live worker");
     }
+    // TEST: only a complete, stable Windows release from our repository can be offered.
+    static void CheckUpdates(){
+        const string example=@"{""tag_name"":""v2.10.0"",""draft"":false,""prerelease"":false,
+             ""html_url"":""https://example.invalid/"",""assets"":[{""name"":""PuraStart-2.10.0-Windows-x64.zip"",""state"":""uploaded""}]}";
+        Check(StartUpdates.Parse(example)=="v2.10.0");
+        Check(StartUpdates.Link("v2.10.0","2.1.1")=="https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.10.0");
+        foreach(string value in new[]{"v2.1.0","v2.1.1","v02.2.0","v2.4.0-rc","v3.0","v2.3.0\n","v4.0.0?","https://example.org","v9999999.1.0",null})
+            Check(StartUpdates.Link(value,"2.1.1")==null);
+        foreach(string bad in new[]{example.Replace("false","true"),example.Replace("draft","other"),
+            example.Replace("prerelease","missing"),example.Replace("false","\"false\""),
+            example.Replace("uploaded","new"),example.Replace("2.10.0-Windows","2.9.9-Windows"),
+            example.Replace("v2.10.0","v2.10.0-rc"),example.Replace("x64","arm64"),"{}","not json"})
+            Check(StartUpdates.Parse(bad)==null);
+        long day=TimeSpan.TicksPerDay;
+        Check(!StartUpdates.Due(false,0,day)&&StartUpdates.Due(true,0,day));
+        Check(!StartUpdates.Due(true,day,day*2-1)&&StartUpdates.Due(true,day,day*2));
+        Check(StartUpdates.Due(true,day*2,day));
+        Console.WriteLine("PASS: optional PC updates, interval, stable tags, ZIP and fixed links");
+    }
     // TEST: exercise the real form offscreen. Synthetic numbers only. Never invoke ADB.
     static void CheckUi(){
         Check(MainWindow.Remaining(0)==90 && MainWindow.Remaining(999)==90 &&
@@ -85,12 +104,30 @@ class StartTest {
             using(var win=new MainWindow(dark,dpi)){
                 // TEST: language changes only the presentation, including during pairing.
                 win.ShowReady();
+                // TEST: a PC without a phone must have its own stable update control.
+                Check(win.Controls.ContainsKey("StartUpdates"));
+                // TEST: daily requests require an explicit choice and can be turned off.
+                Check(!win.DailyCheck.Checked);
+                win.DailyCheck.PerformClick();
+                Check(win.DailyCheck.Checked);
+                win.DailyCheck.PerformClick();
+                Check(!win.DailyCheck.Checked);
+                win.UpdateResult("v2.10.0",true);
+                Check(win.UpdateOffer.Visible==false && win.UpdateOffer.Available);
+                Check(win.UpdateOffer.Text.Contains("2.10.0"));
                 // TEST: use the same menu commands as a click on the globe.
                 var menu=win.LanguageMenu;
                 Check(menu.Items.Count==3 && menu.Items[1].Text=="Русский" && menu.Items[2].Text=="English");
                 menu.Items[2].PerformClick();
                 Check(((System.Windows.Forms.ToolStripMenuItem)menu.Items[2]).Checked && menu.Items[0].Text=="System default");
                 Check(win.LayoutValid(false) && win.TitleText=="Ready to record");
+                Check(win.Controls["StartUpdates"].Text=="Update available");
+                win.UpdateResult(null,true);
+                Check(win.UpdateOffer.Available && win.UpdateOffer.Text.Contains("2.10.0"));
+                // TEST: a cached link must not conceal a failed manual check.
+                Check(win.Controls["StartUpdates"].Text=="Check failed");
+                win.UpdateResult("v2.1.0",true);
+                Check(!win.UpdateOffer.Available && win.Controls["StartUpdates"].Text=="Up to date");
                 win.ShowPair("1234567890",41);
                 foreach(string lang in new[]{"ru","en","system","ru"}){
                     menu.Items[lang=="system"?0:lang=="ru"?1:2].PerformClick();
@@ -121,6 +158,7 @@ class StartTest {
     }
     [STAThread]
     public static void Main(){
+        CheckUpdates();
         // TEST: neither an exception nor a PIN may become part of a support report.
         Check(Support.Stage("Нет связи","private 1234567890",false)=="Нет связи");
         Check(Support.Stage("private","1234567890",true)=="?");
