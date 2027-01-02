@@ -48,8 +48,20 @@ public final class UiText {
             case "Без микрофона можно выбрать записи звонков.": return "You can choose call recordings without microphone access.";
             case "Без образца Pura подпишет реплики номерами голосов. Можно указать свой голос вручную.": return "Without a sample, Pura numbers the voices. You can identify yours manually.";
             case "Вместе": return "Together";
-            case "Выбери запись до 3 минут.": return "Choose a recording up to 3 minutes long.";
-            case "Выбери от 1 до 3 записей до 3 минут каждая. В каждой отметь свой голос. Лучше взять звонки с разными людьми.": return "Select 1–3 calls up to 3 minutes each. Pick your voice in each call. Different callers work best.";
+            case "Выбери от 1 до 3 записей. Для образца Pura проверит начало каждой записи. Отметь свой голос в звонках с разными людьми.": return "Select 1–3 calls. Pura will check the start of each one for a sample. Identify your voice in calls with different people.";
+            case "Не удалось удалить сохранённый текст.": return "Could not delete the saved transcript.";
+            case "Удалить расшифровку": return "Delete transcript";
+            case "Удалить текст, конспект и правки?": return "Delete transcript, notes and edits?";
+            case "Аудиозапись и голосовой профиль останутся.": return "The audio recording and voice profile will be kept.";
+            case "Не удалось открыть сохранённый текст. Проверь доступ к записи.": return "Could not open the saved transcript. Check access to the recording.";
+            case "Расшифровка и конспект сохранены на телефоне.": return "Transcript and notes saved on this phone.";
+            case "Открыть расшифровку": return "Open transcript";
+            case "Русская речь. Обработка на телефоне. Готовый текст, конспект и правки сохранятся здесь в зашифрованном виде.": return "Russian speech. Processed on this phone. Completed transcripts, notes and edits are saved here in encrypted form.";
+            case "До окончания обработки оставь этот экран открытым. Длинные записи займут больше времени.": return "Keep this screen open until processing is complete. Longer recordings take more time.";
+            case "Сохраняю текст и конспект…": return "Saving transcript and notes…";
+            case "Не удалось сохранить. Проверь свободное место и нажми здесь для повтора.": return "Could not save. Check free space and tap here to retry.";
+            case "Предыдущие реплики": return "Previous turns";
+            case "Следующие реплики": return "Next turns";
             case "Выбери от одной до трёх записей.": return "Choose one to three recordings.";
             case "Выбрано вручную": return "Selected manually";
             case "Выбрать записи звонков": return "Choose call recordings";
@@ -93,7 +105,6 @@ public final class UiText {
             case "Распознаю речь…": return "Transcribing…";
             case "Расшифровка": return "Transcript";
             case "Речь": return "Speech";
-            case "Русская речь · до 3 минут. Обработка на телефоне. Текст и правки доступны до закрытия экрана.": return "Russian speech · up to 3 minutes. Processed on this phone. Text and edits last until you close this screen.";
             case "Сегодня у меня хороший день. Я говорю спокойно и своим обычным голосом. После обеда я позвоню друзьям и расскажу о планах на выходные.": return "Today is a good day. I am speaking calmly in my usual voice. After lunch I will call my friends and tell them about my plans for the weekend.";
             case "Слишком мало речи. Попробуй ещё раз.": return "Too little speech. Try again.";
             case "Собеседник": return "Other speaker";
@@ -110,7 +121,7 @@ public final class UiText {
             case "После потери связи": return "After connection loss";
             case "Отладка по Wi-Fi, ожидает отключения, задача, снимок сбоя, запуск EMUI, ключ": return "Wireless debugging, cleanup pending, scheduled job, loss snapshot, EMUI app launch, key";
             case "Для переходов в специальных возможностях включи «Pura · Переходы из вызовов» и вернись назад. Служба проверяет окно «Диктофона» и нажимает «Назад». Текст не читает. Для записи она не нужна.": return "For shortcuts, enable Pura · Call shortcuts under Accessibility and go back. The service checks the Recorder window and presses Back. It does not read text. Recording works without it.";
-            case "1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.2.0 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».": return "1. Connect to your home Wi-Fi and allow the recording service on the Pura home screen.\n\n2. Connect USB in Charge only mode. Cancel PC Manager. Select Set up Wi-Fi in a Windows version of Pura Start that supports 2.2.0.\n\n3. Confirm your network on the PC and tap Pair on the Pura home screen. If there is no prompt, use Enter code in Pura Wi-Fi settings and enter the ten digits from the PC. Select Finish on the computer. Never share the code. Enable manual App launch management in EMUI.\n\n4. To test, unplug USB, restart the phone and unlock it on the same network. Wait for Ready to record.";
+            case "1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.2.1 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».": return "1. Connect to your home Wi-Fi and allow the recording service on the Pura home screen.\n\n2. Connect USB in Charge only mode. Cancel PC Manager. Select Set up Wi-Fi in a Windows version of Pura Start that supports 2.2.1.\n\n3. Confirm your network on the PC and tap Pair on the Pura home screen. If there is no prompt, use Enter code in Pura Wi-Fi settings and enter the ten digits from the PC. Select Finish on the computer. Never share the code. Enable manual App launch management in EMUI.\n\n4. To test, unplug USB, restart the phone and unlock it on the same network. Wait for Ready to record.";
             case "Выбери функции и нажми «Начать настройку». Android попросит подтвердить доступ. Любой шаг можно пропустить.": return "Choose your features and tap Start setup. Android will ask you to confirm access. You can skip any step.";
             case "Включи «Pura · Переходы из вызовов» и вернись назад. Если открылся общий список, найди Pura в «Установленных службах» или «Загруженных приложениях».": return "Turn on Pura · Call shortcuts and go back. If you see the full list, look for Pura under Installed services or Downloaded apps.";
             case "Включить автозапуск по Wi-Fi?": return "Enable Wi-Fi auto-start?";
@@ -487,7 +498,7 @@ public final class UiText {
             case "Pura Start запрашивает право менять системные настройки. При восстановлении Pura временно включает отладку по Wi-Fi, если она выключена. Пока она включена, к телефону могут подключиться ранее авторизованные устройства.\n\nВыключение автозапуска прекращает попытки. Отозвать разрешение можно в Pura Start. Доверие к сети и ключу Android хранит отдельно.": return "Pura Start requests permission to change system settings. During recovery, Pura temporarily enables wireless debugging if it’s off. Previously authorized devices can connect to your phone while it’s on.\n\nTurning off auto-start stops recovery attempts. Revoke this permission in Pura Start. Android stores trust for the network and key separately.";
             case "Понятно": return "Got it";
             case "Один раз с компьютером": return "One-time PC setup";
-            case "1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.2.0 выбери «Настроить Wi-Fi».\n\n3. Проверь точку доступа. Вернись на этот экран и нажми «Ввести код». Введи десять цифр с компьютера и заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».": return "1. Join your home Wi-Fi and allow the service to connect on the Pura home screen.\n\n2. Connect via USB in Charge only mode. Cancel the PC Manager connection. In a version of Pura Start that supports 2.2.0, select Set up Wi-Fi.\n\n3. Verify your access point. Return here and tap Enter code. Enter the ten digits from your PC, then finish setup on the PC. Never share the code. Enable manual launch management in EMUI.\n\n4. To test, unplug the cable, restart and unlock your phone on the same network. Wait for Ready to record.";
+            case "1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.2.1 выбери «Настроить Wi-Fi».\n\n3. Проверь точку доступа. Вернись на этот экран и нажми «Ввести код». Введи десять цифр с компьютера и заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи».": return "1. Join your home Wi-Fi and allow the service to connect on the Pura home screen.\n\n2. Connect via USB in Charge only mode. Cancel the PC Manager connection. In a version of Pura Start that supports 2.2.1, select Set up Wi-Fi.\n\n3. Verify your access point. Return here and tap Enter code. Enter the ten digits from your PC, then finish setup on the PC. Never share the code. Enable manual launch management in EMUI.\n\n4. To test, unplug the cable, restart and unlock your phone on the same network. Wait for Ready to record.";
             case "Сначала разреши подключение на главной": return "Allow connection on the home screen first";
             case "Разрешить восстановление?": return "Allow recovery?";
             case "Pura получит доступ к локальному ADB с правами shell и сможет временно включать беспроводную отладку. Android проверяет доверие к точке Wi-Fi. Другие доверенные устройства тоже смогут подключиться в это время.\n\nДоступ к системным настройкам и доверие Android сохраняются отдельно. Включай только на своём телефоне и в домашней сети.": return "Pura will gain local ADB shell access and be able to temporarily enable wireless debugging. Android checks whether the Wi-Fi access point is trusted. Other trusted devices can also connect during this time.\n\nSystem settings access and Android trust are stored separately. Only enable this on your own phone and home network.";
@@ -499,7 +510,7 @@ public final class UiText {
             case "Проверяем подключение…": return "Checking connection…";
             case "Оставь Wi-Fi включённым.": return "Keep Wi-Fi on.";
             case "Если служба не восстановилась, используй обычный запуск по USB.": return "If the service doesn’t reconnect, start it via USB.";
-            case "Для первой настройки нужны Pura Start с поддержкой 2.2.0 для Windows и USB-кабель.": return "Initial setup requires Pura Start for Windows with support for 2.2.0 and a USB cable.";
+            case "Для первой настройки нужны Pura Start с поддержкой 2.2.1 для Windows и USB-кабель.": return "Initial setup requires Pura Start for Windows with support for 2.2.1 and a USB cable.";
             case "Ввести код": return "Enter code";
             case "Как настроить с компьютером": return "How to set up with a PC";
             case "Без номера": return "No number";
@@ -601,7 +612,7 @@ public final class UiText {
             case "Файлы не совпали или нет доступа. Ничего не удалено.": return "Files didn’t match or access was denied. Nothing deleted.";
             case "Удалить оригиналы?": return "Delete original files?";
             case "Файлов — ": return "Files · ";
-            case ". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя.": return ". They’ll be removed from your phone and will no longer open from the call log. This can’t be undone.";
+            case ". Записи, их расшифровки и конспекты удалятся с телефона. Отменить удаление нельзя.": return ". Recordings, transcripts and notes will be deleted from your phone. This cannot be undone.";
             case "Сейчас удаление недоступно": return "Deletion unavailable right now";
             case "Удалено ": return "Deleted ";
             case " из ": return " of ";

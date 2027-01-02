@@ -15,8 +15,7 @@ import static local.pura.SpeechRules.*;
 // FIX: only the selected audio is opened, read-only. No model downloads or transcript logs.
 final class SpeechEngine {
     static final ExecutorService queue=Executors.newSingleThreadExecutor();
-    static final int RATE=16000, LIMIT=180;
-    static final class TooLong extends IOException {}
+    static final int RATE=SpeechWindows.RATE;
     static final class Silent extends IOException {}
     static final class Result {
         final List<Line> lines=new ArrayList<>();
@@ -61,7 +60,33 @@ final class SpeechEngine {
             return decode(file.getFileDescriptor());
         }
     }
+    // FIX: voice setup only needs a short preview, even if the recording spans hours.
+    private static final class Preview extends Exception {
+        final float[] samples;
+        Preview(float[] samples){this.samples=samples;}
+    }
     static float[] decode(FileDescriptor fd) throws Exception {
+        try{decode(fd,(pcm,first)->{throw new Preview(pcm);});}
+        catch(Preview done){return done.samples;}
+        throw new Silent();
+    }
+    Result transcribe(FileDescriptor fd,Consumer<String> update)throws Exception {
+        SpeechWindows.Join joined=new SpeechWindows.Join();
+        Result result=new Result();
+        long samples=decode(fd,(pcm,first)->{
+            active();
+            String range=SpeechPage.clock(first/(float)RATE)+" – "+SpeechPage.clock((first+pcm.length)/(float)RATE);
+            Result part=run(pcm,true,stage->update.accept(range+"  ·  "+stage));
+            active();
+            joined.append(first,part.speakers,part.lines);
+        });
+        if(joined.lines.isEmpty())throw new Silent();
+        result.seconds=samples/(float)RATE;
+        result.lines.addAll(joined.lines);result.speakers=joined.speakers;
+        return result;
+    }
+    // FIX: stream PCM into bounded windows. Inference time is not a decoder stall.
+    static long decode(FileDescriptor fd,SpeechWindows.Sink sink) throws Exception {
         MediaExtractor e=new MediaExtractor();
         try{
             e.setDataSource(fd);
@@ -75,7 +100,6 @@ final class SpeechEngine {
             e.selectTrack(track);
             MediaFormat f=e.getTrackFormat(track);
             long duration=f.getLong(MediaFormat.KEY_DURATION,-1L);
-            if(duration>(long)LIMIT*1000000)throw new TooLong();
             int hz=f.getInteger(MediaFormat.KEY_SAMPLE_RATE), ch=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             if(hz<8000 || hz>48000 || ch<1 || ch>2)throw new IOException();
             MediaCodec codec=MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME));
@@ -85,8 +109,7 @@ final class SpeechEngine {
                 MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
                 long end=SystemClock.elapsedRealtime()+60000;
                 boolean eos=false;
-                float[] pcm=new float[RATE*LIMIT];
-                int frames=0,written=0;
+                SpeechWindows windows=new SpeechWindows(hz,sink);
                 while(true){
                     active();
                     if(SystemClock.elapsedRealtime()>end)throw new IOException();
@@ -107,6 +130,7 @@ final class SpeechEngine {
                     }
                     int idx=codec.dequeueOutputBuffer(info,5000);
                     if(idx>=0){
+                        short[] block=null;
                         if(info.size>0){
                             MediaFormat out=codec.getOutputFormat(idx);
                             if(out.getInteger(MediaFormat.KEY_PCM_ENCODING,2)!=AudioFormat.ENCODING_PCM_16BIT ||
@@ -114,22 +138,27 @@ final class SpeechEngine {
                                out.getInteger(MediaFormat.KEY_SAMPLE_RATE)!=hz || info.size%(2*ch)!=0)throw new IOException();
                             ByteBuffer ob=codec.getOutputBuffer(idx).order(ByteOrder.LITTLE_ENDIAN);
                             ob.position(info.offset);ob.limit(info.offset+info.size);
-                            while(ob.hasRemaining()){
+                            block=new short[info.size/(ch*2)];
+                            for(int i=0;i<block.length;i++){
                                 int sample=ob.getShort();
                                 if(ch==2)sample=(sample+ob.getShort())/2;
-                                frames++;
-                                if(frames>hz*LIMIT+2048)throw new TooLong();
-                                while(written<pcm.length && (long)written*hz<(long)frames*RATE)
-                                    pcm[written++]=sample/32768f;
+                                block[i]=(short)sample;
                             }
                         }
                         codec.releaseOutputBuffer(idx,false);
+                        if(block!=null){
+                            windows.position(info.presentationTimeUs,duration);
+                            for(short sample:block)windows.accept(sample);
+                            end=SystemClock.elapsedRealtime()+60000;
+                        }
                         if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)break;
                     }
                 }
+                long written=windows.samples();
                 if(written<RATE)throw new Silent();
                 if(duration>0 && written/(double)RATE+1<duration/1e6)throw new IOException();
-                return Arrays.copyOf(pcm,written);
+                windows.finish();
+                return written;
             }finally{codec.release();}
         }finally{e.release();}
     }
@@ -214,7 +243,7 @@ final class SpeechEngine {
                     update.accept(UiText.t("Распознаю речь…")+" "+(100L*start/pcm.length)+"%");
                 }
             }finally{rec.release();}
-            if(result.lines.isEmpty())throw new Silent();
+            // A silent window may be followed by speech. Only reject an entirely empty call.
         }
         return result;
     }

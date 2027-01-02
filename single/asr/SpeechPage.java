@@ -69,8 +69,7 @@ abstract class SpeechPage extends Activity {
     abstract void home();
     void failed(Exception e){
         home();
-        notice(e instanceof SpeechEngine.TooLong?t("Выбери запись до 3 минут."):
-            e instanceof SpeechEngine.Silent?t("Не удалось разобрать речь. Попробуй другую запись."):
+        notice(e instanceof SpeechEngine.Silent?t("Не удалось разобрать речь. Попробуй другую запись."):
             t("Не удалось обработать запись. Проверь доступ к файлу и свободное место."));
     }
     <T> void process(String name,Work<T> task,Consumer<T> onDone){

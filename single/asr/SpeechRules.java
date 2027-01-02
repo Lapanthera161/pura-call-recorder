@@ -41,17 +41,19 @@ final class SpeechRules {
         while(m.find()){
             float time=offset+stamps[m.start()];
             int id=at(turns,offset+stamps[(m.start()+m.end()-1)/2]);
-            Line prev=lines.isEmpty()?null:lines.get(lines.size()-1);
-            // FIX: measure silence after the last token, not from the start of a long word.
-            // Keep the first seek position even across several recognition windows.
-            if(prev!=null && prev.id==id && (id>=0 || time-prev.last<1.35f)){
-                prev.text+=(time-prev.last>=1.2f?"… ":" ")+m.group();
-            }else{
-                prev=new Line(time,id,m.group());
-                lines.add(prev);
-            }
-            prev.last=offset+stamps[m.end()-1];
+            add(lines,time,offset+stamps[m.end()-1],id,m.group());
         }
+    }
+    // FIX: merge both recognition and diarization boundaries using the last spoken token.
+    static void add(List<Line> lines,float time,float last,int id,String text){
+        Line prev=lines.isEmpty()?null:lines.get(lines.size()-1);
+        if(prev!=null && prev.id==id && (id>=0 || time-prev.last<1.35f)){
+            prev.text+=(time-prev.last>=1.2f?"… ":" ")+text;
+        }else{
+            prev=new Line(time,id,text);
+            lines.add(prev);
+        }
+        prev.last=last;
     }
     // Return only uncontested audio for profile creation, longest excerpt first.
     static List<Turn> reference(List<Turn> turns,int id){
@@ -79,7 +81,7 @@ final class SpeechRules {
         for(int i=0;i<b.length;i++)b[i]/=Math.sqrt(sum);
         return b;
     }
-    private static float score(float[] a,float[] b){
+    static float score(float[] a,float[] b){
         a=unit(a);b=unit(b);
         if(a==null || b==null || a.length!=b.length)return -2;
         float n=0;

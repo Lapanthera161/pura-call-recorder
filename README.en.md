@@ -1,4 +1,10 @@
-# Pura Call Recorder 2.2.0 · build 2202
+# Pura Call Recorder 2.2.1 · test build 2210
+
+This branch removes the three-minute transcription limit. Open a recording and tap **Transcript → Start transcription**. Keep the screen open until saving finishes. Reopening the same recording brings back the encrypted transcript, notes and speaker corrections. **Delete transcript** keeps the audio and voice profile. Removing a recording in Pura also removes its transcript. Clearing app data or uninstalling Pura removes all saved results.
+
+## Stable release 2.2.0 · build 2202
+
+The downloads and limitations below apply to the published version 2.2.0.
 
 [Русский](README.md) · [Install](#installation) · [Wi-Fi auto-start](#wi-fi-auto-start) · [Troubleshooting](#troubleshooting) · [Source code](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0)
 

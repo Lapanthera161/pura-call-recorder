@@ -1,4 +1,12 @@
-# Pura 2.2.0 · стабильная сборка 2202
+# Pura 2.2.1 · тестовая сборка 2210
+
+## Карта изменений сборки 2210
+
+- [Индекс версий](../VERSIONS.md) · [Проверки и ограничения](../TEST.md#сборка-2210). База — [стабильная 2.2.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0).
+- [Декодирование](asr/SpeechEngine.java) → [непрерывный поток, границы в паузах и сверка голосов](asr/SpeechWindows.java) → [объединение реплик](asr/SpeechRules.java). В [настройке голоса](asr/VoiceSetup.java) из длинного звонка берётся начало.
+- [Проигрыватель](../src/Player.java) передаёт контрольную сумму из [каталога](../src/CatalogStore.java). [Экран расшифровки](asr/TranscriptActivity.java) открывает результат по содержимому записи. При удалении аудио в Pura очищается и его текст.
+- [Локальное хранилище](asr/TranscriptStore.java) · [формат и шифрование](asr/TranscriptData.java) · [ключи](asr/SpeechStore.java) · [цитаты и договорённости](asr/CallNotes.java) · [относительные даты](asr/CallDates.java). Запись и чтение идут в очереди вне главного потока.
+- [Проверка 2210](tests/TranscriptTest.java) входит в [сборку Android](Build.ps1). [Сборка Windows](../windows/Build.ps1) связывает помощник с SHA-256 подписанного APK. Для новой настройки Wi-Fi нужны обе программы 2.2.1.
 
 ## Карта изменений сборки 2202
 

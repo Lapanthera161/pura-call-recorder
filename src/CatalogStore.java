@@ -105,6 +105,17 @@ public final class CatalogStore {
         prefs(app).edit().clear().apply();
         app.getSharedPreferences("titles",Context.MODE_PRIVATE).edit().clear().apply();
     }
+    // FIX: the player is shared with the legacy app. Only the single APK writes transcripts.
+    static android.util.AtomicFile transcript(Context app,String hash){
+        if(hash==null || !hash.matches("[0-9]+:[A-Za-z0-9+/]{43}="))throw new IllegalArgumentException();
+        String key=hash.replace('/','_').replace('+','-').replace(':','-');
+        return new android.util.AtomicFile(new File(new File(app.getNoBackupFilesDir(),"transcripts"),key+".bin"));
+    }
+    static synchronized boolean forgetTranscript(Context app,String hash){
+        android.util.AtomicFile file=transcript(app,hash);
+        file.delete();
+        return !file.getBaseFile().exists();
+    }
     static synchronized void forget(Context app,String original){
         prefs(app).edit().remove(original).remove("line/"+original).remove("group/"+original).apply();
     }

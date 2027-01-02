@@ -11,83 +11,172 @@ import java.util.*;
 import static local.pura.SpeechRules.*;
 import static local.pura.UiText.t;
 
-// FIX: transcript and edits live only as long as this screen.
+// FIX: only completed results are stored. No contact name or voice vector enters a snapshot.
 public final class TranscriptActivity extends SpeechPage {
-    private SpeechEngine.Result result;
-    private int me=UNKNOWN;
-    private boolean group,manual,profileError,summary;
+    private TranscriptData result;
+    private TranscriptStore saved;
+    private float[][] live;
+    private boolean group,profileError,summary,loadFailed,saveFailed,saving;
+    private int page,revision;
+    private static final int PAGE=50;
     private String contact="";
-    private float[] lastProfile;
     private final List<TextView> labels=new ArrayList<>();
-    private TextView assignment;
+    private TextView assignment,status;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);screen(t("Расшифровка"));
-        if(getIntent().getData()==null){finish();return;}
+        String hash=getIntent().getStringExtra("audioHash");
+        if(getIntent().getData()==null || hash==null){finish();return;}
+        saved=new TranscriptStore(this,getIntent().getData(),hash);
         group=getIntent().getBooleanExtra("group",false);
         String name=getIntent().getStringExtra("contact");
         if(name!=null && !group)contact=name;
-        home();
+        restore();
+    }
+    private void restore(){
+        loadFailed=false;
+        process(t("Расшифровка"),stage->saved.read(),r->{
+            if(r==null){home();return;}
+            result=r;identify();render();
+        });
     }
     private void voice(){stop();startActivity(new Intent(this,VoiceSetup.class));}
     @Override void home(){
-        reset();stop();result=null;manual=false;me=UNKNOWN;labels.clear();
+        reset();stop();result=null;live=null;summary=false;page=0;revision++;
+        saveFailed=false;saving=false;labels.clear();
         LinearLayout c=s.card(list);
         title(c,getIntent().getStringExtra("date"));
-        info(c,t("Русская речь · до 3 минут. Обработка на телефоне. Текст и правки доступны до закрытия экрана."));
+        if(saved.exists()){
+            info(c,loadFailed?t("Не удалось открыть сохранённый текст. Проверь доступ к записи."):t("Расшифровка и конспект сохранены на телефоне."));
+            button(c,t("Открыть расшифровку"),this::restore);
+            removeAction(c);
+            return;
+        }
+        info(c,t("Русская речь. Обработка на телефоне. Готовый текст, конспект и правки сохранятся здесь в зашифрованном виде."));
+        info(c,t("До окончания обработки оставь этот экран открытым. Длинные записи займут больше времени."));
         button(c,t("Начать расшифровку"),this::begin);
         s.action(c,t("Мой голос"),"calls",v->voice());
         info(c,t("Без образца Pura подпишет реплики номерами голосов. Можно указать свой голос вручную."));
     }
+    @Override void failed(Exception e){
+        loadFailed=true;super.failed(e);
+    }
+    private static final class Completed {
+        TranscriptData data;
+        float[][] speakers;
+        boolean failed;
+    }
     private void begin(){
         process(t("Расшифровка"),stage->{
-            SpeechEngine engine=SpeechEngine.load(this);
-            float[] x=SpeechEngine.read(this,getIntent().getData());
-            return engine.run(x,true,stage);
-        },r->{result=r;identify();render();});
+            saved.verify();
+            SpeechEngine.Result r=saved.run(SpeechEngine.load(this),stage);
+            SpeechEngine.active();
+            stage.accept(t("Сохраняю текст и конспект…"));
+            Completed done=new Completed();
+            done.speakers=r.speakers;
+            TranscriptData data=done.data=new TranscriptData(r.lines,r.speakers.length,r.seconds);
+            long time=getIntent().getLongExtra("callTime",-1);
+            if(time>0)data.day=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();
+            data.prepare();
+            try{auto(data,r.speakers);}catch(Exception unavailable){data.me=UNKNOWN;}
+            SpeechEngine.active();
+            try{saved.write(data);}
+            catch(InterruptedException stopped){throw stopped;}
+            catch(Exception failure){done.failed=true;}
+            return done;
+        },done->{
+            result=done.data;live=done.speakers;saveFailed=done.failed;
+            identify();render();
+        });
+    }
+    private void auto(TranscriptData data,float[][] voices)throws Exception{
+        if(group || data.manual)return;
+        String tag=store.tag();
+        if(!tag.equals(data.profileTag)){
+            data.me=voices==null?UNKNOWN:owner(store.read(),voices);
+            data.profileTag=tag;
+        }
     }
     private void identify(){
-        float[] next=null;profileError=false;
-        try{next=store.read();}catch(Exception e){profileError=true;}
-        if(!manual || !Arrays.equals(lastProfile,next)){
-            manual=false;me=group?UNKNOWN:owner(next,result.speakers);
-        }
-        lastProfile=next;
+        profileError=false;
+        try{auto(result,live);}
+        catch(Exception e){profileError=true;result.me=UNKNOWN;}
     }
     @Override protected void onResume(){
         super.onResume();
-        if(result!=null){identify();if(!summary)refresh();}
+        if(result!=null){
+            int before=result.me;String prior=result.profileTag;identify();
+            if(live!=null && !prior.equals(result.profileTag) && !profileError)persist();
+            if(summary){if(before!=result.me)render();}
+            else refresh();
+        }
+    }
+    private void removeAction(LinearLayout card){
+        s.action(card,t("Удалить расшифровку"),null,v->new AlertDialog.Builder(this)
+            .setTitle(t("Удалить текст, конспект и правки?"))
+            .setMessage(t("Аудиозапись и голосовой профиль останутся."))
+            .setNegativeButton(t("Отмена"),null)
+            .setPositiveButton(t("Удалить"),(d,i)->{
+                revision++;
+                process(t("Удалить расшифровку"),stage->saved.delete(),ok->{
+                    if(!ok)notice(t("Не удалось удалить сохранённый текст."));
+                    home();
+                });
+            }).show());
+    }
+    private void savedStatus(){
+        status.setText(saving?t("Сохраняю текст и конспект…"):saveFailed?t("Не удалось сохранить. Проверь свободное место и нажми здесь для повтора."):
+            t("Расшифровка и конспект сохранены на телефоне."));
+        status.setOnClickListener(v->{if(!saving && saveFailed)persist();});
+    }
+    // FIX: edits survive a quick Back. The next open or delete is serialized behind the save.
+    private void persist(){
+        int ticket=++revision;saving=true;
+        TranscriptData copy=result.snapshot();
+        status.setText(t("Сохраняю текст и конспект…"));
+        SpeechEngine.queue.execute(()->{
+            copy.prepare();
+            boolean failed;
+            try{saved.write(copy);failed=false;}catch(Exception e){failed=true;}
+            boolean error=failed;
+            handler.post(()->{
+                if(ticket!=revision || isDestroyed() || result==null)return;
+                saveFailed=error;
+                saving=false;result.notes=copy.notes.link(copy.lines,result.lines);
+                if(summary)render();else{savedStatus();refresh();}
+            });
+        });
     }
     private String generic(int id){
         return id==BOTH?t("Вместе"):id<0?t("Речь"):t("Голос")+" "+(id+1);
     }
     private String label(int id){
-        if(group || me<0 || id<0)return generic(id);
-        if(id==me)return t("Я");
+        if(group || result.me<0 || id<0)return generic(id);
+        if(id==result.me)return t("Я");
         return contact.isEmpty()?t("Собеседник"):contact;
     }
     private void refresh(){
         assignment.setText(profileError?t("Не удалось прочитать профиль. Создай образец заново."):
-            me<0?t("Голоса без имён"):(manual?t("Выбрано вручную"):t("Совпадение с образцом"))+" · "+generic(me)+" — "+t("Я"));
+            result.me<0?t("Голоса без имён"):(result.manual?t("Выбрано вручную"):t("Совпадение с образцом"))+" · "+generic(result.me)+" — "+t("Я"));
         for(int i=0;i<labels.size();i++){
-            Line line=result.lines.get(i);
+            Line line=result.lines.get(page*PAGE+i);
             TextView v=labels.get(i);
             v.setText(label(line.id)+"     "+clock(line.time));
-            v.setTextColor(me>=0 && line.id==me?s.c.accent:s.c.sub);
+            v.setTextColor(result.me>=0 && line.id==result.me?s.c.accent:s.c.sub);
         }
     }
     private void choose(){
         new AlertDialog.Builder(this).setTitle(t("Какой голос твой?"))
             .setItems(new String[]{generic(0),generic(1),t("Оставить без имён")},(d,i)->{
-                me=i==2?UNKNOWN:i;manual=true;refresh();
+                result.me=i==2?UNKNOWN:i;result.manual=true;result.profileTag="";refresh();persist();
             }).show();
     }
     private void edit(Line line){
-        int n=result.speakers.length;
+        int n=result.count;
         String[] items=new String[n+2];
         for(int i=0;i<n;i++)items[i]=label(i);
         items[n]=generic(BOTH);items[n+1]=generic(UNKNOWN);
         new AlertDialog.Builder(this).setTitle(t("Кто говорит?")).setItems(items,(d,i)->{
-            line.id=i<n?i:i==n?BOTH:UNKNOWN;refresh();
+            line.id=i<n?i:i==n?BOTH:UNKNOWN;refresh();persist();
         }).show();
     }
     // FIX: tabs share the same in-memory result and speaker corrections.
@@ -110,7 +199,7 @@ public final class TranscriptActivity extends SpeechPage {
         return text.substring(0,n>60?n:166)+"…";
     }
     private void showNotes(){
-        CallNotes notes=new CallNotes(result.lines);
+        CallNotes notes=result.notes;
         LinearLayout c=s.card(list);
         title(c,t("Кратко"));
         info(c,t("Выдержки из разговора. Нажми на цитату, чтобы сверить её с записью."));
@@ -125,23 +214,16 @@ public final class TranscriptActivity extends SpeechPage {
         }
         LinearLayout dates=s.card(list);
         title(dates,t("Даты и время"));
-        long time=getIntent().getLongExtra("callTime",-1);
-        LocalDate day=time>0?Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate():null;
-        Set<String> seen=new HashSet<>();
-        if(day!=null){
-            for(Line line:result.lines){
-                for(CallDates.Slot slot:CallDates.find(line.text,day)){
-                    if(!seen.add(slot.date+"/"+slot.time+"/"+slot.phrase))continue;
-                    String when=(slot.date==null?t("Уточни дату"):slot.date.format(DATE))+"   "+
-                        (slot.time==null?(slot.phrase.isEmpty()?t("Уточни время"):slot.phrase):slot.time.toString());
-                    title(dates,when);
-                    quote(dates,line);
-                    s.action(dates,t("В календарь"),null,v->draft(slot));
-                    s.divider(dates,0);
-                }
-            }
+        for(TranscriptData.Mention mention:result.dates){
+            CallDates.Slot slot=mention.slot;
+            String when=(slot.date==null?t("Уточни дату"):slot.date.format(DATE))+"   "+
+                (slot.time==null?(slot.phrase.isEmpty()?t("Уточни время"):slot.phrase):slot.time.toString());
+            title(dates,when);
+            quote(dates,result.lines.get(mention.index));
+            s.action(dates,t("В календарь"),null,v->draft(slot));
+            s.divider(dates,0);
         }
-        if(seen.isEmpty())info(dates,t("Точную дату или время не удалось выделить."));
+        if(result.dates.isEmpty())info(dates,t("Точную дату или время не удалось выделить."));
         info(dates,t("Напоминание выбери в календаре. Проверь дату и время перед сохранением."));
         s.action(dates,t("Добавить вручную"),null,v->draft(new CallDates.Slot(null,null,"")));
         s.action(s.card(list),t("К расшифровке"),null,v->{summary=false;render();});
@@ -184,17 +266,24 @@ public final class TranscriptActivity extends SpeechPage {
         LinearLayout bar=s.box(true);bar.setBackground(s.shape(s.c.card,26));
         bar.setPadding(s.dp(3),s.dp(3),s.dp(3),s.dp(3));list.addView(bar,-1,-2);
         tab(bar,false,t("Расшифровка"));tab(bar,true,t("Конспект"));
-        if(summary){showNotes();return;}
+        if(summary){
+            if(saving||saveFailed){status=info(s.card(list),"");savedStatus();}
+            showNotes();return;
+        }
         LinearLayout first=s.card(list);
-        title(first,clock(result.seconds)+"   ·   "+t("Голосов")+" "+result.speakers.length);
+        title(first,clock(result.seconds)+"   ·   "+t("Голосов")+" "+result.count);
+        status=info(first,"");savedStatus();
         assignment=info(first,"");
-        if(!group && result.speakers.length==2){
+        if(!group && result.count==2){
             s.action(first,t("Указать свой голос"),null,v->choose());
             s.divider(first,0);
         }
         s.action(first,t("Мой голос"),"calls",v->voice());
         info(first,t("Коснись текста, чтобы слушать с этой реплики. Нажми на подпись, чтобы исправить говорящего."));
-        for(Line line:result.lines){
+        int start=page*PAGE,end=Math.min(start+PAGE,result.lines.size());
+        if(result.lines.size()>PAGE)info(first,(start+1)+" – "+end+" / "+result.lines.size());
+        if(page>0)s.action(first,t("Предыдущие реплики"),null,v->{page--;render();});
+        for(Line line:result.lines.subList(start,end)){
             LinearLayout c=s.card(list);
             TextView who=title(c,"");who.setTextSize(15);who.setMinHeight(s.dp(44));
             who.setOnClickListener(v->edit(line));labels.add(who);
@@ -202,6 +291,10 @@ public final class TranscriptActivity extends SpeechPage {
             words.setMinHeight(s.dp(48));words.setLineSpacing(s.dp(4),1);
             words.setOnClickListener(v->listen(getIntent().getData(),Math.max(0,line.time-.15f),0));
         }
+        LinearLayout actions=s.card(list);
+        if(end<result.lines.size())button(actions,t("Следующие реплики"),()->{page++;render();});
+        if(page>0)s.action(actions,t("Предыдущие реплики"),null,v->{page--;render();});
+        removeAction(actions);
         refresh();
     }
 }

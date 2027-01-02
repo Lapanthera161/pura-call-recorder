@@ -24,7 +24,7 @@ python single\speech_deps.py $d $kotlin
 Assert-SingleStep 'pinned offline speech models and runtime'
 javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar;$d\sherpa.jar;$kotlin" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\CallDatesTest.java single\tests\CallNotesTest.java single\tests\SpeechRulesTest.java single\tests\UiTextTest.java single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\CallDatesTest.java single\tests\CallNotesTest.java single\tests\SpeechRulesTest.java single\tests\TranscriptTest.java single\tests\UiTextTest.java single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
 Assert-SingleStep 'compile tests'
 java -cp "$d;$d\out" local.pura.CallNotesTest
 Assert-SingleStep 'summary'
@@ -32,6 +32,8 @@ java -cp "$d;$d\out" local.pura.CallDatesTest
 Assert-SingleStep 'event suggestions'
 java -cp "$d;$d\out" local.pura.SpeechRulesTest
 Assert-SingleStep 'offline transcript and owner'
+java -Xmx64m -cp "$d;$d\out" local.pura.TranscriptTest
+Assert-SingleStep 'long calls and saved notes'
 java -cp "$d;$d\out" local.pura.UiTextTest
 Assert-SingleStep 'language selection'
 python single\tests\languages.py
@@ -83,7 +85,7 @@ python single\speech_deps.py $d $kotlin package
 Assert-SingleStep 'package speech'
 & "$bin\zipalign.exe" -P 16 -f 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.2.0-2202.apk'
+$apk='work\Pura-2.2.1-2210.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -92,7 +94,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.2.0-2202-unsigned.apk'
+    $apk='work\Pura-2.2.1-2210-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

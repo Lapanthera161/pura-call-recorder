@@ -13,6 +13,16 @@ final class CallNotes {
         return s.matches(".*\\b(давай|давайте|предлагаю|встретимся|приеду|заеду|привезу|заберу|позвоню|пришлю|отправлю|сделаю|перезвоню|встречаемся|жду)\\b.*")
             && !s.matches(".*\\b(не|нет|может|вряд|передумал|отмена|отменяем|если)\\b.*");
     }
+    // FIX: saved quotes reference the same lines as the transcript, including corrected labels.
+    CallNotes(List<Line> quotes,List<Line> plans){main.addAll(quotes);agreed.addAll(plans);}
+    CallNotes link(List<Line> from,List<Line> to){
+        Map<Line,Line> map=new IdentityHashMap<>();
+        for(int i=0;i<from.size();i++)map.put(from.get(i),to.get(i));
+        List<Line> quotes=new ArrayList<>(),plans=new ArrayList<>();
+        for(Line l:main)quotes.add(map.get(l));
+        for(Line l:agreed)plans.add(map.get(l));
+        return new CallNotes(quotes,plans);
+    }
     CallNotes(List<Line> lines){
         Set<String> seen=new HashSet<>();
         Map<Line,Integer> weight=new LinkedHashMap<>();

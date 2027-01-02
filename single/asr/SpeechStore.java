@@ -15,14 +15,24 @@ final class SpeechStore {
     private final AtomicFile file;
     SpeechStore(Context ctx){file=new AtomicFile(new File(ctx.getNoBackupFilesDir(),"my-voice.bin"));}
     boolean exists(){return file.getBaseFile().isFile();}
-    private SecretKey key(boolean create) throws Exception {
+    private SecretKey key(boolean create) throws Exception {return key(ALIAS,create);}
+    // FIX: transcripts and the optional voice profile use independent Keystore keys.
+    static synchronized SecretKey key(String alias,boolean create) throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-        SecretKey key=(SecretKey)ks.getKey(ALIAS,null);
+        SecretKey key=(SecretKey)ks.getKey(alias,null);
         if(key!=null || !create)return key;
         KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore");
-        g.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return g.generateKey();
+    }
+    // FIX: match only the random IV of the currently saved profile, never a biometric digest.
+    String tag()throws IOException{
+        if(!exists())return "";
+        try(DataInputStream in=new DataInputStream(file.openRead())){
+            byte[] iv=new byte[12];in.readFully(iv);
+            return java.util.Base64.getEncoder().encodeToString(iv);
+        }
     }
     float[] read() throws Exception {
         if(!exists())return null;

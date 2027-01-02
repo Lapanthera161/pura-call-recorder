@@ -879,7 +879,7 @@ public class Player extends Activity {
         Row r=detailed;
         if(r==null || !hasTranscript())return;
         pause();
-        startActivity(transcriptIntent().setData(r.uri)
+        startActivity(transcriptIntent().setData(r.uri).putExtra("audioHash",r.hash)
             .putExtra("group",r.group).putExtra("date",r.track.caption).putExtra("callTime",r.track.startMillis())
             .putExtra("contact",!r.group && namesAllowed()?contact(r):""));
     }
@@ -1131,12 +1131,13 @@ public class Player extends Activity {
     }
     private void confirmFiles(Map<String,Row> expected,ArrayList<Uri> files){
         new AlertDialog.Builder(this).setTitle(UiText.t("Удалить оригиналы?"))
-            .setMessage(UiText.t("Файлов — ")+files.size()+UiText.t(". Они исчезнут из памяти телефона. Записи перестанут открываться в журнале. Отменить удаление нельзя."))
+            .setMessage(UiText.t("Файлов — ")+files.size()+UiText.t(". Записи, их расшифровки и конспекты удалятся с телефона. Отменить удаление нельзя."))
             .setNegativeButton(UiText.t("Отмена"),null).setPositiveButton(UiText.t("Удалить"),(d,w)->{
                 if(!foreground||inCall()||(App.CATALOG&&!writable())){App.self.notice(UiText.t("Сейчас удаление недоступно"));return;}
                 closeTrack();
                 io.execute(()->{
                     int removed=0;
+                    boolean cleanupFailed=false;
                     for(Uri uri:files)try{
                         Row row=expected.get(DocumentsContract.getDocumentId(uri));
                         if(row==null)continue;
@@ -1147,12 +1148,16 @@ public class Player extends Activity {
                         }
                         if(DocumentsContract.deleteDocument(getContentResolver(),uri)){
                             removed++;
-                            if(App.CATALOG)CatalogStore.forget(this,row.original);
+                            if(App.CATALOG){
+                                CatalogStore.forget(this,row.original);
+                                if(!CatalogStore.forgetTranscript(this,row.hash))cleanupFailed=true;
+                            }
                             titles.edit().remove(row.key).remove("tags/"+row.hash).apply();
                         }
                     }catch(Exception ignored){}
                     final int count=removed;
-                    ui.post(()->{if(!isDestroyed()){App.self.notice(UiText.t("Удалено ")+count+UiText.t(" из ")+files.size());if(foreground)load();}});
+                    final boolean warn=cleanupFailed;
+                    ui.post(()->{if(!isDestroyed()){App.self.notice(warn?UiText.t("Не удалось удалить сохранённый текст."):UiText.t("Удалено ")+count+UiText.t(" из ")+files.size());if(foreground)load();}});
                 });
             }).show();
     }

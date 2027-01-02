@@ -44,6 +44,19 @@ assert 'release.getBoolean("prerelease")' in updates and 'MessageDigest' in upda
 assert 'canRequestPackageInstalls()' in updates and 'App.self.busy' in updates
 # // TEST: calendar drafts require a user gesture and never write events or share a transcript.
 notes=(p/'asr/TranscriptActivity.java').read_text('utf-8')
+# // TEST: no preview cutoff, no raw audio or contact fields in saved transcripts.
+engine=(p/'asr/SpeechEngine.java').read_text('utf-8')
+assert 'TooLong' not in engine and 'SpeechWindows' in engine and 'transcribe(' in engine
+assert 'TranscriptStore' in notes and 'result.notes' in notes and 'до закрытия экрана' not in notes
+storage=(p/'asr/TranscriptStore.java').read_text('utf-8')
+assert 'finishWrite(' in storage and 'failWrite(' in storage and 'CatalogStore.fingerprint(' in storage
+assert 'getNoBackupFilesDir(' in (p.parent/'src/CatalogStore.java').read_text('utf-8')
+assert 'CatalogStore.forgetTranscript(' in (p.parent/'src/Player.java').read_text('utf-8')
+assert 'CallDates.find(' not in notes
+assert 'расшифровки и конспекты' in (p.parent/'src/Player.java').read_text('utf-8')
+for kind in ('TranscriptData','TranscriptStore'):
+    saved='\n'.join(line for line in (p/('asr/'+kind+'.java')).read_text('utf-8').splitlines() if not line.lstrip().startswith('//'))
+    assert not any(x in saved for x in ('contact','writeUTF(','writeObject(','float[][]','writeChars('))
 assert 'Intent.ACTION_INSERT' in notes and 'vnd.android.cursor.dir/event' in notes and 'CalendarContract.Events.CONTENT_URI' in notes
 assert 'getContentResolver().insert' not in notes and 'CalendarContract.Events.DESCRIPTION' not in notes
 assert not any('CALENDAR' in x.get(a+'name') for x in m.findall('uses-permission'))
@@ -174,7 +187,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2202' and m.get(a+'versionName')=='2.2.0'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2210' and m.get(a+'versionName')=='2.2.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==2
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -223,7 +236,7 @@ if len(sys.argv)>1:
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x89a' in xml and '2.2.0' in xml
+    assert '0x8a2' in xml and '2.2.1' in xml
     assert xml.count('E: uses-permission')==9 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.
