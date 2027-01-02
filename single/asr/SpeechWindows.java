@@ -106,7 +106,9 @@ final class SpeechWindows {
             float offset=first/(float)RATE;
             for(Line line:part){
                 int id=line.id<0?line.id:map[line.id];
-                add(lines,offset+line.time,offset+line.last,id,line.text);
+                // FIX: keep absolute phrase offsets even when the same speaker spans windows.
+                Line dst=join(lines,offset+line.time,offset+line.last,id,line.text);
+                for(Phrase p:line.phrases)dst.phrases.add(new Phrase(offset+p.first,offset+p.last,p.words));
             }
         }
     }

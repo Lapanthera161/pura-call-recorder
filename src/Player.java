@@ -181,9 +181,10 @@ public class Player extends Activity {
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);
         if(focused)continueOnce();
+        if(focused && quoteHash!=null)playQuote();
     }
     @Override public void onUserInteraction(){
-        waitingForFocus=null;journal=null;
+        waitingForFocus=null;journal=null;quoteHash=null;
         super.onUserInteraction();
     }
     private boolean allowContinuation(JournalEntry e){
@@ -223,6 +224,22 @@ public class Player extends Activity {
     private RecordingView detail;
     private Row detailed;
     private boolean restoreDetail;
+    private boolean restoreText;
+    private static final int TRANSCRIPT=216;
+    private String quoteHash;
+    private int quotePosition;
+    private long quoteUntil;
+    // FIX: replay a tapped quote once, only while the matching detail is visible.
+    private void playQuote(){
+        if(quoteHash==null || !ready || !foreground || !hasWindowFocus() || detail==null)return;
+        boolean match=quoteHash.equals(detailed.hash) && current!=null && current.equals(detailed.uri);
+        quoteHash=null;
+        if(!match || quotePosition<0 || quotePosition>=duration || SystemClock.elapsedRealtime()>quoteUntil)return;
+        detail.showText(true);
+        jump(quotePosition);
+        if(ready && !playing && getSystemService(PowerManager.class).isInteractive()
+            && !getSystemService(KeyguardManager.class).isKeyguardLocked() && !audio.isMusicActive())toggle();
+    }
     private float speed=1f;
     private String who(Row r){
         String person=contact(r);
@@ -247,6 +264,8 @@ public class Player extends Activity {
         if(ready)detail.ready(duration);
         detail.sync(position);detail.playing(playing);
         detail.setRate(speed);
+        if(restoreText){restoreText=false;detail.showText(true);}
+        playQuote();
     }
     private void hideDetail(){
         if(detail==null)return;
@@ -315,6 +334,7 @@ public class Player extends Activity {
             v.setPadding(s.left+dp(15),s.top+dp(6),s.right+dp(15),s.bottom+dp(6));return in;});
         stage=new FrameLayout(this);library=root;stage.addView(root,-1,-1);setContentView(stage);
         restoreDetail=App.CATALOG&&b!=null&&b.getBoolean("detail");
+        restoreText=restoreDetail&&b.getBoolean("reading");
         // FIX: request dark icons against the light status bar, including edge-to-edge EMUI.
         int darkIcons=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
             |android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -623,6 +643,15 @@ public class Player extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent i){
         super.onActivityResult(request,result,i);
+        if(request==TRANSCRIPT){
+            if(result==RESULT_OK && i!=null && current!=null && current.equals(i.getData())){
+                quoteHash=i.getStringExtra("audioHash");quotePosition=i.getIntExtra("offset",-1);
+                quoteUntil=SystemClock.elapsedRealtime()+8000;
+                ui.post(this::playQuote);
+            }
+            if(detail!=null && detail.reading()){detail.showText(false);detail.showText(true);}
+            return;
+        }
         if(request==REMOVE){confirmDelete(result,i);return;}
         boolean wantWrite=App.CATALOG && request==WRITE_TREE;
         if(!wantWrite && request!=PICK)return;
@@ -830,7 +859,8 @@ public class Player extends Activity {
                     info.setVisibility(View.GONE);
                     total.setText(Logic.clock(duration/1000));
                     if(offset>0&&offset<duration)jump(offset);else display(0);
-                    if(target!=null){
+                    if(quoteHash!=null)playQuote();
+                    else if(target!=null){
                         // FIX: never automatically overlap Huawei, replay a completed track or resume in background.
                         playing(false);
                         if(offset<duration){
@@ -875,13 +905,21 @@ public class Player extends Activity {
     private Intent transcriptIntent(){
         return new Intent().setClassName(this,"local.pura.TranscriptActivity");
     }
-    void transcript(){
+    // FIX: the inline reader and the private activity use the same selected recording.
+    String speakerName(){
+        Row r=detailed;
+        return r!=null && !r.group && namesAllowed()?contact(r):"";
+    }
+    boolean conference(){return detailed!=null && detailed.group;}
+    String detailDate(){return detailed==null?"":detailed.track.caption;}
+    long callTime(){return detailed==null?-1:detailed.track.startMillis();}
+    void transcript(boolean summary){
         Row r=detailed;
         if(r==null || !hasTranscript())return;
         pause();
-        startActivity(transcriptIntent().setData(r.uri).putExtra("audioHash",r.hash)
-            .putExtra("group",r.group).putExtra("date",r.track.caption).putExtra("callTime",r.track.startMillis())
-            .putExtra("contact",!r.group && namesAllowed()?contact(r):""));
+        startActivityForResult(transcriptIntent().setData(r.uri).putExtra("audioHash",r.hash)
+            .putExtra("group",r.group).putExtra("date",detailDate()).putExtra("callTime",callTime())
+            .putExtra("contact",speakerName()).putExtra("summary",summary),TRANSCRIPT);
     }
     void pauseDetail(){pause();}
     private void pause(){
@@ -900,7 +938,7 @@ public class Player extends Activity {
         playWhenReady=false;playing(false);
     }
     private void closeTrack(){
-        restoreDetail=false;hideDetail();release();current=null;position=0;panel.setVisibility(View.GONE);adapter.notifyDataSetChanged();
+        quoteHash=null;restoreText=false;restoreDetail=false;hideDetail();release();current=null;position=0;panel.setVisibility(View.GONE);adapter.notifyDataSetChanged();
     }
     private final Runnable tick=new Runnable(){
         public void run(){
@@ -948,7 +986,7 @@ public class Player extends Activity {
     private Map<String,Row> pendingDelete;
     private static final int REMOVE=100;
     private void filter(){
-        if(detail!=null&&!detail.editing)detail.title.setText(detailTitle());
+        if(detail!=null&&!detail.editing){detail.title.setText(detailTitle());detail.refreshSpeaker();}
         rows.clear();
         String q=search.getText().toString();
         for(Row r:all){
@@ -1167,19 +1205,20 @@ public class Player extends Activity {
         load();
     }
     @Override protected void onResume(){
-        super.onResume();foreground=true;
+        super.onResume();foreground=true;playQuote();
         if(!java.util.Objects.equals(saved(),folder))load();
         else{refreshNames();refreshDirections();}
     }
-    @Override protected void onPause(){journal=null;foreground=false;pause();super.onPause();}
+    @Override protected void onPause(){quoteHash=null;journal=null;foreground=false;pause();super.onPause();}
     @Override protected void onStop(){
-        restoreDetail=detail!=null;hideDetail();clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
+        restoreText=detail!=null&&detail.reading();restoreDetail=detail!=null;hideDetail();clearNames();clearDirections();generation++;release();unregisterReceiver(unplug);super.onStop();
     }
     @Override protected void onDestroy(){
         clearNames();clearDirections();people.shutdownNow();generation++;io.shutdownNow();ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle b){
         b.putBoolean("detail",detail!=null||restoreDetail);
+        b.putBoolean("reading",detail!=null?detail.reading():restoreText);
         b.putString("query",search.getText().toString());
         b.putBoolean("latest",latest);b.putString("caller",callerFilter);
         super.onSaveInstanceState(b);b.putParcelable("track",current);b.putInt("offset",position);

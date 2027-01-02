@@ -67,6 +67,43 @@ public final class TranscriptTest {
         ok(paragraphs(Collections.emptyList()).isEmpty());
         System.out.println("PASS: 37 s split voice, five parts in one paragraph, pauses, corrections, encrypted reopen, pages");
     }
+    // TEST: capture real word positions, including a pause inside a turn and a new audio window.
+    static void timeline(SecretKey key)throws Exception{
+        List<Line> lines=new ArrayList<>();
+        add(lines,1,1.3f,0,"я");add(lines,1.45f,2,0,"думаю");
+        add(lines,3,3.2f,0,"что");add(lines,3.25f,3.8f,0,"успею");
+        add(lines,6,6.6f,1,"да");
+        SpeechWindows.Join join=new SpeechWindows.Join();
+        join.append(10*16000,new float[][]{A,B},lines);
+        TranscriptData data=new TranscriptData(join.lines,2,18);
+        TranscriptData saved=TranscriptData.open(data.snapshot().seal("sync",key),"sync",key);
+        SpeechTimeline timeline=new SpeechTimeline(saved);
+        ok(timeline.rows.size()==2 && timeline.cues.size()==3);
+        ok(timeline.rows.get(0).text.equals("Я думаю, что успею."));
+        ok(timeline.at(0)==-1 && timeline.at(11200)==0 && timeline.at(12900)==-1);
+        ok(timeline.at(13000)==1 && timeline.at(16400)==2 && timeline.at(11100)==0);
+        ok(timeline.at(18000)==-1 && timeline.cues.get(1).ms==13000);
+        ok(timeline.rows.get(0).text.substring(timeline.cues.get(1).start,timeline.cues.get(1).end).equals("что успею."));
+        // TEST: legacy snapshots have no per-word marks. Use stored fragment starts, no invented offsets.
+        List<Line> old=Arrays.asList(new Line(2,0,"вот так"),new Line(4,0,"хорошо"),new Line(6,1,"да"));
+        TranscriptData legacy=new TranscriptData(old,2,9);
+        SpeechTimeline cache=new SpeechTimeline(TranscriptData.open(legacy.seal("v2",key),"v2",key));
+        ok(cache.rows.size()==2 && cache.cues.size()==3 && cache.at(4000)==1 && cache.at(6050)==2);
+        ok(cache.cues.get(1).ms==4000 && cache.cues.get(1).row==0);
+        ok(cache.at(9000)==-1);
+        // TEST: a long pause still has a nearest row for the follow button, without highlighting silence.
+        ok(cache.nearest(0)==0 && cache.nearest(5800)==1 && cache.nearest(9100)==2 && cache.at(5800)==-1);
+        List<Line> many=new ArrayList<>();
+        for(int i=0;i<3600;i++)add(many,i,i+.25f,i%2,"раз");
+        SpeechTimeline hour=new SpeechTimeline(new TranscriptData(many,2,3600));
+        ok(hour.at(3599050)==3599 && hour.at(23080)==23 && hour.nearest(1920800)==1920);
+        ok(hour.at(3600000)==-1 && hour.at(1234)==1);
+        // TEST: speaker corrections change only the label, not a phrase's start.
+        saved.lines.get(1).id=0;
+        SpeechTimeline merged=new SpeechTimeline(TranscriptData.open(saved.snapshot().seal("merged",key),"merged",key));
+        ok(merged.rows.size()==1 && merged.cues.get(2).ms==16000 && merged.cues.get(2).row==0);
+        System.out.println("PASS: synchronized phrases, pauses, seeks, corrections and previous snapshot format");
+    }
     public static void main(String[] args)throws Exception{
         // TEST: entire calls over the old limit, a non-integer rate, clipped tail and cancellation.
         stream(8000,181*8000+1);
@@ -114,6 +151,7 @@ public final class TranscriptTest {
         data.manual=true;data.me=1;data.lines.get(0).id=BOTH;
         SecretKey key=KeyGenerator.getInstance("AES").generateKey();
         paragraphsAfterCorrection(key);
+        timeline(key);
         // TEST: repair a cached over-split call without changing its text or timing.
         TranscriptData split=new TranscriptData(Arrays.asList(new Line(1,0,"я"),new Line(4,1,"да"),
             new Line(6,2,"продолжу"),new Line(9,BOTH,"вместе"),new Line(10,UNKNOWN,"шум")),3,12);

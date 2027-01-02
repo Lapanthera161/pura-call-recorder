@@ -12,6 +12,18 @@ import java.util.concurrent.*;
 
 // FIX: a second view of the same player, never a second MediaPlayer.
 final class RecordingView extends LinearLayout {
+    // FIX: the optional speech module borrows this view's position and seek controls.
+    interface Transcripts {Inline panel(RecordingView view);}
+    interface Inline {
+        View view();
+        void sync(int ms);
+        void refreshSpeaker();
+        void close();
+    }
+    private final ScrollView body;
+    private final int waveHeight;
+    private Button textButton;
+    private Inline inline;
     final Player host;
     final PuraColors c;
     final Uri file;
@@ -63,43 +75,55 @@ final class RecordingView extends LinearLayout {
         back=icon("previous",UiText.t("Назад"),host::onBackPressed);top.addView(back,lp(dp(48),dp(48)));
         title=text(20,c.ink);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(5),0,0,0);
-        top.addView(title,new LayoutParams(0,-1,1));
+        LinearLayout caption=line(false);caption.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(caption,new LayoutParams(0,-1,1));caption.addView(title,lp(-1,-2));
+        if(host.hasTranscript()){
+            TextView date=text(13,c.sub);date.setGravity(Gravity.START);date.setPadding(dp(5),dp(2),0,0);
+            date.setText(host.detailDate());date.setSingleLine(true);caption.addView(date,lp(-1,-2));
+        }
         more=icon("dots",UiText.t("Ещё"),()->{if(editing)save(false);else menu();});
         top.addView(more,lp(dp(48),dp(48)));
-        ScrollView body=new ScrollView(host);body.setFillViewport(true);
+        body=new ScrollView(host);body.setFillViewport(true);
         addView(body,new LayoutParams(-1,0,1));
         LinearLayout column=line(false);column.setGravity(Gravity.TOP);body.addView(column);
         int h=Math.max(150,Math.min(370,(int)(getResources().getConfiguration().screenHeightDp*.33)));
-        wave=new Wave();column.addView(wave,lp(-1,dp(h)));
+        waveHeight=dp(h);wave=new Wave();column.addView(wave,lp(-1,waveHeight));
         clock=text(49,c.ink);clock.setSingleLine(true);clock.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
         clock.setAutoSizeTextTypeUniformWithConfiguration(26,49,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         column.addView(clock,lp(-1,dp(62)));
         remaining=text(16,c.sub);column.addView(remaining,lp(-1,dp(26)));
-        if(host.hasTranscript()){
-            TextView speech=text(17,c.accent);speech.setText(UiText.t("Расшифровка")+"  ›");
-            speech.setBackgroundColor(c.soft);speech.setOnClickListener(v->host.transcript());
-            LayoutParams row=lp(-1,dp(48));row.setMargins(dp(20),dp(8),dp(20),0);
-            column.addView(speech,row);
-        }
         tags=line(false);tags.setPadding(dp(18),dp(12),dp(18),dp(4));column.addView(tags,lp(-1,-2));
-        tools=line(true);addView(tools,lp(-1,dp(62)));
-        tool(tools,"trim",UiText.t("Изменить"),1f,()->editor(true));
-        skip=tool(tools,"silence",UiText.t("Пропустить паузы"),1.58f,()->{
+        boolean speech=host.hasTranscript() && host.getApplication() instanceof Transcripts;
+        tools=line(true);addView(tools,lp(-1,dp(speech?72:62)));
+        tool(tools,"trim",UiText.t("Изменить"),speech?1.13f:1f,()->editor(true));
+        skip=tool(tools,"silence",UiText.t("Пропустить паузы"),speech?1.28f:1.58f,()->{
             if(peaks==null){notice(analyzing?UiText.t("Строится волна"):UiText.t("Для этой записи паузы недоступны"));return;}
             skipping=!skipping;paintSkip();
             notice(skipping?(skips.length==0?UiText.t("Длинных пауз нет"):UiText.t("Пропуск пауз включён")):UiText.t("Пропуск пауз выключен"));
         });
-        speed=tool(tools,"speed",UiText.t("Скорость"),.95f,this::speedDialog);
-        tool(tools,"tag",UiText.t("Тег"),.78f,this::mark);
+        speed=tool(tools,"speed",UiText.t("Скорость"),speech?1.08f:.95f,this::speedDialog);
+        tool(tools,"tag",UiText.t("Тег"),.82f,this::mark);
+        if(speech){
+            textButton=tool(tools,"text",UiText.t("Текст"),.86f,()->showText(!reading()));
+            tool(tools,"notes",UiText.t("Конспект"),1.14f,()->host.transcript(true));
+            for(int i=0;i<tools.getChildCount();i++){
+                Button b=(Button)tools.getChildAt(i);
+                b.setTypeface(Typeface.DEFAULT);b.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+                b.getLayoutParams().height=dp(72);b.setIncludeFontPadding(false);
+            }
+            skip.setSingleLine(false);skip.setMaxLines(2);skip.setHorizontallyScrolling(false);
+            skip.setText(UiText.t("Пропустить паузы").replace(' ','\n'));
+        }
         range=line(true);addView(range,lp(-1,dp(62)));range.setVisibility(GONE);
         tool(range,"trim",UiText.t("Обрезать"),1,this::trimDialog);
-        LinearLayout footer=line(true);addView(footer,lp(-1,dp(93)));
+        boolean landscape=getResources().getConfiguration().screenHeightDp<480;
+        LinearLayout footer=line(true);addView(footer,lp(-1,dp(landscape?53:93)));
         play=icon("listen",UiText.t("Воспроизвести"),()->{
             if(editing&&(pos<left||pos>=right))host.jump(left);
             host.toggle();
         });
         GradientDrawable bg=new GradientDrawable();bg.setShape(GradientDrawable.OVAL);bg.setColor(c.card);
-        play.setBackground(bg);play.setElevation(dp(2));footer.addView(play,lp(dp(68),dp(68)));
+        play.setBackground(bg);play.setElevation(dp(2));footer.addView(play,lp(dp(landscape?48:68),dp(landscape?48:68)));
         clock.setText("00:00,00");remaining.setText(UiText.t("Открываю…"));play.setEnabled(false);
         title.setText(host.detailTitle());readTags();
     }
@@ -123,6 +147,7 @@ final class RecordingView extends LinearLayout {
     void sync(int ms){
         if(!dragging)pos=ms;
         clock.setText(ClipPolicy.clock(pos));
+        if(inline!=null)inline.sync(pos);
         if(length>0)remaining.setText(editing?ClipPolicy.clock(left)+"  –  "+ClipPolicy.clock(right):ClipPolicy.clock(length));
         wave.invalidate();
     }
@@ -131,7 +156,32 @@ final class RecordingView extends LinearLayout {
         play.setContentDescription(on?UiText.t("Пауза"):UiText.t("Воспроизвести"));
     }
     int next(int ms){return skipping&&!editing?ClipPolicy.next(skips,ms):ms;}
-    void dispose(){disposed=true;worker.shutdownNow();}
+    void dispose(){disposed=true;showText(false);worker.shutdownNow();}
+    boolean reading(){return inline!=null;}
+    void refreshSpeaker(){if(inline!=null)inline.refreshSpeaker();}
+    void showText(boolean show){
+        if(textButton==null || show==reading() || (show&&(disposed||editing)))return;
+        if(show){
+            inline=((Transcripts)host.getApplication()).panel(this);
+            LayoutParams box=new LayoutParams(-1,0,1);box.setMargins(dp(12),dp(7),dp(12),dp(6));
+            addView(inline.view(),indexOfChild(tools),box);
+        }else{
+            inline.close();removeView(inline.view());inline=null;
+        }
+        tags.setVisibility(show?GONE:VISIBLE);
+        body.setLayoutParams(show?lp(-1,-2):new LayoutParams(-1,0,1));
+        int height=getResources().getConfiguration().screenHeightDp;
+        boolean shortScreen=show&&height<560;
+        wave.setVisibility(show&&height<430?GONE:VISIBLE);
+        wave.setLayoutParams(lp(-1,show?dp(shortScreen?64:Math.min(152,Math.max(86,height/6))):waveHeight));
+        clock.setLayoutParams(lp(-1,dp(shortScreen?31:show?51:62)));
+        remaining.setVisibility(shortScreen?GONE:VISIBLE);
+        textButton.setSelected(show);textButton.setTextColor(show?c.accent:c.ink);
+        textButton.getCompoundDrawables()[1].setTint(show?c.accent:c.ink);
+        GradientDrawable active=new GradientDrawable();active.setCornerRadius(dp(19));active.setColor(c.soft);
+        textButton.setBackground(show?active:null);
+        sync(pos);body.scrollTo(0,0);
+    }
     void paintSkip(){
         skip.setSelected(skipping);skip.setTextColor(skipping?c.accent:c.ink);
         skip.getCompoundDrawables()[1].setTint(skipping?c.accent:c.ink);
@@ -169,6 +219,7 @@ final class RecordingView extends LinearLayout {
     }
     void mark(){
         if(length==0||hash==null)return;
+        if(reading())showText(false);
         if(marks.size()>=500){notice(UiText.t("Достигнут предел тегов"));return;}
         int at=Math.min(length-1,pos);
         if(marks.containsKey(at)){editTag(at);return;}
@@ -196,16 +247,21 @@ final class RecordingView extends LinearLayout {
     }
     void menu(){
         PopupMenu m=new PopupMenu(host,more);
+        if(textButton!=null)m.getMenu().add(UiText.t("Настройки"));
         for(String s:new String[]{UiText.t("Отправить"),UiText.t("Настроить как сигнал"),UiText.t("Переименовать"),UiText.t("Удалить"),UiText.t("Сведения")})m.getMenu().add(s);
         m.setOnMenuItemClickListener(item->{
             if(disposed)return true;
             String name=item.getTitle().toString();
+            if(name.equals(UiText.t("Настройки"))){
+                host.startActivity(new Intent().setClassName(host,"local.pura.SettingsHub"));return true;
+            }
             if(name.equals(UiText.t("Настроить как сигнал")))save(true);else host.detailAction(name);
             return true;
         });m.show();
     }
     void editor(boolean on){
         if(length<500&&on){notice(UiText.t("Запись слишком короткая"));return;}
+        if(on)showText(false);
         host.pauseDetail();editing=on;left=0;right=length;
         title.setText(on?UiText.t("Изменить"):host.detailTitle());
         back.setImageDrawable(host.icon(on?"cancel":"previous"));back.setContentDescription(on?UiText.t("Отмена"):UiText.t("Назад"));

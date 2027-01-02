@@ -1,4 +1,11 @@
-# Pura 2.2.1 · тестовая сборка 2212
+# Pura 2.2.1 · стабильная сборка 2213
+
+## Карта изменений сборки 2213
+
+- [Индекс](../VERSIONS.md) · [Проверки](../TEST.md#сборка-2213). База — тестовая 2212. [Стабильный выпуск 2.2.1](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.1) · [Проверка комплекта](tests/release2213.py).
+- [Панель плеера](../src/RecordingView.java) и [переходы по цитатам](../src/Player.java) используют один проигрыватель. [Текст](asr/PlayerTranscript.java) отслеживает его позицию и учитывает ручную прокрутку. [Проверки](tests/player_features.py).
+- [Метки](asr/SpeechRules.java) → [окна распознавания](asr/SpeechWindows.java) → [хранение](asr/TranscriptData.java) → [подсветка](asr/SpeechTimeline.java). Формат 3 хранит границы фраз. Формат 2 читается без пересчёта. [Тесты](tests/TranscriptTest.java).
+- [Конспект и правки](asr/TranscriptActivity.java) · [Статус образца](src/SettingsHub.java).
 
 ## Карта изменений сборки 2212
 

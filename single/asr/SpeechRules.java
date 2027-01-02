@@ -11,7 +11,14 @@ final class SpeechRules {
         final int id;
         Turn(float a,float b,int speaker){start=a;end=b;id=speaker;}
     }
+    // FIX: timed phrases are independent of speaker labels and paragraph boundaries.
+    static final class Phrase {
+        final float first,last;
+        final int words;
+        Phrase(float first,float last,int words){this.first=first;this.last=last;this.words=words;}
+    }
     static final class Line {
+        final List<Phrase> phrases=new ArrayList<>();
         final float time;
         int id;
         float last;
@@ -74,6 +81,15 @@ final class SpeechRules {
     }
     // FIX: merge both recognition and diarization boundaries using the last spoken token.
     static void add(List<Line> lines,float time,float last,int id,String text){
+        Line prev=join(lines,time,last,id,text);
+        int n=prev.phrases.size();
+        Phrase p=n==0?null:prev.phrases.get(n-1);
+        int words=text.trim().split("\\s+").length;
+        if(p!=null && time-p.last<.65f && time-p.first<4.2f){
+            prev.phrases.set(n-1,new Phrase(p.first,last,p.words+words));
+        }else prev.phrases.add(new Phrase(time,last,words));
+    }
+    static Line join(List<Line> lines,float time,float last,int id,String text){
         Line prev=lines.isEmpty()?null:lines.get(lines.size()-1);
         if(prev!=null && prev.id==id && (id>=0 || time-prev.last<1.35f)){
             prev.text+=(time-prev.last>=1.2f?"… ":" ")+text;
@@ -82,6 +98,7 @@ final class SpeechRules {
             lines.add(prev);
         }
         prev.last=last;
+        return prev;
     }
     // Return only uncontested audio for profile creation, longest excerpt first.
     static List<Turn> reference(List<Turn> turns,int id){

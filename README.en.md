@@ -1,18 +1,6 @@
-# Pura Call Recorder 2.2.1 · test build 2212
+# Pura Call Recorder 2.2.1 · build 2213
 
-**One paragraph per speaker turn.** Consecutive lines by the same speaker now appear together. Tap the speaker label to correct the entire paragraph or a single timed fragment. Saved transcripts work without running recognition again.
-
-Pura adds punctuation to Russian transcripts and summary quotes on the phone, including saved results. Rules can miss questions conveyed by intonation.
-
-If two people appear as three or more voices, listen to the lines first. Tap **Two people in this call**, select every voice that belongs to you and tap **Apply**. Check any suggestions from your voice sample. The other caller's name appears only if contact names are enabled and a match is available. The feature is unavailable for conferences. [Build map](single/README.md) · [Tests](TEST.md#сборка-2212)
-
-This branch removes the three-minute transcription limit. Open a recording and tap **Transcript → Start transcription**. Keep the screen open until saving finishes. Reopening the same recording brings back the encrypted transcript, notes and speaker corrections. **Delete transcript** keeps the audio and voice profile. Removing a recording in Pura also removes its transcript. Clearing app data or uninstalling Pura removes all saved results.
-
-## Stable release 2.2.0 · build 2202
-
-The downloads and limitations below apply to the published version 2.2.0.
-
-[Русский](README.md) · [Install](#installation) · [Wi-Fi auto-start](#wi-fi-auto-start) · [Troubleshooting](#troubleshooting) · [Source code](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0)
+[Русский](README.md) · [Install](#installation) · [Wi-Fi auto-start](#wi-fi-auto-start) · [Troubleshooting](#troubleshooting) · [Source code](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.1)
 
 Record both sides of SIM calls on compatible Huawei phones using the built-in **Record** button. Recordings stay on the phone. Inspired by native call recording on Honor and Huawei through Android 12 and on the Huawei MatePad Mini running HarmonyOS 7.
 
@@ -20,31 +8,33 @@ Record both sides of SIM calls on compatible Huawei phones using the built-in **
 
 **[Pura License](LICENSE)** · You can use Pura Call Recorder and Pura Start free of charge at home and at work. You can share official release links and redistribute unchanged release files for free with the license and required notices.
 
-You need **prior written consent from La_panthera** to release your own app using protected Pura code or distribute a modified build, even for free. [Request permission](https://github.com/Lapanthera161/pura-call-recorder/issues). [Third-party components](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0/notices) retain their own licenses.
+You need **prior written consent from La_panthera** to release your own app using protected Pura code or distribute a modified build, even for free. [Request permission](https://github.com/Lapanthera161/pura-call-recorder/issues). [Third-party components](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.1/notices) retain their own licenses.
 
 | Android phone | Windows x64 | Setup guides |
 | --- | --- | --- |
-| [Signed APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0.apk) | [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/PuraStart-2.2.0-Windows-x64.zip) | [English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0-Setup-EN.pdf) · [Русский PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0-Setup-RU.pdf) |
+| [Signed APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/Pura-2.2.1.apk) | [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/PuraStart-2.2.1-Windows-x64.zip) | [English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/Pura-2.2.1-Setup-EN.pdf) · [Русский PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/Pura-2.2.1-Setup-RU.pdf) |
 
-[Release notes](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.0) · [SHA-256 checksums](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/SHA256SUMS.txt) · [Wi-Fi library source](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/spake2-android-2.2.1-source.zip) · [Test report in Russian](TEST.md#сборка-2202) · [Third-party notices](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0-Notices.zip)
+[Release notes](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.1) · [SHA-256 checksums](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/SHA256SUMS.txt) · [Wi-Fi library source](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/spake2-android-2.2.1-source.zip) · [Test report in Russian](TEST.md#сборка-2213) · [Third-party notices](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.1/Pura-2.2.1-Notices.zip)
 
 Get everyone’s consent before recording. Pura does not notify participants automatically. If you have a working Huawei HwCallRecorder, keep it. The two apps use the same package name with different signatures. You may be unable to restore the native module after uninstalling it.
 
-## What’s new in 2.2.0
+## What’s new in 2.2.1
 
-- **Offline Russian transcription.** Open a recording and select the transcript below the waveform. GigaAM runs locally on arm64 for recordings up to three minutes. Allow about 271 MB extra for model files on first use.
-- **Speakers and My voice.** Continuous speech is grouped by speaker. Tap a line to listen or its label to correct it. Under Settings, read a short sample or select your own speech from one to three calls. A confident match can label you and show the other person’s name when contacts are enabled. The encrypted voice profile stays on the phone and can be deleted. Only the spoken sample needs microphone access.
-- **Summary and calendar.** Review up to three original quotes, possible agreements and dates. Relative dates use the day of the call. Open a calendar draft, verify the time, choose a reminder and save it yourself. Pura sends no contact name or call text to the calendar.
+- **Text in the player.** Open a recording and tap **Text → Start transcription**. Keep the screen open during processing. Follow the highlighted phrase or tap within a paragraph to play that part of the call. After scrolling, tap **Follow playback**.
+- **Longer calls.** The three-minute limit is gone. Pura processes calls in chunks, adds punctuation and groups consecutive phrases by speaker. GigaAM recognizes Russian speech offline on arm64. Allow about 271 MB of additional space on first use.
+- **Saved results.** Pura stores the transcript, summary and corrections encrypted on your phone. Tap **Text** to reopen them. You can delete the transcript and keep the original audio.
+- **Summary** now has its own button. Tap a quote to hear the original audio. Check commitments and dates. The calendar draft contains no contact name or call text. Check the time, choose a reminder and save the event.
+- **Speaker labels.** Open **Summary** and switch to the transcript tab to correct speakers. If Pura found an extra voice, tap **Two people in this call** and review the changes. Check your voice profile under **Settings → My voice**. Read the prompt or choose your lines from one to three calls. A confident match can identify your lines and show the other person’s name when contacts are enabled.
 - **Updates.** Set your preference separately on Android and Windows. Manual is the default. Notifications check the latest stable release once a day on launch. Automatic download adds a verified download, on unmetered networks only for Android. The Windows ZIP stays in memory until exit. Installation requires confirmation. GitHub sees your IP address.
 
-> The transcript, summary and corrections disappear when you leave the transcript. The recording remains. Check important wording, speaker labels and dates against the audio. The in-app PDF still covers 2.1.0. Use the guides above for 2.2.0.
+> Check important wording, speaker labels and dates against the audio. Seeking in older transcripts uses the original timestamps. The in-app PDF covers 2.1.0. Use the guides above for 2.2.1.
 
 ## Earlier changes in 2.1.1
 
 - **Sync with Calls.** Save your mode. Between calls, open **Settings → Recording settings → Sync with Calls**. If Huawei lacks `enable_record_auto_key`, only **Create and verify** authorizes Pura to create it. Pura reads the value back. Automatic modes use `1`, manual mode and pause use `0`.
 - **Diagnostics** show the latest check under **Huawei auto-recording status**. Check **Service connected** separately. Sync may affect call transfer. Before uninstalling, disable sync with the service connected and check the result. If the value still matches, Pura tries to restore the previous value or remove the setting it created.
 - **Setup.** The service prepares `Sounds/CallRecord` before the first call. Updating in place preserves the trusted Wi-Fi auto-start configuration.
-- **Windows.** Version 2.1.1 introduced a daily update check at startup. Upgrade both apps manually to move to 2.2.0.
+- **Windows.** Version 2.1.1 introduced a daily update check at startup. Upgrade both apps manually to move to 2.2.1.
 
 ### Device checks
 
@@ -56,7 +46,7 @@ For **Huawei nova 16s Pro (C636)** we inspected the firmware and found the recor
 
 ## Installation
 
-**Updating from 2.1.1?** Back up important recordings. Install the APK over Pura without uninstalling. Finish pairing, close Pura Start and replace it with the matching version. Keep Platform Tools 37.0.1. If your trusted Wi-Fi does not restore the service, run Pura Start over USB between calls. If you already have build 2202, no reinstall is needed.
+**Updating Pura.** Back up important recordings. On 2.2.0, check for updates separately on Android and in Pura Start. Confirm each installation. On 2.1.1 or test builds **2210–2212**, install the APK manually over Pura, finish pairing, close Pura Start and replace the helper. Keep Platform Tools 37.0.1. Use build **2213** on both devices for Wi-Fi pairing. If your trusted network does not restore the service, use USB between calls. If build 2213 is already installed, you can keep it.
 
 1. Open the APK from Downloads in the owner profile. Open Pura and choose **Service connection** in the wizard. Tap **Start setup**. On upgrade, the wizard is available under **Settings → Setup wizard**. A separate Shizuku installation is unnecessary.
 2. Select **Contact names** to display names and **Call log** to identify incoming and outgoing calls. You can enable both. For the player, grant access to **Internal storage → Sounds → CallRecord**. If the folder does not exist yet, start the service and tap Select CallRecord. File deletion requires separate access.
@@ -96,10 +86,10 @@ On Pura 90s Pro Max with EMUI 16 (C10), trusted Wi-Fi recovery after reboot and 
 
 ## How Pura started
 
-[Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.0.0) used a separate [Shizuku](https://github.com/RikkaApps/Shizuku) app (Apache 2.0), distributed as [thedjchi’s build](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi). The integrated recorder now uses AIDL 13.1.5 and adapts the UserService approach from [Shizuku API](https://github.com/RikkaApps/Shizuku-API) by RikkaW and contributors ([MIT](https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE)). Thank you to both projects. Pura adds Huawei dialer integration, call log shortcuts and automatic recording status sync, including support for a missing setting on Mate 80 Pro. There is no need to install Shizuku separately. [Component notices](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0/notices).
+[Pura 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v1.0.0) used a separate [Shizuku](https://github.com/RikkaApps/Shizuku) app (Apache 2.0), distributed as [thedjchi’s build](https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi). The integrated recorder now uses AIDL 13.1.5 and adapts the UserService approach from [Shizuku API](https://github.com/RikkaApps/Shizuku-API) by RikkaW and contributors ([MIT](https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE)). Thank you to both projects. Pura adds Huawei dialer integration, call log shortcuts and automatic recording status sync, including support for a missing setting on Mate 80 Pro. There is no need to install Shizuku separately. [Component notices](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.1/notices).
 
 ## What’s next
 
 We plan to test longer calls with headsets and service recovery on more Huawei firmware versions. We are also exploring separate controls for messenger calls and whether Android permits capture of both voices. This release supports SIM calls only. There is no timeline for messenger support.
 
-[Version history](VERSIONS.md) · [Code map](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.0/single/README.md) · [Report an issue](https://github.com/Lapanthera161/pura-call-recorder/issues). Build the tagged source with `single/Build.ps1`. The default branch retains the original 1.0.0 code.
+[Version history](VERSIONS.md) · [Code map](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.1/single/README.md) · [Report an issue](https://github.com/Lapanthera161/pura-call-recorder/issues). Build the tagged source with `single/Build.ps1`. The default branch retains the original 1.0.0 code.

@@ -21,6 +21,10 @@ public final class UiText {
             case "Договорённости": return "Agreements";
             case "Событие из звонка": return "Event from call";
             case "Кратко": return "Highlights";
+            case "Не удалось сохранить. Проверь свободное место.": return "Could not save. Check free space.";
+            case "Текст": return "Text";
+            case "Настроить распознавание": return "Set up recognition";
+            case "К текущей фразе": return "Follow playback";
             case "Конспект": return "Summary";
             case "Мало речи для конспекта.": return "Too little speech for a summary.";
             case "Добавить вручную": return "Add manually";

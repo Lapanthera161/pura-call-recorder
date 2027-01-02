@@ -8,7 +8,9 @@ import android.widget.Toast;
 import java.util.*;
 import java.util.concurrent.*;
 import static local.pura.RecordingRules.*;
-public final class App extends Application {
+public final class App extends Application implements RecordingView.Transcripts {
+    // FIX: the original recorder build does not depend on the offline speech module.
+    public RecordingView.Inline panel(RecordingView view){return new PlayerTranscript(view);}
     public static App self;
     public static final boolean CATALOG=true; // FIX: standalone library only.
     // FIX: counts for the last dialer connection, no numbers, names, paths or audio.

@@ -10,7 +10,7 @@ import static local.pura.SpeechRules.*;
 
 // FIX: versioned snapshot. No audio, embeddings, contact details or URI in the payload.
 final class TranscriptData {
-    private static final int FORMAT=2;
+    private static final int LEGACY=2, FORMAT=3;
     final List<Line> lines;
     final int count;
     final float seconds;
@@ -58,7 +58,7 @@ final class TranscriptData {
         List<Line> copy=new ArrayList<>(lines.size());
         for(Line l:lines){
             Line next=new Line(l.time,l.id,l.text);
-            next.last=l.last;
+            next.last=l.last;next.phrases.addAll(l.phrases);
             copy.add(next);
         }
         TranscriptData saved=new TranscriptData(copy,newCount,seconds);
@@ -98,11 +98,17 @@ final class TranscriptData {
         prepare();
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         DataOutputStream out=new DataOutputStream(data);
-        out.writeInt(FORMAT);out.writeFloat(seconds);out.writeInt(count);
+        // FIX: only new recognitions carry timing data. Existing snapshots remain readable as v2.
+        boolean timed=lines.stream().anyMatch(l->!l.phrases.isEmpty());
+        out.writeInt(timed?FORMAT:LEGACY);out.writeFloat(seconds);out.writeInt(count);
         out.writeBoolean(manual);out.writeInt(me);out.writeLong(day);string(out,profileTag);
         out.writeInt(lines.size());
         for(Line l:lines){
             out.writeFloat(l.time);out.writeFloat(l.last);out.writeInt(l.id);string(out,l.text);
+            if(timed){
+                out.writeInt(l.phrases.size());
+                for(Phrase p:l.phrases){out.writeFloat(p.first);out.writeFloat(p.last);out.writeInt(p.words);}
+            }
         }
         quotes(out,notes.main);quotes(out,notes.agreed);
         out.writeInt(dates.size());
@@ -129,7 +135,8 @@ final class TranscriptData {
         cipher.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,file,0,12));
         cipher.updateAAD(id.getBytes(UTF_8));
         DataInputStream in=new DataInputStream(new ByteArrayInputStream(cipher.doFinal(file,12,file.length-12)));
-        if(in.readInt()!=FORMAT)throw new IOException();
+        int version=in.readInt();
+        if(version!=FORMAT && version!=LEGACY)throw new IOException();
         float seconds=in.readFloat();
         int count=in.readInt();
         if(!Float.isFinite(seconds)||seconds<=0||count<0||count>in.available())throw new IOException();
@@ -143,6 +150,15 @@ final class TranscriptData {
             int speaker=in.readInt();
             if(!Float.isFinite(time)||!Float.isFinite(last)||speaker<BOTH||speaker>=count)throw new IOException();
             Line line=new Line(time,speaker,string(in));line.last=last;
+            if(version==FORMAT){
+                int n=in.readInt(),remaining=line.text.length();
+                if(n<0 || n>in.available()/12 || n>remaining)throw new IOException();
+                for(int j=0;j<n;j++){
+                    float a=in.readFloat(),b=in.readFloat();int words=in.readInt();
+                    if(!Float.isFinite(a)||!Float.isFinite(b)||words<1||words>remaining)throw new IOException();
+                    line.phrases.add(new Phrase(a,b,words));remaining-=words;
+                }
+            }
             result.lines.add(line);
         }
         result.notes=new CallNotes(result.quotes(in,0),result.quotes(in,1));

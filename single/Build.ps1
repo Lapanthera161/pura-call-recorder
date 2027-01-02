@@ -87,7 +87,7 @@ python single\speech_deps.py $d $kotlin package
 Assert-SingleStep 'package speech'
 & "$bin\zipalign.exe" -P 16 -f 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.2.1-2212.apk'
+$apk='work\Pura-2.2.1-2213.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -96,7 +96,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.2.1-2212-unsigned.apk'
+    $apk='work\Pura-2.2.1-2213-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

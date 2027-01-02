@@ -24,7 +24,15 @@ public final class TranscriptActivity extends SpeechPage {
     private List<Paragraph> blocks=Collections.emptyList();
     private TextView assignment,status;
     @Override protected void onCreate(Bundle state){
-        super.onCreate(state);screen(t("Расшифровка"));
+        super.onCreate(state);
+        summary=state==null?getIntent().getBooleanExtra("summary",false):state.getBoolean("summary");
+        String title=getIntent().getStringExtra("contact");
+        screen(title==null||title.isEmpty()?getIntent().getStringExtra("date"):title);
+        if(title!=null&&!title.isEmpty()){
+            TextView subtitle=new TextView(this);subtitle.setText(getIntent().getStringExtra("date"));
+            subtitle.setTextColor(s.c.sub);subtitle.setTextSize(13);subtitle.setPadding(s.dp(56),0,0,s.dp(10));
+            ((LinearLayout)footer.getParent()).addView(subtitle,1);
+        }
         String hash=getIntent().getStringExtra("audioHash");
         if(getIntent().getData()==null || hash==null){finish();return;}
         saved=new TranscriptStore(this,getIntent().getData(),hash);
@@ -33,6 +41,9 @@ public final class TranscriptActivity extends SpeechPage {
         if(name!=null && !group)contact=name;
         restore();
     }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putBoolean("summary",summary);super.onSaveInstanceState(state);
+    }
     private void restore(){
         loadFailed=false;
         process(t("Расшифровка"),stage->saved.read(),r->{
@@ -40,9 +51,8 @@ public final class TranscriptActivity extends SpeechPage {
             result=r;identify();render();
         });
     }
-    private void voice(){stop();startActivity(new Intent(this,VoiceSetup.class));}
     @Override void home(){
-        reset();stop();result=null;live=null;summary=false;page=0;revision++;
+        reset();stop();result=null;live=null;page=0;revision++;
         saveFailed=false;saving=false;labels.clear();
         LinearLayout c=s.card(list);
         title(c,getIntent().getStringExtra("date"));
@@ -55,41 +65,42 @@ public final class TranscriptActivity extends SpeechPage {
         info(c,t("Русская речь. Обработка на телефоне. Готовый текст, конспект и правки сохранятся здесь в зашифрованном виде."));
         info(c,t("До окончания обработки оставь этот экран открытым. Длинные записи займут больше времени."));
         button(c,t("Начать расшифровку"),this::begin);
-        s.action(c,t("Мой голос"),"calls",v->voice());
         info(c,t("Без образца Pura подпишет реплики номерами голосов. Можно указать свой голос вручную."));
     }
     @Override void failed(Exception e){
         loadFailed=true;super.failed(e);
     }
-    private static final class Completed {
+    static final class Completed {
         TranscriptData data;
         float[][] speakers;
         boolean failed;
     }
+    // FIX: both entry points use the same local job, encrypted store and profile checks.
+    static Completed recognize(android.content.Context context,TranscriptStore saved,SpeechStore store,
+        boolean group,long time,java.util.function.Consumer<String> stage)throws Exception{
+        saved.verify();
+        SpeechEngine.Result r=saved.run(SpeechEngine.load(context),stage);
+        SpeechEngine.active();
+        stage.accept(t("Сохраняю текст и конспект…"));
+        Completed done=new Completed();
+        done.speakers=r.speakers;
+        TranscriptData data=done.data=new TranscriptData(r.lines,r.speakers.length,r.seconds);
+        if(time>0)data.day=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();
+        data.prepare();
+        try{auto(data,r.speakers,group,store);}catch(Exception unavailable){data.me=UNKNOWN;}
+        SpeechEngine.active();
+        try{saved.write(data);}
+        catch(InterruptedException stopped){throw stopped;}
+        catch(Exception failure){done.failed=true;}
+        return done;
+    }
     private void begin(){
-        process(t("Расшифровка"),stage->{
-            saved.verify();
-            SpeechEngine.Result r=saved.run(SpeechEngine.load(this),stage);
-            SpeechEngine.active();
-            stage.accept(t("Сохраняю текст и конспект…"));
-            Completed done=new Completed();
-            done.speakers=r.speakers;
-            TranscriptData data=done.data=new TranscriptData(r.lines,r.speakers.length,r.seconds);
-            long time=getIntent().getLongExtra("callTime",-1);
-            if(time>0)data.day=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();
-            data.prepare();
-            try{auto(data,r.speakers);}catch(Exception unavailable){data.me=UNKNOWN;}
-            SpeechEngine.active();
-            try{saved.write(data);}
-            catch(InterruptedException stopped){throw stopped;}
-            catch(Exception failure){done.failed=true;}
-            return done;
-        },done->{
+        process(t("Расшифровка"),stage->recognize(this,saved,store,group,getIntent().getLongExtra("callTime",-1),stage),done->{
             result=done.data;live=done.speakers;saveFailed=done.failed;
             identify();render();
         });
     }
-    private void auto(TranscriptData data,float[][] voices)throws Exception{
+    static void auto(TranscriptData data,float[][] voices,boolean group,SpeechStore store)throws Exception{
         if(group || data.manual)return;
         String tag=store.tag();
         if(!tag.equals(data.profileTag)){
@@ -99,7 +110,7 @@ public final class TranscriptActivity extends SpeechPage {
     }
     private void identify(){
         profileError=false;
-        try{auto(result,live);}
+        try{auto(result,live,group,store);}
         catch(Exception e){profileError=true;result.me=UNKNOWN;}
     }
     @Override protected void onResume(){
@@ -248,39 +259,54 @@ public final class TranscriptActivity extends SpeechPage {
     }
     // FIX: tabs share the same in-memory result and speaker corrections.
     private void tab(LinearLayout bar,boolean notes,String text){
-        TextView v=s.text(bar,text,15,notes==summary?s.c.onAction:s.c.ink);
+        TextView v=s.text(bar,text,15,notes==summary?s.c.accent:s.c.sub);
         v.setLayoutParams(new LinearLayout.LayoutParams(0,s.dp(48),1));
         v.setGravity(android.view.Gravity.CENTER);
-        if(notes==summary)v.setBackground(s.shape(s.c.action,23));
+        if(notes==summary)v.setBackground(s.shape(s.c.soft,23));
         v.setSelected(notes==summary);
         v.setOnClickListener(view->{if(summary!=notes){summary=notes;render();}});
     }
     private void quote(LinearLayout card,Line l){
-        TextView v=info(card,"▶  "+clock(l.time)+"   "+label(l.id)+"\n"+excerpt(Punctuation.format(l.text)));
+        TextView who=s.text(card,label(l.id)+"   ▶ "+clock(l.time),14,s.c.accent);
+        who.setPadding(0,s.dp(6),0,0);
+        TextView v=info(card,excerpt(Punctuation.format(l.text)));
         v.setTextColor(s.c.ink);v.setTextSize(16);v.setLineSpacing(s.dp(3),1);
-        v.setOnClickListener(x->listen(getIntent().getData(),Math.max(0,l.time-.15f),0));
+        v.setOnClickListener(x->{
+            if(saveFailed || saving || getCallingActivity()==null){
+                listen(getIntent().getData(),Math.max(0,l.time-.15f),0);return;
+            }
+            setResult(RESULT_OK,new Intent().setData(getIntent().getData())
+                .putExtra("audioHash",getIntent().getStringExtra("audioHash")).putExtra("offset",Math.round(l.time*1000)));
+            finish();
+        });
+        who.setOnClickListener(x->v.performClick());
     }
     private String excerpt(String text){
         if(text.length()<=170)return text;
         int n=text.lastIndexOf(' ',166);
         return text.substring(0,n>60?n:166)+"…";
     }
+    private void section(LinearLayout card,String name,String icon){
+        TextView header=title(card,name);
+        android.graphics.drawable.Drawable badge=s.icon(icon);badge.setTint(s.c.accent);
+        header.setCompoundDrawablesRelativeWithIntrinsicBounds(badge,null,null,null);
+        header.setCompoundDrawablePadding(s.dp(9));header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    }
     private void showNotes(){
         CallNotes notes=result.notes;
         LinearLayout c=s.card(list);
-        title(c,t("Кратко"));
-        info(c,t("Выдержки из разговора. Нажми на цитату, чтобы сверить её с записью."));
+        section(c,t("Кратко"),"notes");
         if(notes.main.isEmpty())info(c,t("Мало речи для конспекта."));
         for(Line l:notes.main)quote(c,l);
         LinearLayout plans=s.card(list);
-        title(plans,t("Договорённости"));
+        section(plans,t("Договорённости"),"agreed");
         if(notes.agreed.isEmpty())info(plans,t("Явного подтверждения в ответе не найдено."));
         for(Line l:notes.agreed){
             quote(plans,l);
             quote(plans,result.lines.get(result.lines.indexOf(l)+1));
         }
         LinearLayout dates=s.card(list);
-        title(dates,t("Даты и время"));
+        section(dates,t("Даты и время"),"calendar");
         for(TranscriptData.Mention mention:result.dates){
             CallDates.Slot slot=mention.slot;
             String when=(slot.date==null?t("Уточни дату"):slot.date.format(DATE))+"   "+
@@ -352,7 +378,6 @@ public final class TranscriptActivity extends SpeechPage {
             s.action(first,t("Указать свой голос"),null,v->choose());
             s.divider(first,0);
         }
-        s.action(first,t("Мой голос"),"calls",v->voice());
         info(first,t("Коснись текста, чтобы слушать с этой реплики. Нажми на подпись, чтобы исправить говорящего."));
         // FIX: calculate pages after merging adjacent turns, including restored and relabeled ones.
         blocks=paragraphs(result.lines);

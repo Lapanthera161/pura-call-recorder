@@ -9,7 +9,7 @@ import android.widget.*;
 // FIX: keep phone settings and the player as their own destinations, with one entry for all preferences.
 public final class SettingsHub extends Activity {
     private PuraStyle s;
-    private TextView mode,wifi,record,summary,permission,folder,ready;
+    private TextView voiceStatus,mode,wifi,record,summary,permission,folder,ready;
     private Switch journal,library;
     private int dp(int d){return s.dp(d);}
     static LinearLayout screen(Activity owner,PuraStyle s,String title){
@@ -64,7 +64,11 @@ public final class SettingsHub extends Activity {
         record=s.action(calls,UiText.t("Настройки записи"),"calls",v->startActivity(new Intent(this,RecordingSettings.class)));
         mode=description(calls,record);
         s.divider(calls,36);
-        s.action(calls,UiText.t("Мой голос"),"calls",v->startActivity(new Intent(this,VoiceSetup.class)));
+        // FIX: one profile entry, including when returning from creating or removing a sample.
+        TextView voice=s.action(calls,UiText.t("Мой голос"),"mic",v->startActivity(new Intent(this,VoiceSetup.class)));
+        voice.getCompoundDrawablesRelative()[0].setTint(s.c.accent);
+        voice.setTypeface(Typeface.DEFAULT_BOLD);
+        voiceStatus=description(calls,voice);
         s.divider(calls,36);
         s.action(calls,UiText.t("Доступ к записям и контактам"),"history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true)));
@@ -86,6 +90,7 @@ public final class SettingsHub extends Activity {
     @Override protected void onResume(){
         super.onResume();App a=App.self;
         if(journal!=null){journalStatus();return;}
+        voiceStatus.setText(new SpeechStore(this).exists()?UiText.t("Образец сохранён"):UiText.t("Настроить распознавание"));
         record.setEnabled(!a.attached&&!a.busy&&!a.call());
         mode.setText(a.mode().label()+(a.mode()==RecordingRules.Mode.SELECTED?" · "+a.selected().size():""));
         wifi.setText(WifiRecovery.summary(a));
