@@ -6,6 +6,10 @@
 
 **Автор и разработчик — La_panthera.** Независимый проект.
 
+**[Лицензия Pura](LICENSE)** · Pura Запись и Pura Start можно бесплатно использовать дома и на работе. Можно делиться ссылками на официальные выпуски и бесплатно передавать неизменённые файлы с лицензией и обязательными уведомлениями.
+
+Чтобы выпустить своё приложение на основе охраняемого кода Pura или распространить изменённую сборку, нужно **предварительное письменное согласие La_panthera**, даже если приложение бесплатное. [Запросить разрешение](https://github.com/Lapanthera161/pura-call-recorder/issues). Для [сторонних компонентов](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices) действуют их собственные лицензии.
+
 | Телефон | Windows x64 | Инструкция |
 | --- | --- | --- |
 | **[Подписанный APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk)** | **[Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip)** | **[PDF на русском](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf)** · **[English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf)** |

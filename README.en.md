@@ -6,6 +6,10 @@ Record both sides of SIM calls on compatible Huawei phones using the built-in **
 
 **Author and developer — La_panthera.** Independent project.
 
+**[Pura License](LICENSE)** · You can use Pura Call Recorder and Pura Start free of charge at home and at work. You can share official release links and redistribute unchanged release files for free with the license and required notices.
+
+You need **prior written consent from La_panthera** to release your own app using protected Pura code or distribute a modified build, even for free. [Request permission](https://github.com/Lapanthera161/pura-call-recorder/issues). [Third-party components](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices) retain their own licenses.
+
 | Android phone | Windows x64 | Setup guides |
 | --- | --- | --- |
 | [Signed APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) | [Pura Start](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) | [English PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf) · [Русский PDF](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf) |

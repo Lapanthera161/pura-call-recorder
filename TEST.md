@@ -1,5 +1,9 @@
 # Проверки Pura Запись
 
+## Проверка лицензии
+
+Из корня репозитория запусти `python tests/verify_release.py`. Тест проверяет наличие [лицензии Pura](LICENSE), ссылки из обеих инструкций и индекса, а также упоминания бесплатного использования, письменного согласия и исключения для SPAKE2 в обоих текстах. При правке условий отдельно сверяй смысл русской и английской версий и права на сторонние компоненты.
+
 ## Сборка 2112
 
 [Стабильный выпуск 2.1.1](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Проверка комплекта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/tests/release2112.py) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/SHA256SUMS.txt)

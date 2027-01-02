@@ -1,5 +1,7 @@
 # Версии Pura Запись
 
+**2 января 2027 · [Лицензия Pura, редакция 1.0](LICENSE)**. Условия использования Pura Запись и Pura Start опубликованы отдельно от сборок. Стабильная версия 2.1.1 (2112) и файлы выпуска остаются прежними.
+
 [Установка Pura 2.1.1](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
 
 Выбери номер версии, чтобы открыть её исходники и инструкцию. У выпусков с готовым APK есть отдельная ссылка на загрузку. Архив **Code → Download ZIP** содержит исходники.
@@ -39,6 +41,8 @@
 | [1.0.0](https://github.com/Lapanthera161/pura-call-recorder/tree/feature/versions/1.0.0) | Ручная запись штатной кнопкой Huawei, таймер, поиск, плеер и отправка выбранных файлов. Нужен отдельный Shizuku. | [APK 1.0.0](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v1.0.0/Pura-1.0.0.apk) + Shizuku |
 
 ## Как устроен проект
+
+- [Условия использования и распространения](LICENSE) · [Уведомления о компонентах 2.1.1](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices) · [Проверка лицензии](TEST.md#проверка-лицензии).
 
 - **Для запуска 2.0.0** используй [Pura Start 2.0.0 и Platform Tools 37.0.1](README.md#pura-start-для-windows). В [PDF](docs/Pura-2.0.0-Setup-RU.pdf) на страницах 5–8 показаны папка, имена, направление звонков и переходы из «Вызовов».
 - **Для проверки обрыва USB с APK 1.6.0** есть отдельный [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3). [Инструкция и ограничения](TEST.md#проверка-usb-на-huawei). APK остаётся прежним.

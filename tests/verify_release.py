@@ -36,3 +36,17 @@ for obsolete in ('Прежние образцы','Samples.source','getFilesDir()
     assert obsolete not in home,obsolete
 assert not (p/'src/Samples.java').exists()
 print("PASS: release identity, diagnostic boot check and companion policy")
+
+# // TEST: both guides and the project index must lead to the same terms.
+terms = p / 'LICENSE'
+assert terms.is_file(), 'Missing license for Pura and Pura Start'
+for page in ('README.md', 'README.en.md', 'VERSIONS.md'):
+    assert '](LICENSE)' in (p / page).read_text(encoding='utf-8'), page
+ru, en = terms.read_text(encoding='utf-8').split('ENGLISH\n')
+for section, free, consent in ((ru, 'бесплатно', 'предварительное письменное согласие'),
+                               (en, 'free of charge', 'prior written consent')):
+    for item in ('Pura Call Recorder', 'Pura Start', 'La_panthera', free, consent,
+                 'https://github.com/Lapanthera161/pura-call-recorder/issues',
+                 'GitHub', 'LGPL-3.0', 'SPAKE2', 'v2.1.1'):
+        assert item in section, item
+print('PASS: RU/EN license, consent, component notices and documentation links')
