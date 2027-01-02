@@ -29,6 +29,44 @@ public final class TranscriptTest {
         try{TranscriptData.open(data,id,key);throw new AssertionError("invalid result loaded");}
         catch(java.security.GeneralSecurityException|java.io.IOException expected){}
     }
+    // TEST: the same voice split into two ids must read as one paragraph after "Two people".
+    static void paragraphsAfterCorrection(SecretKey key)throws Exception{
+        float[] starts={2.68f,5.80f,12.48f,13.72f,15.04f,20.84f,31.88f};
+        float[] ends={4.96f,11.56f,12.88f,14.08f,20.72f,30.08f,37};
+        int[] ids={0,1,0,1,0,UNKNOWN,2};
+        String[] parts={"я","думаю","что","мы","успеем","шум","хорошо"};
+        List<Line> lines=new ArrayList<>();
+        for(int i=0;i<ids.length;i++){
+            Line line=new Line(starts[i],ids[i],parts[i]);line.last=ends[i];lines.add(line);
+        }
+        ok(paragraphs(lines).size()==7);
+        TranscriptData paired=new TranscriptData(lines,3,37.95f).pair(new boolean[]{true,true,false});
+        TranscriptData saved=TranscriptData.open(paired.seal("short",key),"short",key);
+        for(TranscriptData data:Arrays.asList(paired,saved)){
+            List<Paragraph> display=paragraphs(data.lines);
+            ok(display.size()==3 && display.get(0).from==0 && display.get(0).to==5);
+            ok(display.get(0).text(data.lines).equals("я думаю что мы успеем"));
+            ok(Punctuation.format(display.get(0).text(data.lines)).equals("Я думаю, что мы успеем."));
+            ok(display.get(1).from==5 && display.get(2).from==6 && data.lines.size()==7);
+            for(int i=0;i<7;i++){
+                Line l=data.lines.get(i);
+                ok(l.time==starts[i] && l.last==ends[i] && l.text.equals(parts[i]));
+            }
+            data.lines.get(2).id=1;
+            ok(paragraphs(data.lines).size()==5);
+            data.lines.get(2).id=0;
+            ok(paragraphs(data.lines).size()==3);
+        }
+        List<Line> pause=Arrays.asList(new Line(0,0,"хорошо"),new Line(4,0,"приду"),
+            new Line(6,BOTH,"да"),new Line(7,BOTH,"да"),new Line(8,UNKNOWN,"а"),new Line(9,UNKNOWN,"б"));
+        ok(paragraphs(pause).size()==5 && paragraphs(pause).get(0).text(pause).equals("хорошо… приду"));
+        List<Line> pages=new ArrayList<>();
+        for(int i=0;i<50;i++)pages.add(new Line(i,i%2,"тест"));
+        pages.add(new Line(50,1,"ещё"));pages.add(new Line(51,0,"ответ"));
+        ok(paragraphs(pages).size()==51 && paragraphs(pages).get(49).to==51 && paragraphs(pages).get(50).from==51);
+        ok(paragraphs(Collections.emptyList()).isEmpty());
+        System.out.println("PASS: 37 s split voice, five parts in one paragraph, pauses, corrections, encrypted reopen, pages");
+    }
     public static void main(String[] args)throws Exception{
         // TEST: entire calls over the old limit, a non-integer rate, clipped tail and cancellation.
         stream(8000,181*8000+1);
@@ -75,6 +113,7 @@ public final class TranscriptTest {
         data.day=java.time.LocalDate.of(2026,12,31).toEpochDay();
         data.manual=true;data.me=1;data.lines.get(0).id=BOTH;
         SecretKey key=KeyGenerator.getInstance("AES").generateKey();
+        paragraphsAfterCorrection(key);
         // TEST: repair a cached over-split call without changing its text or timing.
         TranscriptData split=new TranscriptData(Arrays.asList(new Line(1,0,"я"),new Line(4,1,"да"),
             new Line(6,2,"продолжу"),new Line(9,BOTH,"вместе"),new Line(10,UNKNOWN,"шум")),3,12);

@@ -38,7 +38,7 @@ if($LASTEXITCODE){throw 'Windows build'}
 Get-FileHash "$d\PuraStart.exe"
 # FIX: ship the helper at the ZIP root. Google distributes the platform-tools separately.
 $readme=@'
-Pura Start 2.2.1 · 2211 · Windows x64, .NET Framework 4.8
+Pura Start 2.2.1 · 2212 · Windows x64, .NET Framework 4.8
 
 Русский
 По умолчанию действует язык системы. На компьютере нажми глобус вверху справа.
@@ -105,7 +105,7 @@ Pura Start verifies the ZIP, replaces only its EXE and restarts. Phone settings 
 For support, select Copy report in Pura Start and in Diagnostics on your phone.
 Reports exclude pairing codes, phone numbers and audio. Nothing is sent automatically.
 
-Optional Wi-Fi auto-start requires the matching 2211 APK. On your secure home network,
+Optional Wi-Fi auto-start requires the matching 2212 APK. On your secure home network,
 select Set up Wi-Fi and check the access point address against your router. This grants
 system settings access and allows local ADB shell actions after pairing. Android stores
 trust for the network and key separately. Keep USB connected. Do not share the code.

@@ -80,6 +80,8 @@ public final class UiText {
             case "Какой голос твой?": return "Which voice is yours?";
             case "Коснись текста, чтобы слушать с этой реплики. Нажми на подпись, чтобы исправить говорящего.": return "Tap the text to play from that point. Tap a label to correct the speaker.";
             case "Кто говорит?": return "Who is speaking?";
+            case "Какую часть исправить?": return "Which part should change?";
+            case "Всю реплику": return "Entire turn";
             case "Мой голос": return "My voice";
             case "Начать расшифровку": return "Start transcription";
             case "Не удалось выделить два голоса с чёткими репликами.": return "Could not separate two voices with clear speech.";

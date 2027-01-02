@@ -1,8 +1,10 @@
-# Pura Call Recorder 2.2.1 · test build 2211
+# Pura Call Recorder 2.2.1 · test build 2212
+
+**One paragraph per speaker turn.** Consecutive lines by the same speaker now appear together. Tap the speaker label to correct the entire paragraph or a single timed fragment. Saved transcripts work without running recognition again.
 
 Pura adds punctuation to Russian transcripts and summary quotes on the phone, including saved results. Rules can miss questions conveyed by intonation.
 
-If two people appear as three or more voices, listen to the lines first. Tap **Two people in this call**, select every voice that belongs to you and tap **Apply**. Check any suggestions from your voice sample. The other caller's name appears only if contact names are enabled and a match is available. The feature is unavailable for conferences. [Build map](single/README.md) · [Tests](TEST.md#сборка-2211)
+If two people appear as three or more voices, listen to the lines first. Tap **Two people in this call**, select every voice that belongs to you and tap **Apply**. Check any suggestions from your voice sample. The other caller's name appears only if contact names are enabled and a match is available. The feature is unavailable for conferences. [Build map](single/README.md) · [Tests](TEST.md#сборка-2212)
 
 This branch removes the three-minute transcription limit. Open a recording and tap **Transcript → Start transcription**. Keep the screen open until saving finishes. Reopening the same recording brings back the encrypted transcript, notes and speaker corrections. **Delete transcript** keeps the audio and voice profile. Removing a recording in Pura also removes its transcript. Clearing app data or uninstalling Pura removes all saved results.
 

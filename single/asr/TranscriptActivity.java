@@ -21,6 +21,7 @@ public final class TranscriptActivity extends SpeechPage {
     private static final int PAGE=50;
     private String contact="";
     private final List<TextView> labels=new ArrayList<>();
+    private List<Paragraph> blocks=Collections.emptyList();
     private TextView assignment,status;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);screen(t("Расшифровка"));
@@ -158,7 +159,7 @@ public final class TranscriptActivity extends SpeechPage {
         assignment.setText(profileError?t("Не удалось прочитать профиль. Создай образец заново."):
             result.me<0?t("Голоса без имён"):(result.manual?t("Выбрано вручную"):t("Совпадение с образцом"))+" · "+generic(result.me)+" — "+t("Я"));
         for(int i=0;i<labels.size();i++){
-            Line line=result.lines.get(page*PAGE+i);
+            Line line=result.lines.get(blocks.get(page*PAGE+i).from);
             TextView v=labels.get(i);
             v.setText(label(line.id)+"     "+clock(line.time));
             v.setTextColor(result.me>=0 && line.id==result.me?s.c.accent:s.c.sub);
@@ -219,13 +220,30 @@ public final class TranscriptActivity extends SpeechPage {
             render();persist();
         });
     }
-    private void edit(Line line){
+    // FIX: allow correcting a single part even when the displayed voice was merged manually.
+    private void edit(Paragraph block){
+        if(block.to==block.from+1){assign(block);return;}
+        String[] parts=new String[1+block.to-block.from];
+        parts[0]=t("Всю реплику");
+        for(int i=block.from;i<block.to;i++){
+            Line line=result.lines.get(i);
+            parts[1+i-block.from]=clock(line.time)+"   "+excerpt(line.text);
+        }
+        new AlertDialog.Builder(this).setTitle(t("Какую часть исправить?")).setItems(parts,(d,i)->{
+            int index=block.from+i-1;
+            assign(i==0?block:new Paragraph(index,index+1));
+        }).show();
+    }
+    private void assign(Paragraph block){
         int n=result.count;
         String[] items=new String[n+2];
         for(int i=0;i<n;i++)items[i]=label(i);
         items[n]=generic(BOTH);items[n+1]=generic(UNKNOWN);
         new AlertDialog.Builder(this).setTitle(t("Кто говорит?")).setItems(items,(d,i)->{
-            line.id=i<n?i:i==n?BOTH:UNKNOWN;refresh();persist();
+            int id=i<n?i:i==n?BOTH:UNKNOWN;
+            if(result.lines.get(block.from).id==id)return;
+            for(int j=block.from;j<block.to;j++)result.lines.get(j).id=id;
+            render(block.from);persist();
         }).show();
     }
     // FIX: tabs share the same in-memory result and speaker corrections.
@@ -310,7 +328,8 @@ public final class TranscriptActivity extends SpeechPage {
             },time.getHour(),time.getMinute(),true).show();
         },d.getYear(),d.getMonthValue()-1,d.getDayOfMonth()).show();
     }
-    private void render(){
+    private void render(){render(-1);}
+    private void render(int anchor){
         reset();labels.clear();
         LinearLayout bar=s.box(true);bar.setBackground(s.shape(s.c.card,26));
         bar.setPadding(s.dp(3),s.dp(3),s.dp(3),s.dp(3));list.addView(bar,-1,-2);
@@ -335,19 +354,29 @@ public final class TranscriptActivity extends SpeechPage {
         }
         s.action(first,t("Мой голос"),"calls",v->voice());
         info(first,t("Коснись текста, чтобы слушать с этой реплики. Нажми на подпись, чтобы исправить говорящего."));
-        int start=page*PAGE,end=Math.min(start+PAGE,result.lines.size());
-        if(result.lines.size()>PAGE)info(first,(start+1)+" – "+end+" / "+result.lines.size());
+        // FIX: calculate pages after merging adjacent turns, including restored and relabeled ones.
+        blocks=paragraphs(result.lines);
+        int target=-1;
+        if(anchor>=0){
+            for(int i=0;i<blocks.size();i++)if(blocks.get(i).to>anchor){target=i;page=i/PAGE;break;}
+        }
+        page=Math.min(page,Math.max(0,blocks.size()-1)/PAGE);
+        int start=page*PAGE,end=Math.min(start+PAGE,blocks.size());
+        if(blocks.size()>PAGE)info(first,(start+1)+" – "+end+" / "+blocks.size());
         if(page>0)s.action(first,t("Предыдущие реплики"),null,v->{page--;render();});
-        for(Line line:result.lines.subList(start,end)){
+        for(int index=start;index<end;index++){
+            Paragraph block=blocks.get(index);
+            Line line=result.lines.get(block.from);
             LinearLayout c=s.card(list);
             TextView who=title(c,"");who.setTextSize(15);who.setMinHeight(s.dp(44));
-            who.setOnClickListener(v->edit(line));labels.add(who);
-            TextView words=info(c,Punctuation.format(line.text));words.setTextSize(18);words.setTextColor(s.c.ink);
+            who.setOnClickListener(v->edit(block));labels.add(who);
+            TextView words=info(c,Punctuation.format(block.text(result.lines)));words.setTextSize(18);words.setTextColor(s.c.ink);
             words.setMinHeight(s.dp(48));words.setLineSpacing(s.dp(4),1);
             words.setOnClickListener(v->listen(getIntent().getData(),Math.max(0,line.time-.15f),0));
+            if(index==target)c.post(()->{if(c.getParent()==list)((ScrollView)list.getParent()).scrollTo(0,c.getTop());});
         }
         LinearLayout actions=s.card(list);
-        if(end<result.lines.size())button(actions,t("Следующие реплики"),()->{page++;render();});
+        if(end<blocks.size())button(actions,t("Следующие реплики"),()->{page++;render();});
         if(page>0)s.action(actions,t("Предыдущие реплики"),null,v->{page--;render();});
         removeAction(actions);
         refresh();

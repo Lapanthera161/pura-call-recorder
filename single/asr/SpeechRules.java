@@ -18,6 +18,34 @@ final class SpeechRules {
         String text;
         Line(float at,int speaker,String word){time=last=at;id=speaker;text=word;}
     }
+    // FIX: group only for display. Keep the original fragment indices for editing, notes and seeking.
+    static final class Paragraph {
+        final int from,to;
+        Paragraph(int from,int to){this.from=from;this.to=to;}
+        String text(List<Line> lines){
+            Line previous=lines.get(from);
+            if(to==from+1)return previous.text;
+            StringBuilder words=new StringBuilder(previous.text);
+            for(int i=from+1;i<to;i++){
+                Line next=lines.get(i);
+                boolean pause=next.time-previous.last>=1.2f;
+                if(pause && words.length()>0 && ".?!…".indexOf(words.charAt(words.length()-1))<0)words.append('…');
+                words.append(' ').append(next.text);
+                previous=next;
+            }
+            return words.toString();
+        }
+    }
+    static List<Paragraph> paragraphs(List<Line> lines){
+        List<Paragraph> blocks=new ArrayList<>();
+        for(int start=0;start<lines.size();){
+            int id=lines.get(start).id,end=start+1;
+            if(id>=0)while(end<lines.size() && lines.get(end).id==id)end++;
+            blocks.add(new Paragraph(start,end));
+            start=end;
+        }
+        return blocks;
+    }
     static int at(List<Turn> a,float time){
         int found=UNKNOWN, near=UNKNOWN;
         float distance=.22f;
