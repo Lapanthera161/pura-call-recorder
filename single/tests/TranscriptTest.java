@@ -75,6 +75,19 @@ public final class TranscriptTest {
         data.day=java.time.LocalDate.of(2026,12,31).toEpochDay();
         data.manual=true;data.me=1;data.lines.get(0).id=BOTH;
         SecretKey key=KeyGenerator.getInstance("AES").generateKey();
+        // TEST: repair a cached over-split call without changing its text or timing.
+        TranscriptData split=new TranscriptData(Arrays.asList(new Line(1,0,"я"),new Line(4,1,"да"),
+            new Line(6,2,"продолжу"),new Line(9,BOTH,"вместе"),new Line(10,UNKNOWN,"шум")),3,12);
+        split.lines.get(2).last=7;split.day=data.day;
+        ok(split.pair(new boolean[]{false,false,false})==null && split.pair(new boolean[]{true,true,true})==null);
+        ok(split.pair(new boolean[]{true,false})==null);
+        TranscriptData pair=split.pair(new boolean[]{true,false,true});
+        ok(pair.count==2 && pair.manual && pair.me==0 && pair.day==split.day);
+        ok(split.lines.get(2).id==2 && split.me==UNKNOWN && split.count==3);
+        TranscriptData fixed=TranscriptData.open(pair.seal("pair",key),"pair",key);
+        ok(fixed.lines.get(0).id==0 && fixed.lines.get(1).id==1 && fixed.lines.get(2).id==0);
+        ok(fixed.lines.get(3).id==BOTH && fixed.lines.get(4).id==UNKNOWN && fixed.manual && fixed.me==0);
+        ok(fixed.lines.get(2).last==7 && fixed.lines.get(2).time==6 && fixed.lines.get(2).text.equals("продолжу"));
         byte[] sealed=data.seal("file-a",key);
         ok(!Arrays.equals(sealed,data.seal("file-a",key)));
         ok(!new String(sealed,StandardCharsets.UTF_8).contains("документы"));

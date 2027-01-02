@@ -95,6 +95,20 @@ final class SpeechRules {
         for(int i=0;i<b.length;i++)out[i]+=b[i];
         return unit(out);
     }
+    // FIX: propose a split only for the explicit two-person review. Never silently label a third party.
+    static boolean[] suggest(float[] profile,float[][] speakers){
+        if(profile==null || speakers.length<2)return null;
+        boolean[] mine=new boolean[speakers.length];
+        float low=1,high=-1;
+        int matches=0;
+        for(int i=0;i<speakers.length;i++){
+            float s=score(profile,speakers[i]);
+            if(s < -1.01f)return null;
+            if(s>=.32f){mine[i]=true;matches++;low=Math.min(low,s);}
+            else high=Math.max(high,s);
+        }
+        return matches>0 && matches<mine.length && low-high>=.10f ? mine:null;
+    }
     static int owner(float[] profile,float[][] speakers){
         if(profile==null || speakers.length!=2)return UNKNOWN;
         float a=score(profile,speakers[0]),b=score(profile,speakers[1]);

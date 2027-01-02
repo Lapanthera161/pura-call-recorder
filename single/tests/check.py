@@ -46,6 +46,9 @@ assert 'canRequestPackageInstalls()' in updates and 'App.self.busy' in updates
 notes=(p/'asr/TranscriptActivity.java').read_text('utf-8')
 # // TEST: no preview cutoff, no raw audio or contact fields in saved transcripts.
 engine=(p/'asr/SpeechEngine.java').read_text('utf-8')
+# // TEST: apply the same typography to restored lines and summary quotes.
+assert 'Punctuation.format(line.text)' in notes and 'excerpt(Punctuation.format(l.text))' in notes
+assert '!group && result.count>2' in notes and 'result.pair(' in notes
 assert 'TooLong' not in engine and 'SpeechWindows' in engine and 'transcribe(' in engine
 assert 'TranscriptStore' in notes and 'result.notes' in notes and 'до закрытия экрана' not in notes
 storage=(p/'asr/TranscriptStore.java').read_text('utf-8')
@@ -187,7 +190,7 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2210' and m.get(a+'versionName')=='2.2.1'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2211' and m.get(a+'versionName')=='2.2.1'
 assert app.get(a+'allowBackup')=='false'
 assert len(app.findall('provider'))==2
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
@@ -236,7 +239,7 @@ if len(sys.argv)>1:
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x8a2' in xml and '2.2.1' in xml
+    assert '0x8a3' in xml and '2.2.1' in xml
     assert xml.count('E: uses-permission')==9 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.

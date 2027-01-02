@@ -42,14 +42,26 @@ final class TranscriptData {
     TranscriptData(List<Line> lines,int count,float seconds){
         this.lines=lines;this.count=count;this.seconds=seconds;
     }
-    TranscriptData snapshot(){
+    // FIX: change labels only after confirmation, keeping quote indices and the original snapshot intact.
+    TranscriptData pair(boolean[] mine){
+        if(count<3 || mine.length!=count)return null;
+        int selected=0;
+        for(boolean checked:mine)if(checked)selected++;
+        if(selected==0 || selected==count)return null;
+        TranscriptData next=copy(2);
+        for(Line line:next.lines)if(line.id>=0)line.id=mine[line.id]?0:1;
+        next.manual=true;next.me=0;next.profileTag="";
+        return next;
+    }
+    TranscriptData snapshot(){return copy(count);}
+    private TranscriptData copy(int newCount){
         List<Line> copy=new ArrayList<>(lines.size());
         for(Line l:lines){
             Line next=new Line(l.time,l.id,l.text);
             next.last=l.last;
             copy.add(next);
         }
-        TranscriptData saved=new TranscriptData(copy,count,seconds);
+        TranscriptData saved=new TranscriptData(copy,newCount,seconds);
         saved.manual=manual;saved.me=me;saved.profileTag=profileTag;saved.day=day;saved.dates=dates;
         return saved;
     }

@@ -116,6 +116,13 @@ public final class UiText {
             case "Удалить профиль": return "Delete profile";
             case "Удалить профиль голоса?": return "Delete voice profile?";
             case "Указать свой голос": return "Identify my voice";
+            case "Здесь двое": return "Two people in this call";
+            case "Отметь свои голоса. Остальные получат имя собеседника. Сначала можно прослушать реплики ниже.": return "Select your voices. The others will be labeled as the other caller. You can listen to the lines below first.";
+            case "Проверить голоса": return "Check voices";
+            case "Проверь свои голоса по образцу": return "Review voices matched to your sample";
+            case "Отметь все свои голоса": return "Select all your voices";
+            case "Применить": return "Apply";
+            case "Выбери хотя бы один голос для каждого участника.": return "Select at least one voice and leave at least one unchecked.";
             case "Это мой голос": return "This is my voice";
             case "Я": return "Me";
             case "После потери связи": return "After connection loss";

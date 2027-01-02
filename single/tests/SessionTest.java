@@ -3,9 +3,9 @@ package local.pura;
 public class SessionTest {
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
-        expect(!Session.accept(1000,true,false,2210));
-        expect(!Session.accept(2000,false,false,2210));
-        expect(!Session.accept(2000,true,true,2210));
+        expect(!Session.accept(1000,true,false,2211));
+        expect(!Session.accept(2000,false,false,2211));
+        expect(!Session.accept(2000,true,true,2211));
         expect(!Session.accept(2000,true,false,1501));
         expect(!Session.accept(2000,true,false,1500));
         expect(!Session.accept(2000,true,false,1400));
@@ -40,7 +40,8 @@ public class SessionTest {
         expect(!Session.accept(2000,true,false,2201));
         // TEST: reject 2.2.0 workers after the upgrade.
         expect(!Session.accept(2000,true,false,2202));
-        expect(Session.accept(2000,true,false,2210));
+        expect(!Session.accept(2000,true,false,2210));
+        expect(Session.accept(2000,true,false,2211));
         // TEST: only the same bound session can complete a late, explicit command.
         Object ui=new Object();
         Logic.StartGate start=new Logic.StartGate(100,4,ui);

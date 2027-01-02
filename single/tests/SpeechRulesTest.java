@@ -32,6 +32,13 @@ public class SpeechRulesTest {
         check(owner(x,new float[][]{x,near})==-1 && owner(x,new float[][]{null,x})==-1);
         check(owner(x,new float[][]{y,x})==1 && owner(x,new float[][]{x,y})==0);
         check(owner(x,new float[][]{x,x,y})==-1 && owner(x,new float[][]{y,y})==-1);
+        // TEST: a split voice can be suggested only when a clear profile boundary exists.
+        check(Arrays.equals(suggest(x,new float[][]{x,y,near}),new boolean[]{true,false,true}));
+        check(Arrays.equals(suggest(x,new float[][]{y,near,y}),new boolean[]{false,true,false}));
+        check(suggest(x,new float[][]{x,near,near})==null);
+        check(suggest(x,new float[][]{null,x,y})==null);
+        check(suggest(null,new float[][]{x,y,x})==null);
+        check(suggest(x,new float[][]{y,y,y})==null);
         check(unit(new float[]{0,0})==null && unit(new float[]{Float.NaN})==null);
         check(merge(x,y)==null && merge(x,near)!=null);
         check(reference(a,0).size()==2 && reference(a,0).stream().allMatch(t->t.end<=1.1f || t.start>=2));

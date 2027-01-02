@@ -213,7 +213,8 @@ final class SpeechEngine {
         }finally{d.release();}
         active();
         result.speakers=new float[ids.size()][];
-        if(ids.size()>0 && ids.size()<=2){
+        // FIX: a third fragment must not disable profile suggestions for a split voice.
+        if(ids.size()>0 && ids.size()<=6){
             SpeakerEmbeddingExtractor e=extractor();
             try{
                 for(int i=0;i<ids.size();i++)result.speakers[i]=embed(e,pcm,reference(result.turns,i));

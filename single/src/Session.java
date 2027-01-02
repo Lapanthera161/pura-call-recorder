@@ -2,7 +2,7 @@ package local.pura;
 // FIX: only accept the specific embedded service started by the device owner through ADB.
 final class Session {
     static final String PKG="com.huawei.phone.recorder", AUTH=PKG+".single";
-    static final int VERSION=2210;
+    static final int VERSION=2211;
     static final String NAME="2.2.1", GUIDE="2.1.0";
     // FIX: probe before any server starts. A slow Binder handshake must never trigger a second launch.
     // The USB and Wi-Fi commands set a fixed via value. Keep in sync with Activation (wifi_check.py).

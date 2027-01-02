@@ -103,7 +103,7 @@ public final class TranscriptActivity extends SpeechPage {
     }
     @Override protected void onResume(){
         super.onResume();
-        if(result!=null){
+        if(result!=null && !processing()){
             int before=result.me;String prior=result.profileTag;identify();
             if(live!=null && !prior.equals(result.profileTag) && !profileError)persist();
             if(summary){if(before!=result.me)render();}
@@ -170,6 +170,55 @@ public final class TranscriptActivity extends SpeechPage {
                 result.me=i==2?UNKNOWN:i;result.manual=true;result.profileTag="";refresh();persist();
             }).show();
     }
+    // FIX: also works for a saved 2210 result. Group calls never infer the other person's identity.
+    private void review(){
+        if(saving || group || result.count<2)return;
+        if(live!=null || result.count>6 || !store.exists()){review(live);return;}
+        TranscriptData cached=result;
+        process(t("Проверить голоса"),stage->{
+            try{
+                SpeechEngine.Result part=saved.preview(stage);
+                if(part.speakers.length!=cached.count)return (float[][])null;
+                // The first non-empty window establishes global ids. Never reuse an empty preview.
+                for(Line line:cached.lines)if(line.id>=0 && line.time<part.seconds)return part.speakers;
+            }catch(InterruptedException stopped){throw stopped;}
+            catch(Exception unavailable){return null;}
+            return null;
+        },voices->{live=voices;render();review(voices);});
+    }
+    private void review(float[][] voices){
+        if(group || result==null)return;
+        boolean[] proposal=null;
+        if(voices!=null){
+            try{proposal=suggest(store.read(),voices);}catch(Exception unavailable){profileError=true;}
+        }
+        if(result.count==2){
+            if(proposal!=null && !result.manual){
+                try{result.profileTag=store.tag();result.me=proposal[0]?0:1;refresh();persist();return;}
+                catch(Exception unavailable){profileError=true;}
+            }
+            choose();return;
+        }
+        final boolean[] mine=proposal==null?new boolean[result.count]:proposal;
+        String[] items=new String[result.count];
+        for(int i=0;i<items.length;i++){
+            items[i]=generic(i);
+            for(Line line:result.lines)if(line.id==i){
+                items[i]+="  ·  "+clock(line.time);break;
+            }
+        }
+        AlertDialog d=new AlertDialog.Builder(this)
+            .setTitle(proposal==null?t("Отметь все свои голоса"):t("Проверь свои голоса по образцу"))
+            .setMultiChoiceItems(items,mine,(box,i,checked)->mine[i]=checked)
+            .setNegativeButton(t("Отмена"),null)
+            .setPositiveButton(t("Применить"),null).show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            TranscriptData paired=result.pair(mine);
+            if(paired==null){notice(t("Выбери хотя бы один голос для каждого участника."));return;}
+            d.dismiss();result=paired;live=null;profileError=false;
+            render();persist();
+        });
+    }
     private void edit(Line line){
         int n=result.count;
         String[] items=new String[n+2];
@@ -189,7 +238,7 @@ public final class TranscriptActivity extends SpeechPage {
         v.setOnClickListener(view->{if(summary!=notes){summary=notes;render();}});
     }
     private void quote(LinearLayout card,Line l){
-        TextView v=info(card,"▶  "+clock(l.time)+"   "+label(l.id)+"\n"+excerpt(l.text));
+        TextView v=info(card,"▶  "+clock(l.time)+"   "+label(l.id)+"\n"+excerpt(Punctuation.format(l.text)));
         v.setTextColor(s.c.ink);v.setTextSize(16);v.setLineSpacing(s.dp(3),1);
         v.setOnClickListener(x->listen(getIntent().getData(),Math.max(0,l.time-.15f),0));
     }
@@ -268,13 +317,19 @@ public final class TranscriptActivity extends SpeechPage {
         tab(bar,false,t("Расшифровка"));tab(bar,true,t("Конспект"));
         if(summary){
             if(saving||saveFailed){status=info(s.card(list),"");savedStatus();}
-            showNotes();return;
+            if(result.notes!=null)showNotes();return;
         }
         LinearLayout first=s.card(list);
         title(first,clock(result.seconds)+"   ·   "+t("Голосов")+" "+result.count);
         status=info(first,"");savedStatus();
         assignment=info(first,"");
+        if(!group && result.count>2){
+            s.action(first,t("Здесь двое"),null,v->review());
+            info(first,t("Отметь свои голоса. Остальные получат имя собеседника. Сначала можно прослушать реплики ниже."));
+        }
         if(!group && result.count==2){
+            if(result.me<0 && !result.manual && store.exists() && live==null)
+                s.action(first,t("Проверить голоса"),null,v->review());
             s.action(first,t("Указать свой голос"),null,v->choose());
             s.divider(first,0);
         }
@@ -287,7 +342,7 @@ public final class TranscriptActivity extends SpeechPage {
             LinearLayout c=s.card(list);
             TextView who=title(c,"");who.setTextSize(15);who.setMinHeight(s.dp(44));
             who.setOnClickListener(v->edit(line));labels.add(who);
-            TextView words=info(c,line.text);words.setTextSize(18);words.setTextColor(s.c.ink);
+            TextView words=info(c,Punctuation.format(line.text));words.setTextSize(18);words.setTextColor(s.c.ink);
             words.setMinHeight(s.dp(48));words.setLineSpacing(s.dp(4),1);
             words.setOnClickListener(v->listen(getIntent().getData(),Math.max(0,line.time-.15f),0));
         }

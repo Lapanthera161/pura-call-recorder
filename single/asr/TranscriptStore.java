@@ -30,6 +30,11 @@ final class TranscriptStore {
             return engine.transcribe(file.getFileDescriptor(),status);
         }
     }
+    // FIX: recover the first window's voice samples on demand, without running ASR again.
+    SpeechEngine.Result preview(java.util.function.Consumer<String> status)throws Exception{
+        verify();
+        return SpeechEngine.load(app).run(SpeechEngine.read(app,audio),false,status);
+    }
     TranscriptData read()throws Exception{
         if(!exists())return null;
         verify();
