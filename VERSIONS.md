@@ -1,10 +1,12 @@
 # Версии Pura Запись
 
-**2 января 2027 · [Лицензия Pura, редакция 1.0](LICENSE)**. Условия использования Pura Запись и Pura Start опубликованы отдельно от сборок. Стабильная версия 2.1.1 (2112) и файлы выпуска остаются прежними.
+**2 января 2027 · [Лицензия Pura, редакция 1.0](LICENSE)**. Условия использования Pura Запись и Pura Start опубликованы отдельно от сборок.
 
-[Установка Pura 2.1.1](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
+[Установка Pura 2.2.0](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
 
 Выбери номер версии, чтобы открыть её исходники и инструкцию. У выпусков с готовым APK есть отдельная ссылка на загрузку. Архив **Code → Download ZIP** содержит исходники.
+
+**[2.2.0 · сборка 2202 · стабильный выпуск](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.0)** — локальная расшифровка русской речи до трёх минут на arm64, разделение двух голосов, «Мой голос», конспект с цитатами и черновик события в календаре. В Pura и Pura Start можно отдельно выбрать режим обновлений. [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/PuraStart-2.2.0-Windows-x64.zip) · [Исходники](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.0/single/README.md) · [Проверки](TEST.md#сборка-2202)
 
 **[2.1.1 · сборка 2112 · стабильный выпуск](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1)** — подтверждаемое создание отсутствующего `enable_record_auto_key` и проверка статуса в «Вызовах» на Mate 80 Pro, подготовка CallRecord до первого звонка, сохранение настройки Wi-Fi при обновлении. В Pura Start есть ручная проверка стабильных версий и проверка при запуске раз в сутки по желанию. [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) · [Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf) · [Карта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Проверки](TEST.md#сборка-2112).
 
@@ -22,6 +24,7 @@
 
 | Версия и исходники | Изменения | Установка |
 | --- | --- | --- |
+| [2.2.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0) | [Сборка 2202](README.md#что-нового-в-220) · Локальная расшифровка, «Мой голос», конспект, календарь и обновления. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/PuraStart-2.2.0-Windows-x64.zip) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0-Setup-EN.pdf) |
 | [2.1.1](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1) | [Сборка 2112](README.md#что-нового-в-211) · Статус автозаписи на Mate 80 Pro, подготовка папки до первого звонка и проверка обновлений Pura Start. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf) |
 | [2.1.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.0) | [Сборка 2103](README.md#что-нового-в-210) · Два языка, мастер настройки, сопряжение в одно нажатие, контроль записи в службе и подробные отчёты. | [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/PuraStart-2.1.0-Windows-x64.zip) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.0/Pura-2.1.0-Setup-EN.pdf) |
 | [2.1.0 · тестовая](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.0-preview.2100) | Сборка 2100 · Запуск через setsid с резервным nohup. | [Архив тестовой версии](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.0-preview.2100) |
@@ -42,7 +45,7 @@
 
 ## Как устроен проект
 
-- [Условия использования и распространения](LICENSE) · [Уведомления о компонентах 2.1.1](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices) · [Проверка лицензии](TEST.md#проверка-лицензии).
+- [Условия использования и распространения](LICENSE) · [Уведомления о компонентах 2.2.0](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0/notices) · [Проверка лицензии](TEST.md#проверка-лицензии).
 
 - **Для запуска 2.0.0** используй [Pura Start 2.0.0 и Platform Tools 37.0.1](README.md#pura-start-для-windows). В [PDF](docs/Pura-2.0.0-Setup-RU.pdf) на страницах 5–8 показаны папка, имена, направление звонков и переходы из «Вызовов».
 - **Для проверки обрыва USB с APK 1.6.0** есть отдельный [Pura Start USB test.3](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/pura-start-c636-test.3). [Инструкция и ограничения](TEST.md#проверка-usb-на-huawei). APK остаётся прежним.
