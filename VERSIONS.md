@@ -1,5 +1,13 @@
 # Версии Pura Запись
 
+**2 января 2027 · [Лицензия Pura, редакция 1.0](LICENSE)**. Условия использования Pura Запись и Pura Start опубликованы отдельно от сборок.
+
+[Установка Pura 2.2.0](README.md#установка-и-обновление) · [После перезагрузки](README.md#повторный-запуск) · [Релизы на GitHub](https://github.com/Lapanthera161/pura-call-recorder/releases)
+
+Выбери номер версии, чтобы открыть её исходники и инструкцию. У выпусков с готовым APK есть отдельная ссылка на загрузку. Архив **Code → Download ZIP** содержит исходники.
+
+**[2.2.0 · сборка 2202 · стабильный выпуск](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.0)** — локальная расшифровка русской речи до трёх минут на arm64, разделение двух голосов, «Мой голос», конспект с цитатами и черновик события в календаре. В Pura и Pura Start можно отдельно выбрать режим обновлений. [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/Pura-2.2.0.apk) · [Windows](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.2.0/PuraStart-2.2.0-Windows-x64.zip) · [Исходники](https://github.com/Lapanthera161/pura-call-recorder/tree/v2.2.0) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.0/single/README.md) · [Проверки](TEST.md#сборка-2202)
+
 **[2.1.1 · сборка 2112 · стабильный выпуск](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1)** — подтверждаемое создание отсутствующего `enable_record_auto_key` и проверка статуса в «Вызовах» на Mate 80 Pro, подготовка CallRecord до первого звонка, сохранение настройки Wi-Fi при обновлении. В Pura Start есть ручная проверка стабильных версий и проверка при запуске раз в сутки по желанию. [APK](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1.apk) · [Windows x64](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/PuraStart-2.1.1-Windows-x64.zip) · [PDF RU](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-RU.pdf) · [PDF EN](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/Pura-2.1.1-Setup-EN.pdf) · [Карта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Проверки](TEST.md#сборка-2112).
 
 **2.1.1 · сборка 2111 · локальная проверка** — на Huawei экран диагностики и копируемый отчёт показывают результат синхронизации статуса автозаписи с «Вызовами». Тестовый Pura Start проверяет APK 2111 и сохраняет запуск 2103 по USB. [Карта](single/README.md#карта-изменений-сборки-2111) · [Проверки](TEST.md#сборка-2111).
@@ -63,4 +71,4 @@
 
 Сохрани важные записи отдельно. Android проверяет подпись при обновлении. Самостоятельно подписанная сборка с другим ключом не установится поверх авторской. При удалении приложения можно потерять его настройки и локальные названия записей.
 
-После обновления запусти встроенную службу через Pura Start 1.6.1 или через ADB. На проверенном устройстве при обновлении с 1.5.1 до 1.6.0 сохранился режим «Все звонки». Перед следующим звонком проверь режим в Pura.
+После обновления запусти встроенную службу через Pura Start 2.2.0 или через ADB. На проверенном устройстве при обновлении с 1.5.1 до 1.6.0 сохранился режим «Все звонки». Перед следующим звонком проверь режим в Pura.

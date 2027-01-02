@@ -1,6 +1,8 @@
-# Pura 2.2.0 · тестовая сборка 2202
+# Pura 2.2.0 · стабильная сборка 2202
 
 ## Карта изменений сборки 2202
+
+- [Выпуск 2.2.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.0) · [Проверка комплекта](tests/release2202.py) · [Протокол](../TEST.md#сборка-2202).
 
 - [Сценарии проверки, ограничения и сборка](TEST-2202.md) · [Модели](speech_deps.py) · [Уведомления авторов](../notices/Speech-Components.txt).
 - [Проигрыватель](../src/Player.java) → [Карточка](../src/RecordingView.java) → [Расшифровка и конспект](asr/TranscriptActivity.java). [Обработка](asr/SpeechEngine.java), [границы реплик](asr/SpeechRules.java), [выдержки](asr/CallNotes.java), [даты](asr/CallDates.java), [проигрывание и отмена](asr/SpeechPage.java).

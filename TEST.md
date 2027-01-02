@@ -1,5 +1,19 @@
 # Проверка Pura Запись
 
+## Сборка 2202
+
+[Стабильный выпуск 2.2.0](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.2.0) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.0/single/README.md) · [Как повторить проверки](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.2.0/single/TEST-2202.md)
+
+- Android прошёл 24 группы проверок. Среди них границы реплик, короткие и одновременные голоса, правила голосового профиля, цитаты, отрицания, подтверждения и календарные даты на границе года. Семь групп проверок Pura Start охватили USB, Wi-Fi, интерфейс, выбор версии, неправильную контрольную сумму, подтверждение и возврат предыдущего файла.
+- На Huawei Pura с arm64 проверили обновление поверх предыдущей установки с сохранением записей и работающей службой. В двух коротких образцах определились один и два голоса соответственно. В диалоге проверили группировку реплик, подписи и конспект. Выбор даты открыли и отменили без сохранения события.
+- Качество на длинных разговорах и других моделях телефонов не оценивали. Проверки Mate 80 Pro и nova ниже относятся к предыдущим сборкам. Загрузка будущего стабильного обновления проверялась на тестовых данных. Установка ещё не вышедшей версии с GitHub не проверялась.
+- Комплект можно проверить из исходников тега командой `python single/tests/release2202.py ПАПКА_С_ФАЙЛАМИ`. Сложи в неё только восемь файлов из релиза без автоматически создаваемых GitHub архивов Source code.
+
+| Файл | SHA-256 |
+| --- | --- |
+| Pura-2.2.0.apk | `f9f7b60bf910c403b8718d4d6e2ceb19607dd88f0aea35a34662503047b3f09f` |
+| PuraStart-2.2.0-Windows-x64.zip | `2a94996559d7db67816981b849b37a0ba66a7b699a728ebe898e3dbde39b29a5` |
+
 ## Сборка 2112
 
 [Стабильный выпуск 2.1.1](https://github.com/Lapanthera161/pura-call-recorder/releases/tag/v2.1.1) · [Карта кода](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/README.md) · [Проверка комплекта](https://github.com/Lapanthera161/pura-call-recorder/blob/v2.1.1/single/tests/release2112.py) · [SHA-256](https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/SHA256SUMS.txt)
