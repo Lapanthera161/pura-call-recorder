@@ -1,0 +1,150 @@
+Лицензия Pura / Pura License
+Редакция 1.0 от 2 января 2027 г. / Version 1.0 dated 2 January 2027
+© 2026–2027 La_panthera (GitHub @Lapanthera161)
+
+РУССКИЙ
+
+1. На что распространяется лицензия
+
+La_panthera предоставляет эту лицензию в пределах принадлежащих ей исключительных
+прав на оригинальный код Pura Call Recorder («Pura Запись», Android) и Pura Start
+(Windows), включая их исходные тексты и исполняемые файлы. Далее каждая из этих
+программ называется Pura.
+
+Условия действуют с даты публикации для кода в этом репозитории, официальных
+выпусков, опубликованных к этой дате (включая v2.1.1), и последующих версий,
+для которых указана эта лицензия. Ранее предоставленные права сохраняются.
+
+2. Что можно делать бесплатно
+
+Правообладатель предоставляет простую (неисключительную) безвозмездную лицензию
+для всех стран на весь срок действия исключительного права. Можно скачивать,
+устанавливать, запускать и использовать Pura в личных и рабочих целях, в том
+числе в организациях, а также делать резервные копии.
+
+Можно делиться ссылками на официальные выпуски и бесплатно передавать их
+неизменённые файлы вместе с этой лицензией, уведомлениями об авторских правах
+и материалами, которые требуют лицензии сторонних компонентов.
+
+Можно читать и копировать исходный код, собирать и изменять его для собственного
+изучения и тестирования, а также предлагать изменения в официальный репозиторий.
+Права на просмотр и создание форков в рамках условий GitHub сохраняются.
+
+3. Когда нужно согласие
+
+Чтобы выпустить, опубликовать, передать другим лицам или предоставить им доступ
+к собственному приложению, модулю или сервису, в котором использован охраняемый
+код Pura либо его переработка, необходимо предварительное письменное согласие
+La_panthera. Это правило распространяется и на изменённые сборки Pura, и на
+продукты с другим названием или интерфейсом, даже если использована только часть
+кода. Оно одинаково для платных и бесплатных продуктов.
+
+Такое же согласие требуется для распространения исходного кода или его переработок
+вне разрешённых этой лицензией случаев и для продажи копий Pura. Указание автора
+или ссылка на репозиторий сами по себе согласия не заменяют. Все права, которые
+эта лицензия не предоставляет, сохраняются за соответствующими правообладателями.
+
+Можно независимо реализовать аналогичные функции без использования охраняемого
+кода Pura. Эта лицензия не ограничивает права на собственные записи пользователя.
+
+4. Сторонние компоненты и исключения
+
+На сторонние компоненты действуют их собственные лицензии. Условия Pura
+не ограничивают права, предоставленные этими лицензиями, и права, которые
+применимый закон не позволяет ограничить договором.
+
+В частности, для версий со SPAKE2 Android (LGPL-3.0) разрешается изменять
+и заменять библиотеку, использовать необходимый код приложения для повторной
+сборки и связывания с изменённой библиотекой, устанавливать и запускать результат,
+а также проводить обратную разработку для отладки таких изменений в объёме,
+предусмотренном LGPL-3.0. Отдельного согласия для этих действий не требуется.
+
+5. Как получить разрешение
+
+Оставьте запрос для La_panthera в разделе Issues официального репозитория.
+Укажите нужный код, название продукта и способ распространения. Обсуждение
+публичное. Не прикладывайте секреты, личные данные или записи звонков.
+Сам запрос и отсутствие ответа не означают согласия.
+https://github.com/Lapanthera161/pura-call-recorder/issues
+
+Приступая к использованию Pura на условиях этой лицензии после ознакомления
+с её текстом, вы принимаете эти условия. При расхождениях между текстами
+на двух языках применяется русская версия в пределах, допускаемых законом.
+
+ENGLISH
+
+1. Scope
+
+La_panthera grants this license to the extent of her rights in the original code
+of Pura Call Recorder (Android) and Pura Start (Windows), including their source
+code and executables. Each program is referred to below as Pura.
+
+From the date of publication, these terms cover the code in this repository,
+official releases published by that date (including v2.1.1), and later versions
+that specify this license. Previously granted rights remain in effect.
+
+2. What you may do free of charge
+
+The rights holder grants a worldwide, royalty-free, non-exclusive license for
+the duration of the applicable copyright. You may download, install, run, use
+and back up Pura for personal and professional purposes, including use within
+organizations.
+
+You may share links to official releases and redistribute their unmodified files
+free of charge together with this license, copyright notices and any materials
+required by third-party licenses.
+
+You may read, copy, build and modify the source code for your own study and
+testing, and propose changes to the official repository. Rights to view and
+fork the repository under GitHub's terms remain unaffected.
+
+3. When you need permission
+
+You need prior written consent from La_panthera to release, publish, distribute
+or make available to others your own application, module or service that uses
+protected Pura code or an adaptation of it. This includes modified Pura builds
+and products under another name or with a different interface, even if only
+part of the code is used. This applies to both free and paid products.
+
+The same consent is required to redistribute the source code or adaptations
+outside the permissions of this license and to sell copies of Pura. Crediting
+the author or linking to the repository does not replace consent. All rights
+not granted by this license remain with their respective holders.
+
+You may independently implement similar functionality without using protected
+Pura code. This license does not restrict users' rights in their own recordings.
+
+4. Third-party components and exceptions
+
+Third-party components remain subject to their own licenses. These terms do
+not limit rights granted by those licenses or rights that applicable law
+does not allow a contract to restrict.
+
+In particular, for versions using SPAKE2 Android (LGPL-3.0), you may modify
+and replace the library, use the necessary application code to rebuild and
+relink with a modified library, install and run the result, and reverse
+engineer to debug those changes to the extent provided by LGPL-3.0. No
+separate consent is needed for these activities.
+
+5. How to request permission
+
+Contact La_panthera through Issues in the official repository. Identify the
+code, your product and how you plan to distribute it. Issues are public.
+Do not post secrets, personal data or call recordings. A request or a lack
+of response does not constitute consent.
+https://github.com/Lapanthera161/pura-call-recorder/issues
+
+By beginning to use Pura under this license after reading it, you accept
+these terms. If the two texts differ, the Russian version prevails to the
+extent permitted by law.
+
+Материалы выпуска 2.1.1 / Release 2.1.1 resources
+
+Уведомления и лицензии компонентов / Component notices and licenses
+https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1/notices
+
+Код приложения / Corresponding application code
+https://github.com/Lapanthera161/pura-call-recorder/tree/v2.1.1
+
+SPAKE2 Android 2.2.1 и инструкция BUILD-RU.txt / Source and rebuild instructions
+https://github.com/Lapanthera161/pura-call-recorder/releases/download/v2.1.1/spake2-android-2.2.1-source.zip
