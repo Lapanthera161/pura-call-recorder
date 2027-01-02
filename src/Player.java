@@ -868,6 +868,21 @@ public class Player extends Activity {
     private void dropFocus(){
         if(focus!=null){AudioFocusRequest old=focus;focus=null;audio.abandonAudioFocusRequest(old);}
     }
+    // FIX: pass the selected content URI only to our private screen, never a path or a raw number.
+    boolean hasTranscript(){
+        return getPackageManager().resolveActivity(transcriptIntent(),0)!=null;
+    }
+    private Intent transcriptIntent(){
+        return new Intent().setClassName(this,"local.pura.TranscriptActivity");
+    }
+    void transcript(){
+        Row r=detailed;
+        if(r==null || !hasTranscript())return;
+        pause();
+        startActivity(transcriptIntent().setData(r.uri)
+            .putExtra("group",r.group).putExtra("date",r.track.caption).putExtra("callTime",r.track.startMillis())
+            .putExtra("contact",!r.group && namesAllowed()?contact(r):""));
+    }
     void pauseDetail(){pause();}
     private void pause(){
         waitingForFocus=null;playWhenReady=false;

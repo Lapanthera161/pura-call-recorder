@@ -28,12 +28,25 @@ for night in (False,True):
         assert (y+.05)/(x+.05)>=4.5,(fg,bg)
 assert 'getInsetsController(' not in (p.parent/'src/PuraColors.java').read_text(encoding="utf-8")
 # // TEST: optional contacts, optional read-only call history, GitHub update check.
-assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.READ_CALL_LOG','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.ACCESS_WIFI_STATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WRITE_SECURE_SETTINGS']
+assert [x.get(a+'name') for x in m.findall('uses-permission')]==['android.permission.READ_CONTACTS','android.permission.READ_CALL_LOG','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.ACCESS_WIFI_STATE','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.WRITE_SECURE_SETTINGS','android.permission.RECORD_AUDIO','android.permission.REQUEST_INSTALL_PACKAGES']
 updates=(p/'src/Updates.java').read_text(encoding="utf-8")
 assert 'getBoolean("daily",false)' in updates and 'setInstanceFollowRedirects(false)' in updates
 assert 'api.github.com/repos/' in updates and 'Lapanthera161/pura-call-recorder' in updates
 assert not any(k in updates for k in ('getPhone','getDeviceId','getSubscriberId','getFilesDir','getContentResolver','getOutputStream','getExternalStorageDirectory'))
 assert not any('openConnection(' in f.read_text(encoding='utf-8') for f in (p/'src').glob('*.java') if f.name!='Updates.java')
+# // TEST: one private read-only APK provider, signer and downgrade checks.
+delivery=(p/'src/UpdateFile.java').read_text('utf-8')
+provider=app.find("provider[@"+a+"name='local.pura.UpdateFile']")
+assert provider.get(a+'exported')=='false' and provider.get(a+'grantUriPermissions')=='true'
+assert 'MODE_READ_ONLY' in delivery and 'getApkContentsSigners()' in delivery and 'getLongVersionCode()' in delivery
+assert 'REQUEST_INSTALL_PACKAGES' in (p/'AndroidManifest.xml').read_text('utf-8')
+assert 'release.getBoolean("prerelease")' in updates and 'MessageDigest' in updates
+assert 'canRequestPackageInstalls()' in updates and 'App.self.busy' in updates
+# // TEST: calendar drafts require a user gesture and never write events or share a transcript.
+notes=(p/'asr/TranscriptActivity.java').read_text('utf-8')
+assert 'Intent.ACTION_INSERT' in notes and 'vnd.android.cursor.dir/event' in notes and 'CalendarContract.Events.CONTENT_URI' in notes
+assert 'getContentResolver().insert' not in notes and 'CalendarContract.Events.DESCRIPTION' not in notes
+assert not any('CALENDAR' in x.get(a+'name') for x in m.findall('uses-permission'))
 assert not m.findall('queries')
 # // TEST: opt-in and fail closed. Keep names outside persistent storage and dialer policy.
 names=(p.parent/'src/ContactNames.java').read_text(encoding='utf-8')
@@ -161,9 +174,9 @@ assert alias.get(a+'targetActivity')=='local.pura.RecordingSettings'
 assert alias.get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert app.find("activity[@"+a+"name='local.pura.RecordingSettings']").get(a+'exported')=='false'
 assert app.find('service/intent-filter/action').get(a+'name')=='com.android.phone.action.voiceRecoderService'
-assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2112' and m.get(a+'versionName')=='2.1.1'
+assert m.get('package')=='com.huawei.phone.recorder' and m.get(a+'versionCode')=='2202' and m.get(a+'versionName')=='2.2.0'
 assert app.get(a+'allowBackup')=='false'
-assert len(app.findall('provider'))==1
+assert len(app.findall('provider'))==2
 assert app.find('provider').get(a+'permission')=='android.permission.INTERACT_ACROSS_USERS_FULL'
 assert app.find('service').get(a+'permission')=='android.permission.MODIFY_PHONE_STATE'
 assert not any(x.get(a+'exported')=='true' and x.get(a+'name')!='local.pura.Home' and not x.get(a+'permission') for x in app)
@@ -182,12 +195,25 @@ if len(sys.argv)>1:
     with zipfile.ZipFile(path) as z:
         assert not z.testzip()
         assert not any(t.lower().endswith(('.apk','.jks','.p12','.m4a','.wav')) for t in z.namelist())
-        dex=z.read("classes.dex")
+        # // TEST: check packaged models and private screens on the installed ABI.
+        for item in ['segment.onnx','voice.onnx','giga.onnx','tokens.txt']:
+            assert z.getinfo('assets/speech/'+item).file_size>100
+        for name in ['GigaAM-LICENSE.txt','pyannote-LICENSE.txt','ONNXRuntime-MIT.txt','Speech-Components.txt','Shizuku-Apache-2.0.txt']:
+            assert z.read(name)==(p.parent/'notices'/name).read_bytes()
+        assert 'lib/arm64-v8a/libsherpa-onnx-jni.so' in z.namelist()
+        dex=b''.join(z.read(k) for k in z.namelist() if k.endswith('.dex'))
+        for screen in ['VoiceSetup','TranscriptActivity']:
+            assert ('local/pura/'+screen+';').encode() in dex
+            assert app.find("activity[@"+a+"name='local.pura."+screen+"']").get(a+'exported')=='false'
+        for file in (p/'asr').glob('*.java'):
+            speech=file.read_text('utf-8')
+            assert not any(k in speech for k in ('java.net.', 'openOutputStream(', 'getExternalStorageDirectory','android.util.Log'))
+            if file.stem!='VoiceSetup':assert 'AudioRecord' not in speech
         for t in (b'local/pura/SingleServer;',b'local/pura/AudioWorker;',b'local/pura/Player;',b'com/android/phone/recorder/RecorderServer;',b'moe/shizuku/server/IShizukuServiceConnection;'):
             assert t in dex,t
         assert b'moe.shizuku.privileged.api' not in dex
     xml=subprocess.check_output([sys.argv[2],'dump','xmltree',path,'AndroidManifest.xml']).decode('utf-8','replace')
-    assert all(t not in xml for t in ('WRITE_CALL_LOG','REQUEST_INSTALL_PACKAGES','sharedUserId','android:debuggable','ShizukuProvider'))
+    assert all(t not in xml for t in ('WRITE_CALL_LOG','sharedUserId','android:debuggable','ShizukuProvider'))
     # // TEST: the new binder answer must be compiled into this exact APK.
     assert b'PURA_START' in dex and b'usb-setsid' in dex and b'wifi-nohup' in dex
     assert b'local/pura/DiagnosticsActivity;' in dex and b'local/pura/DiagnosticsTest;' not in dex
@@ -197,12 +223,13 @@ if len(sys.argv)>1:
     assert b'Logic$StartGate;' in dex and b'Logic$TimerGuard;' in dex
     assert b'autoRecord' in dex and b'auto_all' in dex
     assert b'local/pura/CallGuard;' in dex and b'guard-kept' in dex and b'CallGuardTest;' not in dex
-    assert '0x840' in xml and '2.1.1' in xml
-    assert xml.count('E: uses-permission')==7 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
+    assert '0x89a' in xml and '2.2.0' in xml
+    assert xml.count('E: uses-permission')==9 and 'android.permission.INTERNET' in xml and 'android.permission.READ_CONTACTS' in xml
     assert 'android.permission.READ_CALL_LOG' in xml and b'local/pura/CallDirections;' in dex
     # // TEST: ship the private catalog, never its test harness.
     assert b'local/pura/CatalogStore;' in dex and b'local/pura/CatalogTest;' not in dex
     assert b'local/pura/JournalTile;' in dex and 'android.permission.BIND_QUICK_SETTINGS_TILE' in xml
     assert b'local/pura/RecordingRules;' in dex and b'local/pura/RecordingSettings;' in dex
-    assert xml.count('E: provider')==1 and xml.count('E: service')==4
+    assert 'android.permission.REQUEST_INSTALL_PACKAGES' in xml and 'android.permission.INSTALL_PACKAGES' not in xml
+    assert xml.count('E: provider')==2 and xml.count('E: service')==4
 print('PASS: standalone manifest, narrow bridge, fixed update URL, no manager, private player')

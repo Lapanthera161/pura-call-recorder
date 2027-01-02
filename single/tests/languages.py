@@ -27,6 +27,8 @@ def keys(block):
 java=src('src/UiText.java')
 shared=next(line for line in src('single/Build.ps1').splitlines() if line.startswith('$java+='))
 files=list((root/'single/src').glob('*.java'))+[root/'src'/(n+'.java') for n in re.findall("'([A-Za-z0-9]+)'",shared) if n!='UiText']
+# Russian lexical rules describe the input audio, not the UI.
+files.extend(p for p in (root/'single/asr').glob('*.java') if p.stem not in {'CallDates','CallNotes'})
 used=set().union(*(literals(src(p)) for p in files))
 assert used-keys(java)=={'Русский',' г.','на связи'},used-keys(java)
 # // TEST: keep the English setup instruction within four lines on the reference phone.

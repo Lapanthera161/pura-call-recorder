@@ -1,4 +1,12 @@
-# Pura 2.1.1 · сборка 2112
+# Pura 2.2.0 · тестовая сборка 2202
+
+## Карта изменений сборки 2202
+
+- [Сценарии проверки, ограничения и сборка](TEST-2202.md) · [Модели](speech_deps.py) · [Уведомления авторов](../notices/Speech-Components.txt).
+- [Проигрыватель](../src/Player.java) → [Карточка](../src/RecordingView.java) → [Расшифровка и конспект](asr/TranscriptActivity.java). [Обработка](asr/SpeechEngine.java), [границы реплик](asr/SpeechRules.java), [выдержки](asr/CallNotes.java), [даты](asr/CallDates.java), [проигрывание и отмена](asr/SpeechPage.java).
+- [Настройки](src/SettingsHub.java) → [Мой голос](asr/VoiceSetup.java) → [Хранение профиля](asr/SpeechStore.java).
+- [Обновления Android](src/Updates.java) · [Правила проверки](src/ReleasePolicy.java) · [Выдача APK](src/UpdateFile.java) · [Обновления Windows](../windows/PuraStart.cs) · [Установщик Windows](../windows/StartInstaller.cs).
+- [Тесты Android](tests/) · [Тесты Windows](../windows/StartTest.cs).
 
 ## Карта изменений сборки 2112
 

@@ -64,6 +64,8 @@ public final class SettingsHub extends Activity {
         record=s.action(calls,UiText.t("Настройки записи"),"calls",v->startActivity(new Intent(this,RecordingSettings.class)));
         mode=description(calls,record);
         s.divider(calls,36);
+        s.action(calls,UiText.t("Мой голос"),"calls",v->startActivity(new Intent(this,VoiceSetup.class)));
+        s.divider(calls,36);
         s.action(calls,UiText.t("Доступ к записям и контактам"),"history",v->
             startActivity(new Intent(this,Player.class).putExtra("manageAccess",true)));
         s.note(list,UiText.t("Файлы → Внутренняя память → Sounds → CallRecord. В имени файла может быть номер."));

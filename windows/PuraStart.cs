@@ -14,10 +14,10 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 
 // FIX: the Windows helper has its own version. Keep trusted historical digests alongside the new build.
-[assembly: System.Reflection.AssemblyVersion("2.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Pura Start")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.1.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal sealed class Activation {
@@ -34,6 +34,7 @@ internal sealed class Activation {
     public const string Build1905="9e207cbb0a3aa581f80b2f2f1b11b173fd62993a15c72381250e123806f30c3f";
     public const string Build2000="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4";
     // FIX: preserve USB startup of 2103 and 2111. Only the matching test build can pair.
+    public const string Build2112="349ed2af8b8f89d66c5bc8948e246ae1ff3e32626b1bea1ed037579c221e2110";
     public const string Build2111="edf5e05e0254aee2f3672cc34d011f19ee5d0b13aaac1558c95cf0b4f3c186a4";
     public const string Build2103="22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21";
     // FIX: same fixed command as Session.LAUNCH. Probe once, then start exactly one worker.
@@ -44,10 +45,10 @@ internal sealed class Activation {
     public const string Status="dumpsys activity com.huawei.phone.recorder/local.pura.Home | grep -Eo 'PuraSingle enabled=[^ ]+ live=[^ ]+ recording=[^ ]+' | sort -u";
     const string Home="am start -W --user 0 -n com.huawei.phone.recorder/local.pura.Home";
     public static string Start(string hash) {
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2111 && hash!=Preview)throw new InvalidOperationException();
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2112 && hash!=Build2111 && hash!=Preview)throw new InvalidOperationException();
         return "p=$(pm path --user 0 com.huawei.phone.recorder | head -1 | cut -d: -f2); " +
             "test $(am get-current-user) = 0 && test -f \"$p\" && test \"$(sha256sum \"$p\" | cut -c1-64)\" = "+hash+" || exit 1; "+
-            (hash==Preview||hash==Build2111||hash==Build2103?"via=usb; "+LAUNCH:"CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &");
+            (hash==Preview||hash==Build2112||hash==Build2111||hash==Build2103?"via=usb; "+LAUNCH:"CLASSPATH=\"$p\" nohup app_process /system/bin --nice-name=pura_single local.pura.SingleServer </dev/null >/dev/null 2>&1 &");
     }
     readonly Func<string,string> adb;
     readonly Action<int> wait;
@@ -68,7 +69,7 @@ internal sealed class Activation {
     public string Run(bool continueOnRndis=false){
         if(adb("get-state")!="device")return "Подключи один телефон по USB и подтверди отладку на телефоне.";
         string hash=adb(Hash);
-        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2111 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0 или 2.1.1 в основном профиле. Установка и права не изменены.";
+        if(hash!=Release && hash!=Previous && hash!=Diagnostics && hash!=Stable && hash!=First162 && hash!=Build1621 && hash!=Build1701 && hash!=Build1803 && hash!=Build1905 && hash!=Build2000 && hash!=Build2103 && hash!=Build2112 && hash!=Build2111 && hash!=Preview)return "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0, 2.1.1 или 2.2.0 в основном профиле. Установка и права не изменены.";
         string status=adb(Status);
         if(status==""){
             adb(Home);
@@ -126,7 +127,7 @@ internal static class Support {
         return safe;
     }
     internal static string Collect(string stage,bool installed,Func<string,string> probe){
-        StringBuilder text=new StringBuilder("Pura Start 2.1.1 (2112) · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+
+        StringBuilder text=new StringBuilder("Pura Start 2.2.0 (2202) · "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+
             "\r\n"+stage+"\r\n1=yes 0=no ?=unknown\r\n");
         try{
             if(!installed)return text.Append("platform-tools=missing-or-modified").ToString();
@@ -136,7 +137,7 @@ internal static class Support {
             text.AppendLine("USB mode="+UsbMode(probe("getprop sys.usb.state; getprop sys.usb.config")));
             string hash=probe(Activation.Hash);
             if(hash!=Activation.Preview)return text.Append(hash.Length==0?"APK=missing-or-profile":"APK=other-build").ToString();
-            text.AppendLine("APK=2112 verified");
+            text.AppendLine("APK=2202 verified");
             string flags=Parse(probe("dumpsys activity com.huawei.phone.recorder/local.pura.Home pura-support | grep '^ *PuraCheck ' | sed 's/^ *//' ; true"));
             text.AppendLine("Pura="+flags);
             // The shell can read switches that firmware hides from applications.
@@ -181,7 +182,7 @@ internal static class Usb {
         using(var p=Process.Start(info)){
             var output=p.StandardOutput.ReadToEndAsync();
             var err=p.StandardError.ReadToEndAsync();
-            if(!p.WaitForExit(22000)){throw new TimeoutException();}
+            if(!p.WaitForExit(22020)){throw new TimeoutException();}
             if(!output.Wait(2000)||!err.Wait(2000))throw new TimeoutException();
             if(p.ExitCode==0)return output.Result.Trim();
             if(err.Result.Contains("unauthorized"))throw new InvalidOperationException("Разблокируй телефон и подтверди отладку только для своего ПК.");
@@ -205,7 +206,7 @@ internal static class WifiWizard {
     }
     internal static void Verify(){
         if(!Usb.Installed()||!Valid(Usb.Run("get-state"),Usb.Run(Activation.Hash)))
-            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.1.1.");
+            throw new InvalidOperationException("Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.2.0.");
     }
     static string Helper(string action){
         if(action!="point" && action!="finish" && !(action.StartsWith("pair ")&&Accept(action.Substring(5))))
@@ -291,9 +292,10 @@ internal sealed class PhonePalette {
 // FIX: UI language is local to this Windows account. Never change the system locale or ADB data.
 // FIX: a stable tag alone does not mean that a Windows build has been published.
 internal sealed class StartUpdates {
-    const string Repo="Lapanthera161/pura-call-recorder";
+    internal const string Repo="Lapanthera161/pura-call-recorder";
     const string Key=@"Software\PuraStart\Updates";
-    internal bool Daily;
+    internal int Mode;
+    internal bool Daily {get{return Mode!=0;}}
     internal long Last;
     internal string Tag;
     internal static bool Due(bool enabled,long last,long now){
@@ -307,6 +309,11 @@ internal sealed class StartUpdates {
         return "https://github.com/"+Repo+"/releases/tag/"+tag;
     }
     internal static string Parse(string json){
+        object[] assets;
+        return Parse(json,out assets);
+    }
+    internal static string Parse(string json,out object[] found){
+        found=null;
         try{
             var parser=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=524288,RecursionLimit=32};
             var data=parser.DeserializeObject(json) as Dictionary<string,object>;
@@ -315,6 +322,7 @@ internal sealed class StartUpdates {
                 ||!data.TryGetValue("draft",out draft)||!false.Equals(draft)
                 ||!data.TryGetValue("prerelease",out pre)||!false.Equals(pre)
                 ||!data.TryGetValue("assets",out assets)||!(assets is object[]))return null;
+            found=(object[])assets;
             string zip="PuraStart-"+((string)tag).Substring(1)+"-Windows-x64.zip";
             foreach(var item in (object[])assets){
                 var asset=item as Dictionary<string,object>;
@@ -325,7 +333,7 @@ internal sealed class StartUpdates {
         }catch(ArgumentException){}catch(InvalidOperationException){}
         return null;
     }
-    internal static async System.Threading.Tasks.Task<string> Fetch(){
+    internal static async System.Threading.Tasks.Task<string> FetchJson(){
         using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})){
             client.Timeout=TimeSpan.FromSeconds(10);
             client.MaxResponseContentBufferSize=524288;
@@ -333,7 +341,7 @@ internal sealed class StartUpdates {
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             using(var response=await client.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest").ConfigureAwait(false)){
                 if(response.StatusCode!=System.Net.HttpStatusCode.OK)return null;
-                return Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
         }
     }
@@ -343,9 +351,10 @@ internal sealed class StartUpdates {
                 if(key==null)return;
                 Last=key.GetValue("Last") as long? ?? 0;
                 Tag=key.GetValue("Tag") as string;
-                Daily=1.Equals(key.GetValue("Daily"));
+                object value=key.GetValue("Mode");
+                Mode=value==null?(1.Equals(key.GetValue("Daily"))?1:0):1.Equals(value)?1:2.Equals(value)?2:0;
             }
-        }catch(Exception){Daily=false;}
+        }catch(Exception){Mode=0;}
     }
     internal static bool Save(string name,object value){
         try{
@@ -383,6 +392,17 @@ internal static class StartLanguage {
     }
     internal static string Translate(string value){
         switch(value){
+            case "Обновление установлено": return "Update installed";
+            case "Для запуска службы подключи телефон и нажми «Повторить».": return "Connect the phone and select Retry to start the service.";
+            case "Проверь резервную копию программы.": return "Check the backup copy of the program.";
+            case "Обновление не установлено. Повтори проверку или открой GitHub.": return "Update not installed. Check again or open GitHub.";
+            case "Установить обновление и перезапустить Pura Start?": return "Install the update and restart Pura Start?";
+            case "Уведомлять": return "Notify me";
+            case "Вручную": return "Manual";
+            case "Скачивать автоматически": return "Download automatically";
+            case "Установить": return "Install";
+            case "Скачать и установить": return "Download and install";
+            case "Стабильные версии · раз в сутки при запуске": return "Stable versions · daily at startup";
             case "Обновления": return "Updates";
             case "Проверить сейчас": return "Check now";
             case "Проверяю…": return "Checking…";
@@ -407,7 +427,7 @@ internal static class StartLanguage {
             case "Обнаружен сетевой режим USB (RNDIS). После отключения кабеля служба может остановиться.\r\n\r\nВ окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». В запросе Android разреши отладку по USB только для своего ПК.\r\n\r\nЕсли подключение уже установлено, заверши его в PC Manager. Подключи кабель заново и нажми «Повторить».": return "USB networking (RNDIS) detected. The service may stop when you unplug the cable.\r\n\r\nSelect CANCEL in the Huawei PC Manager prompt showing a laptop. In the separate Android prompt, authorize USB debugging only for your own PC.\r\n\r\nIf already connected, disconnect in PC Manager. Reconnect the cable and select Retry.";
             case "Служба на связи, но по USB активен RNDIS. В окне Huawei PC Manager с ноутбуком нажми «ОТМЕНА». Отладку по USB разреши только для своего ПК.\r\n\r\nОтсоедини кабель. Через 30 секунд проверь «Служба на связи» в Pura → четыре точки → Диагностика. При обрыве подключи телефон без PC Manager и нажми «Повторить».": return "Service connected, but RNDIS is active over USB. Select CANCEL in the Huawei PC Manager laptop prompt. Authorize USB debugging only for your own PC.\r\n\r\nUnplug the cable. After 30 seconds, look for Service connected under Pura → four dots → Diagnostics. If disconnected, reconnect without PC Manager and select Retry.";
             case "Подключи один телефон по USB и подтверди отладку на телефоне.": return "Connect one phone via USB and authorize debugging on the phone.";
-            case "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0 или 2.1.1 в основном профиле. Установка и права не изменены.": return "Install a verified build of Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0 or 2.1.1 in the primary profile. No changes were made to the app or permissions.";
+            case "Нужна проверенная Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0, 2.1.1 или 2.2.0 в основном профиле. Установка и права не изменены.": return "Install a verified build of Pura 1.4.0, 1.5.0, 1.5.1, 1.6.0, 1.6.2, 1.7.0, 1.8.0, 1.9.0, 2.0.0, 2.1.0, 2.1.1 or 2.2.0 in the primary profile. No changes were made to the app or permissions.";
             case "Идёт запись. Повтори после разговора.": return "Recording in progress. Try again after the call.";
             case "В Pura нажми «Разрешить подключение», подтверди и повтори запуск.": return "In Pura, tap Allow connection, confirm and try again.";
             case "Открой главный экран Pura на телефоне и повтори запуск.": return "Open the Pura home screen on your phone and try again.";
@@ -415,7 +435,7 @@ internal static class StartLanguage {
             case "Разблокируй телефон и подтверди отладку только для своего ПК.": return "Unlock the phone and authorize debugging only for your own PC.";
             case "Оставь подключённым только один телефон по USB.": return "Leave only one phone connected via USB.";
             case "Проверь USB, отладку и доступ к телефону. Если нужно, выбери «Передача файлов».": return "Check the USB cable, debugging and phone access. If needed, select Transfer files.";
-            case "Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.1.1.": return "Connect one phone via USB. Setup requires the matching build of Pura 2.1.1.";
+            case "Подключи один телефон по USB. Для настройки нужна именно эта сборка Pura 2.2.0.": return "Connect one phone via USB. Setup requires the matching build of Pura 2.2.0.";
             case "Неверный запрос.": return "Invalid request.";
             case "Нужна выключенная беспроводная отладка. Проверь её в настройках телефона. Pura Start ничего не изменил.": return "Turn off wireless debugging in phone settings first. Pura Start hasn’t changed anything.";
             case "Для настройки нужна личная сеть WPA2 или WPA3 с паролем.": return "Use a private WPA2 or WPA3 network with a password.";
@@ -575,20 +595,54 @@ internal sealed class MainWindow:Form {
     internal readonly ToolStripMenuItem DailyCheck=new ToolStripMenuItem();
     internal readonly ToolStripMenuItem UpdateOffer=new ToolStripMenuItem();
     readonly ToolStripLabel stable=new ToolStripLabel(),privacy=new ToolStripLabel();
-    bool checking;
+    internal readonly ToolStripMenuItem ManualCheck=new ToolStripMenuItem(),AutoCheck=new ToolStripMenuItem();
+    readonly ToolStripMenuItem installRelease=new ToolStripMenuItem{Name="InstallRelease"};
+    bool checking,installing;
+    byte[] downloaded;
+    string downloadedTag;
+    void ChooseUpdate(int value){
+        if(!preview&&!StartUpdates.Save("Mode",value)){
+            MessageBox.Show(this,T("Не удалось сохранить настройку."),T("Обновления"));return;
+        }
+        updates.Mode=value;
+        if(value!=2){downloaded=null;downloadedTag=null;}
+        RefreshUpdates();
+    }
+    bool CanInstall(){return !working&&!pairedPage&&!running&&!settingUp&&!copying&&!installing&&!checking;}
+    async void InstallRelease(){
+        string tag=updates.Tag;
+        if(preview || !CanInstall() || StartUpdates.Link(tag,Application.ProductVersion)==null)return;
+        if(MessageBox.Show(this,T("Установить обновление и перезапустить Pura Start?")+" "+tag,T("Обновления"),
+            MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        if(!CanInstall() || tag!=updates.Tag)return;
+        installing=true;Enabled=false;UseWaitCursor=true;
+        byte[] zip=downloadedTag==tag?downloaded:null;
+        string path=Application.ExecutablePath,current=Application.ProductVersion;
+        bool success=false;
+        try{
+            success=await System.Threading.Tasks.Task.Run(()=>StartInstaller.Install(path,current,tag,true,
+                StartUpdates.FetchJson,uri=>zip!=null?System.Threading.Tasks.Task.FromResult(zip):StartInstaller.Download(uri),
+                StartInstaller.Restart));
+        }catch(StartInstaller.RestoreFailed ex){
+            MessageBox.Show(this,T("Проверь резервную копию программы.")+" "+ex.Message,T("Обновления"));
+        }catch(Exception){
+            downloaded=null;downloadedTag=null;
+            MessageBox.Show(this,T("Обновление не установлено. Повтори проверку или открой GitHub."),T("Обновления"));
+        }finally{installing=false;Enabled=true;UseWaitCursor=false;RefreshUpdates();}
+        if(success)Close();
+    }
     bool manualFailed,manualSuccess;
     void BuildUpdates(){
         if(!preview)updates.Load();
         updateMenu.Font=Plain(14);
         updateMenu.ShowImageMargin=false;updateMenu.ShowCheckMargin=true;
-        updateMenu.Items.AddRange(new ToolStripItem[]{UpdateOffer,checkNow,DailyCheck,new ToolStripSeparator(),stable,privacy});
+        updateMenu.Items.AddRange(new ToolStripItem[]{installRelease,UpdateOffer,checkNow,new ToolStripSeparator(),ManualCheck,DailyCheck,AutoCheck,new ToolStripSeparator(),stable,privacy});
         updateButton.Click+=(s,e)=>updateMenu.Show(updateButton,new Point(updateButton.Width,updateButton.Height),ToolStripDropDownDirection.BelowLeft);
-        DailyCheck.Click+=(s,e)=>{
-            bool next=!updates.Daily;
-            if(preview||StartUpdates.Save("Daily",next?1:0))updates.Daily=next;
-            else MessageBox.Show(this,T("Не удалось сохранить настройку."),T("Обновления"));
-            RefreshUpdates();
-        };
+        ManualCheck.Click+=(s,e)=>ChooseUpdate(0);
+        DailyCheck.Click+=(s,e)=>ChooseUpdate(1);
+        AutoCheck.Click+=(s,e)=>ChooseUpdate(2);
+        updateMenu.Opening+=(s,e)=>RefreshUpdates();
+        installRelease.Click+=(s,e)=>InstallRelease();
         checkNow.Click+=(s,e)=>CheckUpdates(true);
         UpdateOffer.Click+=(s,e)=>{
             string url=StartUpdates.Link(updates.Tag,Application.ProductVersion);
@@ -606,8 +660,13 @@ internal sealed class MainWindow:Form {
         updateButton.AccessibleName=T("Обновления")+" · "+updateButton.Text;
         checkNow.Text=T(checking?"Проверяю…":"Проверить сейчас");
         checkNow.Enabled=!checking;
-        DailyCheck.Text=T("При запуске раз в сутки");DailyCheck.Checked=updates.Daily;
-        stable.Text=T("Только стабильные версии");
+        ManualCheck.Text=T("Вручную");ManualCheck.Checked=updates.Mode==0;
+        DailyCheck.Text=T("Уведомлять");DailyCheck.Checked=updates.Mode==1;
+        AutoCheck.Text=T("Скачивать автоматически");AutoCheck.Checked=updates.Mode==2;
+        installRelease.Available=newer;
+        installRelease.Enabled=newer&&CanInstall();
+        installRelease.Text=newer?T(downloaded!=null&&downloadedTag==updates.Tag?"Установить":"Скачать и установить")+" "+updates.Tag:"";
+        stable.Text=T("Стабильные версии · раз в сутки при запуске");
         privacy.Text=T("GitHub видит твой IP-адрес.");
         UpdateOffer.Text=newer?T("Открыть на GitHub")+" · "+updates.Tag:"";
         UpdateOffer.Available=newer;
@@ -629,11 +688,20 @@ internal sealed class MainWindow:Form {
         updates.Last=now;
         RefreshUpdates();
         string tag=null;
-        try{tag=await System.Threading.Tasks.Task.Run(()=>StartUpdates.Fetch());}
+        try{
+            string json=await StartUpdates.FetchJson();
+            tag=StartUpdates.Parse(json);
+            if(updates.Mode==2&&StartUpdates.Link(tag,Application.ProductVersion)!=null){
+                byte[] zip=await StartInstaller.Prepare(tag,json,StartInstaller.Download);
+                if(updates.Mode==2){downloadedTag=tag;downloaded=zip;}
+            }
+        }
         catch(Exception){/* Offline or timeout. Keep the last successful release. */}
         checking=false;
         if(IsDisposed||Disposing)return;
         UpdateResult(tag,manual);
+        if(!manual&&updates.Daily&&StartUpdates.Link(tag,Application.ProductVersion)!=null&&CanInstall()&&Visible)
+            updateMenu.Show(updateButton,new Point(updateButton.Width,updateButton.Height),ToolStripDropDownDirection.BelowLeft);
     }
     void BuildLanguageMenu(){
         LanguageMenu.Font=Plain(15);
@@ -717,8 +785,16 @@ internal sealed class MainWindow:Form {
         proceed.Click+=(s,e)=>Begin(true);
         wifi.Click+=(s,e)=>Configure(false);reset.Click+=(s,e)=>Configure(true);
         complete.Click+=(s,e)=>{finishRequested=true;complete.Enabled=false;ticket.Text="";clock.Text="";};
-        FormClosing+=(s,e)=>{if(settingUp&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;finishRequested=true;ticket.Text="";}};
-        if(!preview)Shown+=(s,e)=>{Begin();CheckUpdates(false);};
+        FormClosing+=(s,e)=>{if(installing){e.Cancel=true;return;}if(settingUp&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;finishRequested=true;ticket.Text="";}};
+        if(!preview)Shown+=(s,e)=>{
+            string[] args=Environment.GetCommandLineArgs();
+            if(args.Length==3&&args[1]=="--pura-updated"){
+                ShowMessage("Обновление установлено","Для запуска службы подключи телефон и нажми «Повторить».",false,false);
+                if(!StartInstaller.SignalReady(new[]{args[1],args[2]}))Close();
+                return;
+            }
+            Begin();CheckUpdates(false);
+        };
         ApplyColors();
         ShowMessage("Подключение по USB","Оставь телефон подключённым.",false,false);
     }

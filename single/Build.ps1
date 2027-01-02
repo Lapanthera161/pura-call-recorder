@@ -16,10 +16,22 @@ python single\wifi_deps.py $d
 Assert-SingleStep 'pinned Wi-Fi dependencies'
 $java=@(Get-ChildItem -LiteralPath 'single\src' -Filter '*.java').FullName
 $java+=@('UiText','PhonePolicy','HuaweiStatus','PhoneBridge','CallGuard','Logic','Tracks','JournalPolicy','ContactNames','CallDirections','Catalog','CatalogStore','DeleteRequest','PuraColors','Player','Conference','AudioTools','ClipPolicy','RecordingView','AudioWorker','CaptureStart','RecorderServer') | ForEach-Object {"src\$_.java"}
-javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar" -d "$d\out" $java
+# FIX: release and test dependencies are kept outside the git tree.
+$java+=@(Get-ChildItem -LiteralPath 'single\asr' -Filter '*.java').FullName
+$kotlin=$env:PURA_KOTLIN
+if(!$kotlin){$kotlin=Join-Path (Split-Path (Split-Path (Get-Command gradle).Source)) 'lib\kotlin-stdlib-1.9.23.jar'}
+python single\speech_deps.py $d $kotlin
+Assert-SingleStep 'pinned offline speech models and runtime'
+javac -encoding UTF-8 --release 11 -classpath "$jar;lib\aidl.jar;$d\libadb.jar;$d\sherpa.jar;$kotlin" -d "$d\out" $java
 Assert-SingleStep 'compile'
-javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\UiTextTest.java single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
+javac -encoding UTF-8 --release 11 -cp "$d\out" -d $d single\tests\CallDatesTest.java single\tests\CallNotesTest.java single\tests\SpeechRulesTest.java single\tests\UiTextTest.java single\tests\PlayerFeaturesTest.java single\tests\WifiPolicyTest.java single\tests\SessionTest.java single\tests\RecordingRulesTest.java single\tests\CaptureStartTest.java single\tests\CatalogTest.java single\tests\JournalTest.java single\tests\JournalPlaybackTest.java single\tests\DiagnosticsTest.java single\tests\SetupPolicyTest.java single\tests\CallGuardTest.java single\tests\PhonePolicyTest.java single\tests\ReleasePolicyTest.java
 Assert-SingleStep 'compile tests'
+java -cp "$d;$d\out" local.pura.CallNotesTest
+Assert-SingleStep 'summary'
+java -cp "$d;$d\out" local.pura.CallDatesTest
+Assert-SingleStep 'event suggestions'
+java -cp "$d;$d\out" local.pura.SpeechRulesTest
+Assert-SingleStep 'offline transcript and owner'
 java -cp "$d;$d\out" local.pura.UiTextTest
 Assert-SingleStep 'language selection'
 python single\tests\languages.py
@@ -59,7 +71,7 @@ Assert-SingleStep 'update check'
 # FIX: keep d8.bat below cmd.exe's command length limit even in a long worktree.
 $files=@(Get-ChildItem -LiteralPath "$d\out" -Recurse -Filter '*.class').FullName
 [IO.File]::WriteAllLines((Join-Path $PWD "$d\classes.txt"),[string[]]$files,[Text.UTF8Encoding]::new($false))
-& "$bin\d8.bat" --min-api 33 --lib $jar --output $d "@$d\classes.txt" lib\aidl.jar "$d\libadb.jar" "$d\spake.jar" "$d\bc.jar" "$d\conscrypt.jar"
+& "$bin\d8.bat" --min-api 33 --lib $jar --output $d "@$d\classes.txt" lib\aidl.jar "$d\libadb.jar" "$d\spake.jar" "$d\bc.jar" "$d\conscrypt.jar" "$d\sherpa.jar" "$kotlin"
 Assert-SingleStep 'dex'
 & "$bin\aapt2.exe" compile --dir res -o "$d\res.zip"
 Assert-SingleStep 'resources'
@@ -67,9 +79,11 @@ Assert-SingleStep 'resources'
 Assert-SingleStep 'link'
 python single\wifi_deps.py $d package
 Assert-SingleStep 'APK and notices'
-& "$bin\zipalign.exe" -p 4 "$d\unsigned.apk" "$d\aligned.apk"
+python single\speech_deps.py $d $kotlin package
+Assert-SingleStep 'package speech'
+& "$bin\zipalign.exe" -P 16 -f 4 "$d\unsigned.apk" "$d\aligned.apk"
 Assert-SingleStep 'align'
-$apk='work\Pura-2.1.1-2112.apk'
+$apk='work\Pura-2.2.0-2202.apk'
 if($Keystore){
     $opt=@()
     if($PasswordVariable){$opt=@('--ks-pass',"env:$PasswordVariable")}
@@ -78,7 +92,7 @@ if($Keystore){
     & "$bin\apksigner.bat" verify $apk
     Assert-SingleStep 'signature'
 }else{
-    $apk='work\Pura-2.1.1-2112-unsigned.apk'
+    $apk='work\Pura-2.2.0-2202-unsigned.apk'
     Copy-Item "$d\aligned.apk" $apk
 }
 & "$bin\zipalign.exe" -c 4 $apk

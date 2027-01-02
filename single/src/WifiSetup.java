@@ -40,7 +40,7 @@ public final class WifiSetup extends Activity {
     }
     private void instructions(){
         new AlertDialog.Builder(this).setTitle(UiText.t("Один раз с компьютером"))
-            .setMessage(UiText.t("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.1.1 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи»."))
+            .setMessage(UiText.t("1. Подключись к домашнему Wi-Fi и разреши подключение службы на главной Pura.\n\n2. Подключи USB в режиме «Только зарядка». Отмени подключение к PC Manager. В Pura Start с поддержкой 2.2.0 выбери «Настроить Wi-Fi».\n\n3. Подтверди свою сеть на ПК и нажми «Связать» на главной Pura. Если запроса нет, нажми «Ввести код» в настройках Wi-Fi Pura и введи десять цифр с ПК. Заверши настройку на ПК. Код не пересылай. Включи ручное управление запуском в EMUI.\n\n4. Для проверки отсоедини кабель, перезагрузи телефон и разблокируй его в той же сети. Дождись «Готово к записи»."))
             .setPositiveButton(UiText.t("Понятно"),null).show();
     }
     private void begin(){
@@ -89,7 +89,7 @@ public final class WifiSetup extends Activity {
         boolean granted=WifiRecovery.granted(a);
         title.setText(running?UiText.t("Проверяем подключение…"):WifiRecovery.summary(a));
         detail.setText(running?UiText.t("Оставь Wi-Fi включённым."):WifiRecovery.detail(a));
-        hint.setText(on?UiText.t("Если служба не восстановилась, используй обычный запуск по USB."):UiText.t("Для первой настройки нужны Pura Start с поддержкой 2.1.1 для Windows и USB-кабель."));
+        hint.setText(on?UiText.t("Если служба не восстановилась, используй обычный запуск по USB."):UiText.t("Для первой настройки нужны Pura Start с поддержкой 2.2.0 для Windows и USB-кабель."));
         start.setText(on?UiText.t("Проверить сейчас"):granted?UiText.t("Ввести код"):UiText.t("Как настроить с компьютером"));
         pairing.setVisibility(on&&granted?View.VISIBLE:View.GONE);
         reuse.setVisibility(!on&&granted&&WifiRecovery.paired(a)?View.VISIBLE:View.GONE);

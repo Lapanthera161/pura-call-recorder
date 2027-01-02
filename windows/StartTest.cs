@@ -21,7 +21,7 @@ class StartTest {
         string status=launch.Run();
         Check(count==starts && success==(status==Activation.Ready));
         if(transport!="device")Check(seen.Count==1);
-        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Build2000 && hash!=Activation.Build2103 && hash!=Activation.Build2111 && hash!=Activation.Preview) Check(seen.Count<=2);
+        if(hash!=Activation.Release && hash!=Activation.Previous && hash!=Activation.Diagnostics && hash!=Activation.Stable && hash!=Activation.First162 && hash!=Activation.Build1621 && hash!=Activation.Build1701 && hash!=Activation.Build1803 && hash!=Activation.Build1905 && hash!=Activation.Build2000 && hash!=Activation.Build2103 && hash!=Activation.Build2111 && hash!=Activation.Build2112 && hash!=Activation.Preview) Check(seen.Count<=2);
     }
     // TEST: observed USB modes before and after cancelling the Huawei prompt.
     static void CheckRndis(){
@@ -74,6 +74,52 @@ class StartTest {
         Console.WriteLine("PASS: RNDIS exact tokens, Huawei hint, normal MTP, retry, late mode change and live worker");
     }
     // TEST: only a complete, stable Windows release from our repository can be offered.
+    // TEST: synthetic 2.3 fixture, no network, signing or external executable launched.
+    static void TestInstall(){
+        Check(!StartInstaller.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com.invalid/pkg")));
+        Check(!StartInstaller.AllowedRedirect(new Uri("http://objects.githubusercontent.com/pkg")));
+        Check(StartInstaller.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com/pkg")));
+        string dir=System.IO.Path.GetDirectoryName(typeof(StartTest).Assembly.Location);
+        string file=System.IO.Path.Combine(dir,"PuraStart.exe");
+        string test=System.IO.Path.Combine(dir,"test-"+Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(test);
+        file=System.IO.Path.Combine(test,"PuraStart.exe");
+        System.IO.File.Copy(typeof(StartTest).Assembly.Location,file);
+        byte[] binary=System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir,"TestRelease.exe"));
+        byte[] zip;
+        using(var bytes=new System.IO.MemoryStream()){
+            using(var z=new System.IO.Compression.ZipArchive(bytes,System.IO.Compression.ZipArchiveMode.Create,true)){
+                using(var output=z.CreateEntry("PuraStart.exe").Open())output.Write(binary,0,binary.Length);
+            }
+            zip=bytes.ToArray();
+        }
+        try{
+            string name="PuraStart-2.3.0-Windows-x64.zip";
+            string url="https://github.com/"+StartUpdates.Repo+"/releases/download/v2.3.0/"+name;
+            string json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new {
+                tag_name="v2.3.0",draft=false,prerelease=false,assets=new[]{new {name=name,state="uploaded",
+                browser_download_url=url,size=zip.Length,digest="sha256:"+StartInstaller.Hash(zip)}}});
+            int downloads=0;
+            Func<Uri,System.Threading.Tasks.Task<byte[]>> download=u=>{
+                Check(u.AbsoluteUri==url);downloads++;return System.Threading.Tasks.Task.FromResult(zip);
+            };
+            Func<System.Threading.Tasks.Task<string>> fetch=()=>System.Threading.Tasks.Task.FromResult(json);
+            Check(!StartInstaller.Install(file,"2.2.0","v2.3.0",false,fetch,download,p=>true).GetAwaiter().GetResult());
+            Check(downloads==0);
+            byte[] cached=StartInstaller.Prepare("v2.3.0",json,download).GetAwaiter().GetResult();
+            Check(downloads==1&&StartInstaller.Matches(file,"2.2.0"));
+            zip[0]^=1;
+            try{StartInstaller.Prepare("v2.3.0",json,download).GetAwaiter().GetResult();throw new Exception("bad hash");}
+            catch(System.IO.InvalidDataException){}
+            zip[0]^=1;
+            try{StartInstaller.Install(file,"2.2.0","v2.3.0",true,fetch,download,p=>false).GetAwaiter().GetResult();throw new Exception("rollback");}
+            catch(System.IO.IOException){}
+            Check(StartInstaller.Matches(file,"2.2.0"));
+            Check(StartInstaller.Install(file,"2.2.0","v2.3.0",true,fetch,u=>System.Threading.Tasks.Task.FromResult(cached),p=>true).GetAwaiter().GetResult());
+            Check(StartInstaller.Matches(file,"2.3.0"));
+            Console.WriteLine("PASS: verified Windows prefetch, no install without confirmation, digest rejection, rollback and replacement");
+        }finally{System.IO.File.Delete(file);System.IO.Directory.Delete(test);}
+    }
     static void CheckUpdates(){
         const string example=@"{""tag_name"":""v2.10.0"",""draft"":false,""prerelease"":false,
              ""html_url"":""https://example.invalid/"",""assets"":[{""name"":""PuraStart-2.10.0-Windows-x64.zip"",""state"":""uploaded""}]}";
@@ -110,9 +156,15 @@ class StartTest {
                 Check(!win.DailyCheck.Checked);
                 win.DailyCheck.PerformClick();
                 Check(win.DailyCheck.Checked);
-                win.DailyCheck.PerformClick();
-                Check(!win.DailyCheck.Checked);
+                win.AutoCheck.PerformClick();
+                Check(win.AutoCheck.Checked && !win.DailyCheck.Checked);
+                win.ManualCheck.PerformClick();
+                Check(win.ManualCheck.Checked && !win.DailyCheck.Checked && !win.AutoCheck.Checked);
                 win.UpdateResult("v2.10.0",true);
+                // TEST: a new version must offer a separate, explicit install action.
+                var install=win.UpdateOffer.Owner.Items["InstallRelease"];
+                if(install==null || !install.Available || !install.Text.Contains("2.10.0"))
+                    throw new Exception("Missing confirmed installation in the Updates menu");
                 Check(win.UpdateOffer.Visible==false && win.UpdateOffer.Available);
                 Check(win.UpdateOffer.Text.Contains("2.10.0"));
                 // TEST: use the same menu commands as a click on the globe.
@@ -122,13 +174,18 @@ class StartTest {
                 Check(((System.Windows.Forms.ToolStripMenuItem)menu.Items[2]).Checked && menu.Items[0].Text=="System default");
                 Check(win.LayoutValid(false) && win.TitleText=="Ready to record");
                 Check(win.Controls["StartUpdates"].Text=="Update available");
+                Check(install.Text.Contains("Download and install"));
                 win.UpdateResult(null,true);
                 Check(win.UpdateOffer.Available && win.UpdateOffer.Text.Contains("2.10.0"));
                 // TEST: a cached link must not conceal a failed manual check.
                 Check(win.Controls["StartUpdates"].Text=="Check failed");
                 win.UpdateResult("v2.1.0",true);
+                Check(!install.Available);
                 Check(!win.UpdateOffer.Available && win.Controls["StartUpdates"].Text=="Up to date");
+                win.UpdateResult("v2.10.0",true);
                 win.ShowPair("1234567890",41);
+                Check(!install.Enabled);
+                win.UpdateResult("v2.1.0",true);
                 foreach(string lang in new[]{"ru","en","system","ru"}){
                     menu.Items[lang=="system"?0:lang=="ru"?1:2].PerformClick();
                     Check(win.CodeText=="12345 67890" && win.CountText=="0:41" && win.LayoutValid(true));
@@ -174,7 +231,7 @@ class StartTest {
         Check(simulated.Contains("contacts=1 log=0")&&simulated.Contains("charge_debug=0")&&simulated.Contains("USB mode=RNDIS"));
         Check(!simulated.Contains("PRIVATE")&&simulated.Contains("wifi_debug=?"));
         // TEST: distinguish the helper build from the exact digest used for pairing.
-        Check(simulated.Contains("2.1.1 (2112)")&&simulated.Contains("APK=2112 verified"));
+        Check(simulated.Contains("2.2.0 (2202)")&&simulated.Contains("APK=2202 verified"));
         Check(Support.Collect("ok",false,cmd=>{throw new Exception();}).Contains("missing-or-modified"));
         // TEST: reject injected or unexpected ADB output, even for an authenticated phone.
         Check(Support.UsbMode("adb,rndis\nmtp,adb")=="RNDIS");
@@ -194,12 +251,13 @@ class StartTest {
            !selected.Contains("via=usb;") || !selected.Contains("PURA_START=$via-$runner") ||
            selected.IndexOf("app_process")!=selected.LastIndexOf("app_process"))
             {Console.Error.WriteLine("USB needs setsid with nohup fallback and launch origin");Environment.Exit(1);}
+        TestInstall();
         CheckUi();
         // TEST: users must be able to identify the Windows helper independently of the APK.
         var binary=typeof(MainWindow).Assembly;
-        if(binary.GetName().Version.ToString()!="2.1.1.0" ||
-            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="2.1.1.0")
-            throw new Exception("Missing Pura Start 2.1.1 version");
+        if(binary.GetName().Version.ToString()!="2.2.0.0" ||
+            System.Diagnostics.FileVersionInfo.GetVersionInfo(binary.Location).FileVersion!="2.2.0.0")
+            throw new Exception("Missing Pura Start 2.2.0 version");
         CheckRndis();
         // TEST: refuse stale versions, unreadable/changed networks and invalid port or PIN.
         Check(Activation.Build1621=="8822b0bc0695119f3746fe6409b6b642603cdb856d87a3e7d4111cfe22e844fd");
@@ -215,7 +273,10 @@ class StartTest {
         Check(Activation.Build2103=="22286475a6ccb746af955b62c465f995b86e2bf6f5435bfa6cfe050791d65d21");
         Check(Activation.Start(Activation.Build2103).Contains("then runner=setsid;"));
         Check(!WifiWizard.Valid("device",Activation.Build2103));
-        // TEST: 2111 remains launchable by USB, pairing is restricted to 2112.
+        // TEST: keep the exact stable APK available via USB, never for test pairing.
+        Check(Activation.Start(Activation.Build2112).Contains("then runner=setsid;"));
+        Check(!WifiWizard.Valid("device",Activation.Build2112));
+        // TEST: 2111 remains launchable by USB, pairing is restricted to 2202.
         Check(Activation.Start(Activation.Build2111).Contains("then runner=setsid;"));
         Check(!WifiWizard.Valid("device",Activation.Build2111));
         Check(Activation.Build2000=="a8c3d381ee927c104c319f909a2570a69e2f8b065d98e4c71d7009684fdcede4");
@@ -224,12 +285,12 @@ class StartTest {
         Check(!WifiWizard.Valid("device",Activation.Build1803));
         Check(!WifiWizard.Valid("device",Activation.Build1621) && WifiWizard.Valid("device",Activation.Preview));
         Check(!WifiWizard.Valid("unauthorized",Activation.Preview));
-        Console.WriteLine("PASS: wireless authorization restricted to 2.1.1 and validated pairing");
+        Console.WriteLine("PASS: wireless authorization restricted to 2.2.0 and validated pairing");
         string yes=State(true,true,false),off=State(false,false,false),need=State(true,false,false);
         // TEST: the 1.6.0 helper must also accept the exact published 1.5.0 APK.
         Check(Activation.Previous=="da50cc49334cbd28a42da2926765fe8e72bd5a7109e51cbf8f3f8c71e2c4b702");
         // TEST: keep the exact 1.6.0 APK in the allowlist when building 2.1.1.
-        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Build2000,Activation.Build2103,Activation.Build2111,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
+        foreach (string v in new[]{Activation.Release,Activation.Previous,Activation.Diagnostics,Activation.First162,Activation.Build1621,Activation.Build1701,Activation.Build1803,Activation.Build1905,Activation.Build2000,Activation.Build2103,Activation.Build2111,Activation.Build2112,Activation.Preview,"be63d935ffad4bbdf3ec2bee22fd5b5a1fc9ecc456accb425fe1cf1f6076d787"}) {
             Test("unauthorized",v,need,yes,0,false);
             Test("offline",v,need,yes,0,false);
             Test("device",v,off,yes,0,false);

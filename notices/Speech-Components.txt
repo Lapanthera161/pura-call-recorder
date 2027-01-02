@@ -1,0 +1,31 @@
+Pura 2.2.0 build 2200 / local speech components
+
+These components retain their own licenses. Pura-specific restrictions
+do not modify the permissions granted by their respective authors.
+
+GigaAM v3 CTC Russian (2025-12-16, converted int8 ONNX via sherpa-onnx)
+Copyright (c) 2024 GigaChat Team. MIT, see GigaAM-LICENSE.txt.
+https://huggingface.co/ai-sage/GigaAM-v3
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+pyannote segmentation 3.0 (converted ONNX via sherpa-onnx)
+Copyright (c) 2022 CNRS. MIT, see pyannote-LICENSE.txt.
+https://huggingface.co/pyannote/segmentation-3.0
+
+TitaNet-S, NVIDIA Corporation (NeMo, converted ONNX)
+https://catalog.ngc.nvidia.com/orgs/nvidia/nemo/models/titanet_small
+https://github.com/NVIDIA/NeMo/blob/main/LICENSE
+
+sherpa-onnx 1.12.39, k2-fsa and contributors
+https://github.com/k2-fsa/sherpa-onnx/tree/v1.12.39
+
+Kotlin standard library 1.9.23, JetBrains and contributors
+https://github.com/JetBrains/kotlin/tree/v1.9.23
+
+The Apache License 2.0 text for NeMo, sherpa-onnx and Kotlin is
+included in Shizuku-Apache-2.0.txt.
+
+ONNX Runtime, Microsoft Corporation. MIT, see ONNXRuntime-MIT.txt.
+https://github.com/microsoft/onnxruntime
+
+Pura packages the converted models unchanged. No test recordings are included.

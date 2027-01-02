@@ -75,6 +75,12 @@ final class RecordingView extends LinearLayout {
         clock.setAutoSizeTextTypeUniformWithConfiguration(26,49,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         column.addView(clock,lp(-1,dp(62)));
         remaining=text(16,c.sub);column.addView(remaining,lp(-1,dp(26)));
+        if(host.hasTranscript()){
+            TextView speech=text(17,c.accent);speech.setText(UiText.t("Расшифровка")+"  ›");
+            speech.setBackgroundColor(c.soft);speech.setOnClickListener(v->host.transcript());
+            LayoutParams row=lp(-1,dp(48));row.setMargins(dp(20),dp(8),dp(20),0);
+            column.addView(speech,row);
+        }
         tags=line(false);tags.setPadding(dp(18),dp(12),dp(18),dp(4));column.addView(tags,lp(-1,-2));
         tools=line(true);addView(tools,lp(-1,dp(62)));
         tool(tools,"trim",UiText.t("Изменить"),1f,()->editor(true));
